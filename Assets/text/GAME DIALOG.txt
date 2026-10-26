@@ -1,0 +1,405 @@
+﻿GAME DIALOG
+
+
+Written by:
+Paul Axel Uvence
+Thitithai tarathamrat
+
+
+
+
+GAME DIALOG        1
+INTRODUCTION        3
+GAME MECHANIC        3
+CHAPTER 1        4
+
+
+
+
+INTRODUCTION
+The main character (now referred as PLAYER) enters, it's a rainy–gloomy day. PLAYER goes past a board with different posters, and suddenly stops at the end of it to see a poster.
+
+
+Goes to black to change image.
+Erhu music starts to play, faintly.
+
+
+A poster with “HELP WANTED” is seen, some details are a bit blurred; yet one text is clear: 
+“But before you successfully remember yourself, you can try to help others remember themselves.”  This is your chance for a fresh start.
+
+
+Goes to black to change image.
+
+
+PLAYER: Could it be time? 
+
+
+Goes to black to change, video starts to play.
+
+
+PLAYER: I think it's the last box— thanks for all the help.
+
+
+BEST FRIEND: Don't mention it. Happy to help.
+
+
+PLAYER: Hey, would it be okay if you can tell me how to sort these new snacks again?
+
+
+BEST FRIEND: Of course, here I’ll explain it to you.
+
+
+GAME MECHANIC
+
+
+Sorting game, you have to place the snacks in the correct shelf, just swiping image A to the correct slot. 
+
+
+BEST FRIEND: So, that's the better way to do it.
+
+
+PLAYER: Thanks. I appreciate it, old friend. I will miss your help.
+
+
+BEST FRIEND: I will miss you too. Hope this new neighborhood treats you well.
+
+
+Goes to black to change image.
+
+
+Image of the best friend leaving, waving goodbye as the PLAYER stays there just looking at the friend from afar.
+Goes to black until the first line.
+
+
+CHAPTER 1 
+
+
+PLAYER: I think its time I open the door.
+
+
+The UI appears, no one is at the store but an Erhu can be heard in the distance. Suddenly it stops
+
+
+Some character appears, and old man with an erhu
+
+
+PLAYER: Welcome to the store, let me know if you need any help 
+
+
+Uncle Chen: Oh! Finally some good discounts on my snacks… 
+
+Some character appears, a woman that looks worried with a list.
+
+
+Miss. Cathy: Do you have cat food? 
+
+
+PLAYER: yes, its on the back. Let me know if— (gets cut mid sentence)
+
+
+Miss Cathy: Thanks…
+
+
+Uncle Chen goes to you to checkout with his favorite snack
+
+
+Player: It would be 67 NTD, please.
+
+
+Uncle chen: 50.. 55.. 60… oh….
+
+
+PLAYER: Is everything okay?
+
+
+Uncle Chen: I’m so sorry, I don't have enough… I'll go put these back.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+STARTS MULTIPLE CHOICE 
+PLAYER gets multiple choice option, either: SAY NOTHING or HELP OUT
+
+
+
+
+
+
+
+
+
+
+SAY NOTHING
+
+
+Goes black and you can hear the Erhu play again
+
+
+HELP OUT
+
+
+PLAYER: It's okay, don't worry about it.. It's just 7 NTD. (Cashier noise)
+
+
+Uncle Chen: Oh you're so kind… one one ever does that to me.
+
+
+Goes black and you can hear the Erhu play again
+ENDS MULTIPLE CHOICE 
+
+
+
+
+Some character appears, a foreign guy, and he seems to be carrying a container.
+
+
+
+
+Austin: G’day sir. Do you happen to have paper plates?
+
+
+PLAYER: Plates…. Ah, yes! To your left.
+
+
+The erhu stops playing and Uncle chen comes to you
+
+
+Uncle Chen: Young man, do you have a moment? Could you help me call someone on this phone?
+
+
+Uncle Chen: It’s my daughter. She moved to the U.S. ten years ago. She’s always busy these days... just like I used to be back then.
+
+
+Uncle Chen: Even with these glasses, I can barely see the buttons clearly anymore.
+
+
+STARTS MULTIPLE CHOICE 
+ATTEMPT
+Player: Alright, let me give it a try.
+(GAMEPLAY)
+The call is declined.
+
+
+Player: Ah... sorry. Maybe she’s busy right now. But you can leave her a voice message. She can listen to it when she has time.
+
+
+Uncle Chen: A voice message...?
+
+
+Player: Yeah. Here, just speak into the phone.
+
+
+
+
+The player hands the phone back to Uncle Chen.
+
+
+Uncle Chen hesitates for a few seconds.
+Uncle Chen: Jieying…
+
+
+Uncle Chen: How have you been?
+
+
+Uncle Chen: I've finally retired. After all these years, I suddenly have more free time than I know what to do with.
+(He laughs softly, but his smile slowly fades.)
+
+
+Uncle Chen: And with all that time... I've been thinking about the past a lot.
+
+
+Uncle Chen: Back then, I was always working. Meetings, business trips, phone calls...I kept telling myself I was doing it all for our family.
+
+
+Uncle Chen: But somewhere along the way... I forgot to be there for you.
+
+
+Uncle Chen: I'm sorry, Jieying. I should have listened to you more.
+
+
+Uncle Chen: I don't know if it's too late to say this...
+
+
+Uncle Chen: But Dad really does miss you.
+
+
+Uncle Chen: If you ever want to come home... you can.  This time, I won't be too busy.
+
+
+Uncle Chen: I'll be here. Waiting for you.
+
+
+[VOICE MESSAGE ENDS]
+
+
+Uncle Chen: Thank you, young man. Truly... thank you.
+
+
+Player: Don't worry about it. I hope she hears your message... and calls you back.
+
+
+Player: Besides, kindness doesn't cost anything, right?
+
+
+(Uncle Chen looks at the player for a moment, surprised by the words.)
+
+
+Uncle Chen: ...You're right.
+
+
+Uncle Chen: You're absolutely right.
+(He smiles.)
+
+
+Uncle Chen: Have a good day, young man. And... thank you again.
+ENDS CHOICE 1 
+
+
+
+
+
+
+TRY YOUR BEST
+Player: Sure. I'll do my best. 
+
+
+(GAMEPLAY)
+
+
+The player attempts the call.
+
+
+NO ANSWER
+
+
+The player tries again.
+
+
+NO ANSWER
+
+
+Uncle Chen: It's alright. She's probably busy. We don't have to—
+
+
+Player: One more time.
+
+
+The player calls again.
+
+
+.
+.
+.
+Jieying: Hello? Chen Jieying speaking
+
+
+Player: She answered.
+(The player hands him the phone.)
+Uncle Chen: Jieying...?
+(Silence on the other end.)
+Jieying: ...Dad?
+Uncle Chen: Yes.
+Jieying: Dad?! Are you calling me from a smartphone?
+Uncle Chen: Ah... well...
+(He looks at the player.)
+Uncle Chen: I just got one recently.
+Uncle Chen: A kind young man here helped me call you. Your old father still doesn't understand these things.
+Jieying: You could've asked me to teach you.
+(Uncle Chen becomes quiet.)
+Uncle Chen: That's actually... why I wanted to call.
+Jieying: What do you mean?
+Uncle Chen: Jieying... I'm sorry.
+Jieying: Dad?
+Uncle Chen: When you were growing up, I was always working. I missed dinners. Birthdays. School events...
+Uncle Chen: Every time you wanted to talk, I told you, “Later.”
+(pause)
+Uncle Chen: And somehow... “later” turned into ten years.
+(...)
+Uncle Chen: I thought working hard was the same as taking care of you. But now I understand.
+Uncle Chen: Money can take care of many things...
+Uncle Chen: But it can't replace the time I should have spent with my daughter.
+(His voice shakes slightly.)
+Uncle Chen: I don't expect you to forgive me immediately.
+Uncle Chen: I just wanted you to know...Dad misses you.
+(...)
+Jieying: Dad...You don't have to apologize alone.
+Jieying: I missed you too. I wanted to call you so many times.
+Jieying: But every time I picked up my phone, I thought... you were busy with your work, and I’ll call tomorrow
+Jieying: I guess we both kept waiting for “tomorrow.”
+Uncle Chen: Not anymore.
+Jieying: ...What?
+Uncle Chen: I stepped down from my position last week.
+Jieying: You retired?
+Uncle Chen: Finally.
+(He laughs.)
+Uncle Chen: So you don't have to worry about interrupting my meetings anymore. And don't worry about calling me, either.
+Jieying: Why?
+Uncle Chen: Because your dad is going to learn how to call you himself.
+Uncle Chen: It might take me a while.
+Uncle Chen: So until then... if you're free sometimes...
+Uncle Chen: Call me.
+(Silence.)
+Jieying: I bought a ticket.
+Uncle Chen: ...A ticket?
+Jieying: To Taiwan.
+(Uncle Chen's eyes widen.)
+Jieying: I'm coming home next week.
+Uncle Chen: What?!
+Jieying: I was going to surprise you.
+Uncle Chen: Next week?! But what about your work? Your meetings? You don't have to come all this way just because—
+Jieying: Dad.
+(He stops.)
+Jieying: For ten years, we both kept saying we were too busy. I don't want another ten years to pass.
+(Uncle Chen says nothing.)
+Jieying: So just wait for me, okay? I'm coming home.
+Jieying: I miss you, Dad.
+(His eyes begin to water.)
+Uncle Chen: I miss you too.
+Jieying: I have to go. My meeting is about to start.
+Uncle Chen: Of course. Go, go. Don't let your father make you late.
+Jieying: I'll call you again tonight.
+Uncle Chen: I'll be waiting.
+Jieying: Bye, Dad.
+Uncle Chen: Goodbye, Jieying.
+[CALL ENDS]
+(...)
+Player: Uncle Chen?
+Uncle Chen: She's coming home...
+(He laughs quietly while wiping his eyes.)
+Uncle Chen: After ten years...
+Uncle Chen: My daughter is finally coming home.
+(He turns toward the player.)
+Uncle Chen: Young man... I don't even know how to thank you.
+Uncle Chen: Tell me what you want. Maybe tomorrow I can arrange—
+Player: No need.
+Uncle Chen: Hm?
+Player: You don't owe me anything.
+Uncle Chen: But you helped me—
+Player: Why should kindness need to be paid back?
+(Uncle Chen becomes silent.)
+Player: Having money doesn't make someone a good person. It's what you choose to do for others that matters.
+(Uncle Chen looks at the player differently now, as if those words mean more to him than the player realizes.)
+Uncle Chen: ...
+(A small smile appears on his face.)
+Uncle Chen: Interesting.
+Uncle Chen: Very interesting...
+(The player looks confused.)
+Player: What?
+Uncle Chen: Nothing. I just think...
+Uncle Chen: Meeting you today may have been more fortunate than I realized.
+ENDS CHOICE 2 
+
+
+ENDS MULTIPLE CHOICE
