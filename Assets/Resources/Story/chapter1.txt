@@ -1,0 +1,312 @@
+// =====================================================================
+//  STORY IN STOCK  -  Chapter 1 script
+//  Speakers:  C Uncle Chen   P Player   J Jieying   B Best Friend   K Miss Cathy   A Austin
+//  "C: text" is a spoken line.  "(text)" is a stage direction.  "@command" runs an action.
+//  Commands:  @scene color Heading|TITLE   @char key   @badge TEXT   @button TEXT
+//             @cine key | caption | seconds   @video key   @music key|stop   @sfx key
+//             @fadeout s   @fadein s   @wait s   @restock tutorial|free
+//             @select easyLabel | hardLabel   @choice TEXT=label | TEXT=label
+//             @label name   @goto name   @task done N|add text   @end N text
+//             @dial easy|hard NUMBER 3,4  ...  @enddial
+//  STAGE (the moving picture above the subtitles):
+//    @shot background | who:slot who:slot | light | camera     one line sets the whole shot ("-" keeps, "none" empties)
+//    @bg name [secs]   @cast chen:right cathy:left   @enter chen right   @exit chen   @pose chen sad
+//    @light rainy|dusk|night|warm|sad|dark|flash|#RRGGBB 0.4 [secs]   @cam wide|medium|close|pushin|pullout|panleft|panright|shake|handheld [actor] [secs]
+//    @fx rain|dust|off   @bars on|off   @tint 0.3|off   @auto on|off
+//  Missing art/audio/video shows a placeholder card, so you can test the flow before the assets exist.
+//  Put files here:  Resources/Cinematics (images, videos)  Resources/Audio  Resources/Characters  Resources/VO
+// =====================================================================
+
+// ---------------------------------------------------------------- INTRODUCTION
+@cine poster_wall | It is a rainy, gloomy day. The player walks past a board of posters and suddenly stops at the end of it. | 4
+@music erhu
+@cine poster_help | A poster reads "HELP WANTED". Some details are blurred, but one line is clear: "Before you successfully remember yourself, you can try to help others remember themselves." This is your chance for a fresh start. | 7
+@cine poster_help | Player: Could it be time? | 3
+@video intro_friend
+@scene salmon Introduction|THE LAST BOX
+@shot store | friend:center | day | wide
+@fx off
+@bars off
+P: I think it's the last box. Thanks for all the help.
+B: Don't mention it. Happy to help.
+P: Hey, would it be okay if you can tell me how to sort these new snacks again?
+B: Of course, here I'll explain it to you.
+@restock tutorial
+@task done 0
+B: So, that's the better way to do it.
+P: Thanks. I appreciate it, old friend. I will miss your help.
+B: I will miss you too. Hope this new neighborhood treats you well.
+@cine friend_leaving | The best friend leaves, waving goodbye. The player stays where they are, watching from afar. | 4
+@music stop
+
+// ---------------------------------------------------------------- CHAPTER 1
+@label chapter1
+@scene salmon Chapter 1|OPENING TIME
+@shot store | none | rainy | wide
+@fx rain
+@bars on
+@char none
+P: I think it's time I open the door.
+@sfx bell
+(No one is at the store, but an erhu can be heard in the distance. Suddenly, it stops.)
+@enter chen right
+@cam medium chen 3
+(An old man with an erhu appears.)
+P: Welcome to the store, let me know if you need any help.
+C: Oh! Finally, some good discounts on my snacks...
+@cast chen:right cathy:left
+@cam wide 1.5
+(A woman who looks worried, holding a list, appears.)
+K: Do you have cat food?
+P: Yes, it's at the back. Let me know if--
+(Miss Cathy has already walked off.)
+@exit cathy
+K: Thanks...
+@cast chen:center
+@cam close chen 3
+(Uncle Chen comes to the counter with his favorite snack.)
+P: It would be 67 NTD, please.
+C: 50... 55... 60... oh...
+P: Is everything okay?
+C: I'm so sorry, I don't have enough... I'll go put these back.
+@cam pushin chen 5
+@choice SAY NOTHING=say_nothing | HELP OUT=help_out
+
+@label say_nothing
+@light sad 0.5
+@fadeout 0.6
+@music erhu
+@wait 1.5
+@fadein 0.6
+@goto after_choice
+
+@label help_out
+@light warm 1
+@fx dust
+P: It's okay, don't worry about it. It's just 7 NTD.
+@sfx cash
+C: Oh, you're so kind... no one ever does that for me.
+@fadeout 0.6
+@music erhu
+@wait 1.5
+@fadein 0.6
+
+@label after_choice
+
+// ---------------------------------------------------------------- THE STRAY CAT (photo mission)
+// Placeholder story so the mechanic can be tested. Rewrite the lines freely, keep the @ commands.
+@label cat_part
+@scene salmon Chapter 1|THE STRAY CAT
+@shot store | cathy:center | day | medium 2
+@fx off
+@bars off
+(Miss Cathy comes back to the counter with a small bag of cat food.)
+K: Excuse me. There's a cat sitting outside your door. I think it's a stray.
+K: I'd like to make a little flyer for it, but I left my phone at home. Could you take a photo of a cat for me?
+P: Sure. Let me see what I can do.
+@task add Take a photo of a cat
+@if cat_flyer cat_have
+@photo cat | Take a photo of a cat. | cat_skip
+@unlock cat_flyer THE STRAY CAT
+@label cat_have
+@scene salmon Chapter 1|THE STRAY CAT
+@showphoto cat
+@task done 2
+K: Oh... that's perfect. It looks like it came out of a storybook.
+K: I'll pin it on the board by the street. Maybe someone will remember it.
+(She looks at the photo for a long moment.)
+K: Thank you. Really.
+@goto cat_end
+@label cat_skip
+@scene salmon Chapter 1|THE STRAY CAT
+@char cathy
+K: That's okay. Maybe next time.
+@label cat_end
+
+@cast austin:left
+@cam medium austin 2
+(A foreign man, carrying a container, appears.)
+A: G'day sir. Do you happen to have paper plates?
+P: Plates... Ah, yes! To your left.
+@music stop
+(The erhu stops, and Uncle Chen comes to you.)
+@cast chen:center austin:left
+@cam wide 2
+
+// ---------------------------------------------------------------- THE CALL
+@label call
+@scene salmon Chapter 1|UNCLE CHEN
+@shot store | chen:center | warm | medium 2
+@bars on
+C: Young man, do you have a moment? Could you help me call someone on this phone?
+C: It's my daughter. She moved to the U.S. ten years ago. She's always busy these days... just like I used to be back then.
+C: Even with these glasses, I can barely see the buttons clearly anymore.
+
+@label effort
+@select attempt_path | best_path
+
+// ---------------------------------------------------------------- ATTEMPT (easy)
+@label attempt_path
+@dial easy 5550142 3,4
+@pre
+P: Alright, let me give it a try.
+@round declined
+@enddial
+@scene blue Chapter 1|ATTEMPT
+@shot store | chen:center | sad | medium 2
+(The call is declined)
+P: Ah... sorry. Maybe she's busy right now. But you can leave her a voice message. She can listen to it when she has time.
+C: A voice message...?
+P: Yeah. Here, just speak into the phone.
+@button HANDS THE PHONE BACK
+(The player hands the phone back to Uncle Chen.)
+(Uncle Chen hesitates for a few seconds.)
+@badge RECORDING
+@cam pushin chen 14
+C: Jieying...
+C: How have you been?
+C: I've finally retired. After all these years, I suddenly have more free time than I know what to do with.
+(He laughs softly, but his smile slowly fades.)
+C: And with all that time... I've been thinking about the past a lot.
+C: Back then, I was always working. Meetings, business trips, phone calls... I kept telling myself I was doing it all for our family.
+C: But somewhere along the way... I forgot to be there for you.
+C: I'm sorry, Jieying. I should have listened to you more.
+C: I don't know if it's too late to say this...
+C: But Dad really does miss you.
+C: If you ever want to come home... you can. This time, I won't be too busy.
+C: I'll be here. Waiting for you.
+[VOICE MESSAGE ENDS]
+@badge none
+@light warm 3
+@cam wide 3
+C: Thank you, young man. Truly... thank you.
+P: Don't worry about it. I hope she hears your message... and calls you back.
+P: Besides, kindness doesn't cost anything, right?
+(Uncle Chen looks at the player for a moment, surprised by the words.)
+C: ...You're right.
+C: You're absolutely right.
+(He smiles.)
+C: Have a good day, young man. And... thank you again.
+@task done 1
+@end 1 You helped him leave a voice message. Now Jieying has something to listen to when she has time.
+
+// ---------------------------------------------------------------- TRY YOUR BEST (hard)
+@label best_path
+@dial hard 4155550187 3,3,4
+@pre
+P: Sure. I'll do my best.
+@round noanswer 8
+(The player attempts the call.)
+@after
+@round noanswer 6
+(The player tries again.)
+@after
+C: It's alright. She's probably busy. We don't have to--
+P: One more time.
+@round answered 5
+(The player calls again.)
+@enddial
+@scene salmon Chapter 1|TRY YOUR BEST
+@shot store | chen:center | day | medium 2
+@badge IN LINE
+J: Hello? Chen Jieying speaking
+P: She answered.
+(The player hands him the phone.)
+C: Jieying...?
+(Silence on the other end.)
+J: ...Dad?
+C: Yes.
+J: Dad?! Are you calling me from a smartphone?
+C: Ah... well...
+(He looks at the player.)
+C: I just got one recently.
+C: A kind young man here helped me call you. Your old father still doesn't understand these things.
+J: You could've asked me to teach you.
+(Uncle Chen becomes quiet.)
+C: That's actually... why I wanted to call.
+J: What do you mean?
+C: Jieying... I'm sorry.
+J: Dad?
+C: When you were growing up, I was always working. I missed dinners. Birthdays. School events...
+C: Every time you wanted to talk, I told you, “Later.”
+(pause)
+C: And somehow... “later” turned into ten years.
+(...)
+C: I thought working hard was the same as taking care of you. But now I understand.
+C: Money can take care of many things...
+C: But it can't replace the time I should have spent with my daughter.
+(His voice shakes slightly.)
+C: I don't expect you to forgive me immediately.
+C: I just wanted you to know... Dad misses you.
+(...)
+J: Dad... You don't have to apologize alone.
+J: I missed you too. I wanted to call you so many times.
+J: But every time I picked up my phone, I thought... you were busy with your work, and I'll call tomorrow.
+J: I guess we both kept waiting for “tomorrow.”
+C: Not anymore.
+J: ...What?
+C: I stepped down from my position last week.
+J: You retired?
+C: Finally.
+(He laughs.)
+C: So you don't have to worry about interrupting my meetings anymore. And don't worry about calling me, either.
+J: Why?
+C: Because your dad is going to learn how to call you himself.
+C: It might take me a while.
+C: So until then... if you're free sometimes...
+C: Call me.
+(Silence.)
+J: I bought a ticket.
+C: ...A ticket?
+J: To Taiwan.
+(Uncle Chen's eyes widen.)
+@cam pushin chen 10
+J: I'm coming home next week.
+C: What?!
+J: I was going to surprise you.
+C: Next week?! But what about your work? Your meetings? You don't have to come all this way just because--
+J: Dad.
+(He stops.)
+J: For ten years, we both kept saying we were too busy. I don't want another ten years to pass.
+(Uncle Chen says nothing.)
+J: So just wait for me, okay? I'm coming home.
+J: I miss you, Dad.
+(His eyes begin to water.)
+C: I miss you too.
+@light warm 3
+@fx dust
+J: I have to go. My meeting is about to start.
+C: Of course. Go, go. Don't let your father make you late.
+J: I'll call you again tonight.
+C: I'll be waiting.
+J: Bye, Dad.
+C: Goodbye, Jieying.
+[CALL ENDS]
+@badge none
+(...)
+P: Uncle Chen?
+C: She's coming home...
+(He laughs quietly while wiping his eyes.)
+C: After ten years...
+C: My daughter is finally coming home.
+(He turns toward the player.)
+C: Young man... I don't even know how to thank you.
+C: Tell me what you want. Maybe tomorrow I can arrange--
+P: No need.
+C: Hm?
+P: You don't owe me anything.
+C: But you helped me--
+P: Why should kindness need to be paid back?
+(Uncle Chen becomes silent.)
+P: Having money doesn't make someone a good person. It's what you choose to do for others that matters.
+(Uncle Chen looks at the player differently now, as if those words mean more to him than the player realizes.)
+C: ...
+(A small smile appears on his face.)
+C: Interesting.
+C: Very interesting...
+(The player looks confused.)
+P: What?
+C: Nothing. I just think...
+C: Meeting you today may have been more fortunate than I realized.
+@task done 1
+@end 2 Jieying answered, and she is coming home after ten years. Kindness did not cost a thing.
