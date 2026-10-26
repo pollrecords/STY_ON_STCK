@@ -28,7 +28,7 @@ namespace StoryInStock.EditorTools
 
             // use the art we already have as the first background and character
             CopyIfMissing("Assets/backgrounds/storePOV.png", Root + "/Backgrounds/store.png");
-            CopyIfMissing("Assets/characters/ERHU .png", Root + "/Characters/chen.png");
+            CopyIfMissing("Assets/characters/ERHU_filled.png", Root + "/Characters/chen.png");
 
             string guide = Path.Combine(Application.dataPath, "Stage/HOW TO DIRECT.txt");
             if (!File.Exists(guide)) File.WriteAllText(guide, GuideStub);
