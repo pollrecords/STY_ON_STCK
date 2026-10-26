@@ -1,0 +1,1021 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using UnityEngine.Video;
+
+namespace StoryInStock
+{
+    /// <summary>Lets the dialogue text area report a tap (used to speed the story up).</summary>
+    public class TapCatcher : MonoBehaviour, IPointerClickHandler
+    {
+        public System.Action onTap;
+        public void OnPointerClick(PointerEventData e) { if (onTap != null) onTap(); }
+    }
+
+    /// <summary>
+    /// Runs the whole prototype: builds the UI, plays the story script, and hands over to the
+    /// restock and phone-call mini games. Put this on one empty GameObject (the setup menu does it for you).
+    /// </summary>
+    public class StoryGame : MonoBehaviour
+    {
+        [Header("Art (the setup menu fills these in)")]
+        public Texture2D storeBackground;
+        public Texture2D uncleChen;
+        public Rect uncleChenCrop = new Rect(0.05f, 0f, 0.37f, 1f);
+        [Header("Optional shelf art. Leave empty to use coloured tiles.")]
+        public Texture2D candyArt;
+        public Texture2D teaArt;
+        public Texture2D noodleArt;
+        [Header("Text and sound")]
+        public Font font;
+        public TextAsset scriptOverride;
+        public bool voiceOver = true;
+
+        public enum Scr { Stock, Talk, Select, Dial, End, Cine, Photo }
+        enum Corner { Pause, Play, Back }
+
+        // public surface used by the mini games
+        public bool Paused { get; private set; }
+        public RectTransform StageRT { get { return stage; } }
+
+        StoryScript script;
+        Canvas canvas;
+        RectTransform stage;
+        readonly Dictionary<Scr, GameObject> screens = new Dictionary<Scr, GameObject>();
+        Scr current;
+        bool skip, ended;
+        int jump = -1;
+        int endPick;
+
+        // talk
+        RectTransform artRect, sheetRect, logContent;
+        Image artColor, artTint, sbTrack, sbHandle, badgeImg, placeholder;
+        RawImage artBg, artChar;
+        StageView stageView; StageLibrary stageLib; bool stageWarned;
+        public static StoryGame Instance;
+        Text placeholderText, headText, badgeText, hintText, lastLine;
+        ScrollRect logScroll;
+        bool sheetUp;
+        string accentName = "salmon";
+        // select
+        Text selTitle, selTag;
+        readonly Text[] selLabel = new Text[2];
+        readonly Text[] selBadge = new Text[2];
+        readonly Image[] selBadgeImg = new Image[2];
+        int picked;
+        // end
+        Text endTx, endTag, endAgain;
+        // cine
+        RawImage cineImg; AspectRatioFitter cineFit; Text cineCap, cinePlace;
+        VideoPlayer vp;
+        // overlays
+        Image fade; Text toast; Image toastBg;
+        GameObject pauseRoot, notesRoot, hud, cornerGo;
+        Image cornerImg; GameObject cPause, cPlay, cBack;
+        Button voBtn; Text voTxt, aTxt; int textLvl;
+        Corner cornerMode = Corner.Pause;
+        int restockIndex;
+        // audio
+        AudioSource sfx, voice, music;
+        // sub games + notes
+        RestockGame restock;
+        DialGame dial;
+        PhotoGame photo;
+        GameObject photoBox;
+        RawImage photoImg;
+        AspectRatioFitter photoFit;
+        readonly Dictionary<string, Texture2D> photos = new Dictionary<string, Texture2D>();
+        class Task { public string t; public bool d; }
+        readonly List<Task> tasks = new List<Task>();
+        int selTask = -1; bool bookOpen;
+        RectTransform leaf; Text taskCount;
+
+        // ======================================================== setup
+        void Awake()
+        {
+            Instance = this;
+            stageLib = Resources.Load<StageLibrary>("StageLibrary");
+            if (font != null) UIKit.BodyFont = font;
+            var src = scriptOverride != null ? scriptOverride : Resources.Load<TextAsset>("Story/chapter1");
+            if (src == null) { Debug.LogError("[StoryInStock] Missing Assets/Resources/Story/chapter1.txt"); enabled = false; return; }
+            script = ScriptParser.Parse(src.text);
+
+            sfx = gameObject.AddComponent<AudioSource>();
+            voice = gameObject.AddComponent<AudioSource>();
+            music = gameObject.AddComponent<AudioSource>(); music.loop = true; music.volume = 0.6f;
+
+            tasks.Add(new Task { t = "Restock the shelves" });
+            tasks.Add(new Task { t = "Help the customer at the counter" });
+
+            BuildCanvas();
+        }
+
+        void OnDestroy()
+        {
+            if (photo != null) photo.Abort();
+        }
+
+        void Start()
+        {
+            if (!enabled) return;
+            StartCoroutine(RunStory(0));
+        }
+
+        void BuildCanvas()
+        {
+            var cgo = new GameObject("StoryCanvas");
+            cgo.transform.SetParent(transform, false);
+            canvas = cgo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var cs = cgo.AddComponent<CanvasScaler>();
+            cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            cs.referenceResolution = new Vector2(1080, 1920);
+            cs.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            cgo.AddComponent<GraphicRaycaster>();
+
+            var back = UIKit.Box("Backdrop", cgo.transform, new Color(0.11f, 0.09f, 0.13f), false);
+            UIKit.Stretch(back.rectTransform);
+
+            stage = UIKit.Node("Stage", cgo.transform);
+            stage.anchorMin = stage.anchorMax = stage.pivot = new Vector2(0.5f, 0.5f);
+            stage.sizeDelta = new Vector2(1080, 1920);
+            stage.gameObject.AddComponent<RectMask2D>();
+
+            BuildTalk(); BuildSelect(); BuildEnd(); BuildCine();
+            dial = new DialGame(this, stage); screens[Scr.Dial] = dial.root;
+            photo = new PhotoGame(this, stage); screens[Scr.Photo] = photo.root;
+            restock = new RestockGame(this, stage, candyArt, teaArt, noodleArt);
+            screens[Scr.Stock] = restock.root;
+            restockIndex = restock.root.transform.GetSiblingIndex();
+
+            var fi = UIKit.Box("Fade", stage, Color.black, false);
+            UIKit.Stretch(fi.rectTransform); fi.raycastTarget = false;
+            fade = fi; var fc = fade.color; fc.a = 0; fade.color = fc;
+
+            BuildPause(); BuildNotes(); BuildHud();
+            BuildToast();
+            foreach (var kv in screens) kv.Value.SetActive(false);
+            pauseRoot.SetActive(false); notesRoot.SetActive(false);
+            SetCorner(Corner.Pause);
+            RefreshVoice();
+        }
+
+        // ---------- talk screen ----------
+        void BuildTalk()
+        {
+            var root = UIKit.Box("Talk", stage, Color.white, false);
+            UIKit.Stretch(root.rectTransform);
+            screens[Scr.Talk] = root.gameObject;
+
+            var art = UIKit.Node("Art", root.transform);
+            artRect = UIKit.Place(art, 0, 0, 1080, 1077);
+            art.gameObject.AddComponent<RectMask2D>();
+            artColor = UIKit.Box("Color", art, UIKit.Salmon, false); UIKit.Stretch(artColor.rectTransform);
+
+            var bgn = UIKit.Node("Store", art); UIKit.Place(bgn, 0, 0, 1080, 1077);
+            artBg = bgn.gameObject.AddComponent<RawImage>(); artBg.raycastTarget = false;
+            artBg.texture = storeBackground; artBg.uvRect = new Rect(0.21875f, 0f, 0.5625f, 1f);
+            artBg.enabled = storeBackground != null;
+            artTint = UIKit.Box("Tint", art, new Color(UIKit.Salmon.r, UIKit.Salmon.g, UIKit.Salmon.b, 0.62f), false);
+            UIKit.Stretch(artTint.rectTransform); artTint.raycastTarget = false;
+
+            var chn = UIKit.Node("Char", art); UIKit.Place(chn, 205, 340, 670, 1280);
+            artChar = chn.gameObject.AddComponent<RawImage>(); artChar.raycastTarget = false;
+            if (stageLib != null && stageLib.entries.Count > 0)
+            {
+                // the cinematic stage replaces the single background + single character picture
+                stageView = StageView.Build(art, stageLib, UIKit.Salmon);
+                artBg.gameObject.SetActive(false); artTint.gameObject.SetActive(false); chn.gameObject.SetActive(false);
+            }
+            var pbn = UIKit.Node("PhotoBox", art); UIKit.Place(pbn, 100, 150, 880, 800);
+            photoBox = pbn.gameObject;
+            var pin = UIKit.Node("Photo", pbn); UIKit.Stretch(pin);
+            photoImg = pin.gameObject.AddComponent<RawImage>(); photoImg.raycastTarget = false;
+            photoFit = pin.gameObject.AddComponent<AspectRatioFitter>();
+            photoFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            photoBox.SetActive(false);
+            placeholder = UIKit.Box("Placeholder", art, new Color(1, 1, 1, 0.85f));
+            UIKit.Place(placeholder.rectTransform, 300, 380, 480, 760); placeholder.raycastTarget = false;
+            placeholderText = UIKit.Label(placeholder.transform, "T", "", 54, UIKit.Coal); UIKit.Stretch(placeholderText.rectTransform);
+
+            var sh = UIKit.Box("Sheet", root.transform, Color.white, false);
+            sheetRect = UIKit.Place(sh.rectTransform, 0, 1077, 1080, 843);
+
+            var grab = UIKit.Btn(sh.transform, "Grab", "", new Color(1, 1, 1, 0.001f), Color.white, 10);
+            UIKit.Place(grab.GetComponent<RectTransform>(), 340, 0, 400, 64);
+            var gh = UIKit.Box("Handle", grab.transform, Hex("C8C8C8"));
+            UIKit.Place(gh.rectTransform, 134, 20, 132, 24); gh.raycastTarget = false;
+            grab.onClick.AddListener(delegate { StartCoroutine(SheetTo(!sheetUp)); });
+
+            headText = UIKit.Label(sh.transform, "Head", "", 62, UIKit.Ink, FontStyle.Bold, TextAnchor.UpperLeft);
+            UIKit.Place(headText.rectTransform, 73, 60, 600, 170);
+            var bd = UIKit.Box("Badge", sh.transform, UIKit.Leaf);
+            UIKit.Place(bd.rectTransform, 646, 100, 300, 86); badgeImg = bd;
+            badgeText = UIKit.Label(bd.transform, "T", "IN LINE", 54, Color.white); UIKit.Stretch(badgeText.rectTransform);
+            bd.gameObject.SetActive(false);
+
+            var sr = UIKit.Node("LogScroll", sh.transform); UIKit.Place(sr, 73, 232, 880, 580);
+            var vpn = UIKit.Node("Viewport", sr); UIKit.Stretch(vpn);
+            var vimg = vpn.gameObject.AddComponent<Image>(); vimg.color = new Color(1, 1, 1, 0.001f);
+            vpn.gameObject.AddComponent<RectMask2D>();
+            var tc = vpn.gameObject.AddComponent<TapCatcher>(); tc.onTap = delegate { skip = true; };
+
+            logContent = UIKit.Node("Content", vpn);
+            logContent.anchorMin = new Vector2(0, 1); logContent.anchorMax = new Vector2(1, 1); logContent.pivot = new Vector2(0.5f, 1);
+            logContent.anchoredPosition = Vector2.zero; logContent.sizeDelta = Vector2.zero;
+            var vl = logContent.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 26; vl.padding = new RectOffset(0, 40, 6, 130);
+            vl.childControlWidth = true; vl.childControlHeight = true;
+            vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            var fit = logContent.gameObject.AddComponent<ContentSizeFitter>();
+            fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            logScroll = sr.gameObject.AddComponent<ScrollRect>();
+            logScroll.viewport = vpn; logScroll.content = logContent;
+            logScroll.horizontal = false; logScroll.vertical = true;
+            logScroll.movementType = ScrollRect.MovementType.Clamped;
+            logScroll.scrollSensitivity = 40;
+
+            var gradN = UIKit.Node("Fade", sh.transform); UIKit.Place(gradN, 60, 700, 910, 120);
+            var gi = gradN.gameObject.AddComponent<Image>(); gi.sprite = UIKit.Grad(); gi.raycastTarget = false;
+
+            var sbn = UIKit.Node("Scrollbar", sh.transform); UIKit.Place(sbn, 1022, 90, 26, 700);
+            sbTrack = sbn.gameObject.AddComponent<Image>(); sbTrack.sprite = UIKit.Round(); sbTrack.type = Image.Type.Sliced;
+            var sb = sbn.gameObject.AddComponent<Scrollbar>();
+            var hn = UIKit.Node("Handle", sbn);
+            hn.anchorMin = Vector2.zero; hn.anchorMax = Vector2.one; hn.offsetMin = Vector2.zero; hn.offsetMax = Vector2.zero;
+            sbHandle = hn.gameObject.AddComponent<Image>(); sbHandle.sprite = UIKit.Round(); sbHandle.type = Image.Type.Sliced;
+            sb.handleRect = hn; sb.targetGraphic = sbHandle; sb.direction = Scrollbar.Direction.BottomToTop;
+            logScroll.verticalScrollbar = sb;
+            logScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+
+            hintText = UIKit.Label(sh.transform, "Hint", "Tap the text to go faster", 28, Hex("8A8A8A"), FontStyle.Bold);
+            UIKit.Place(hintText.rectTransform, 0, 792, 1080, 40);
+            SetAccent("salmon");
+            artChar.enabled = false; placeholder.gameObject.SetActive(false);
+        }
+
+        static Color Hex(string h) { return UIKit.Hex(h); }
+
+        void SetAccent(string name)
+        {
+            accentName = name;
+            Color c = name == "blue" ? UIKit.Sky : UIKit.Salmon;
+            artColor.color = c;
+            if (stageView != null) stageView.SetAccent(c);
+            artTint.color = new Color(c.r, c.g, c.b, 0.62f);
+            sbHandle.color = name == "blue" ? Hex("6AA0F0") : Hex("F08A74");
+            sbTrack.color = name == "blue" ? Hex("B7D2FA") : Hex("F9C9BD");
+        }
+
+        IEnumerator SheetTo(bool up)
+        {
+            sheetUp = up;
+            float from = artRect.sizeDelta.y, to = up ? 185f : 1077f, t = 0f;
+            while (t < 1f)
+            {
+                t += Time.unscaledDeltaTime / 0.35f;
+                float h = Mathf.Lerp(from, to, Mathf.SmoothStep(0, 1, Mathf.Clamp01(t)));
+                artRect.sizeDelta = new Vector2(1080, h);
+                UIKit.Place(sheetRect, 0, h, 1080, 1920 - h);
+                yield return null;
+            }
+            yield return ScrollEnd();
+        }
+
+        // ---------- select / choice screen ----------
+        void BuildSelect()
+        {
+            var root = UIKit.Box("Select", stage, UIKit.Sun, false);
+            UIKit.Stretch(root.rectTransform);
+            screens[Scr.Select] = root.gameObject;
+            selTitle = UIKit.Label(root.transform, "Title", "SELECT EFFORT", 88, UIKit.Ink);
+            UIKit.Place(selTitle.rectTransform, 0, 262, 1080, 120);
+            var tag = UIKit.Box("Tag", root.transform, UIKit.Plum);
+            UIKit.Place(tag.rectTransform, 360, 407, 360, 84);
+            selTag = UIKit.Label(tag.transform, "T", "GAME", 50, Color.white); UIKit.Stretch(selTag.rectTransform);
+
+            var ch = UIKit.Node("Chen", root.transform); UIKit.Place(ch, 280, 530, 520, 1000);
+            var raw = ch.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
+            raw.texture = uncleChen; raw.uvRect = uncleChenCrop; raw.enabled = uncleChen != null;
+
+            for (int k = 0; k < 2; k++)
+            {
+                int idx = k;
+                bool hard = k == 1;
+                var b = UIKit.Btn(root.transform, "Choice" + k, " ", hard ? UIKit.Plum : Color.white, hard ? Color.white : UIKit.Ink, 56);
+                UIKit.Place(b.GetComponent<RectTransform>(), 42 + k * 528, 1599, 470, 196);
+                if (!hard)
+                {
+                    var ol = UIKit.Box("Outline", b.transform, UIKit.Plum);
+                    UIKit.Stretch(ol.rectTransform); ol.raycastTarget = false;
+                    var inner = UIKit.Box("Inner", b.transform, Color.white);
+                    inner.raycastTarget = false;
+                    inner.rectTransform.anchorMin = Vector2.zero; inner.rectTransform.anchorMax = Vector2.one;
+                    inner.rectTransform.offsetMin = new Vector2(5, 5); inner.rectTransform.offsetMax = new Vector2(-5, -5);
+                    ol.transform.SetAsFirstSibling(); inner.transform.SetSiblingIndex(1);
+                }
+                var lt = UIKit.LabelOf(b);
+                lt.alignment = TextAnchor.MiddleLeft; lt.color = hard ? Color.white : UIKit.Ink; lt.fontSize = 56;
+                lt.rectTransform.offsetMin = new Vector2(34, 10); lt.rectTransform.offsetMax = new Vector2(-20, -10);
+                selLabel[k] = lt;
+                var bdg = UIKit.Box("Badge", b.transform, hard ? UIKit.Orange : UIKit.Blue);
+                UIKit.Place(bdg.rectTransform, hard ? 300 : 310, -30, 140, 56); bdg.raycastTarget = false;
+                var bt = UIKit.Label(bdg.transform, "T", hard ? "HARD" : "EASY", 34, hard ? UIKit.Ink : Color.white); UIKit.Stretch(bt.rectTransform);
+                selBadge[k] = bt; selBadgeImg[k] = bdg;
+                b.onClick.AddListener(delegate { picked = idx; });
+            }
+        }
+
+        // ---------- end screen ----------
+        void BuildEnd()
+        {
+            var root = UIKit.Box("End", stage, UIKit.Sun, false);
+            UIKit.Stretch(root.rectTransform);
+            screens[Scr.End] = root.gameObject;
+            var t = UIKit.Label(root.transform, "Title", "CHAPTER 1\nCOMPLETE", 92, UIKit.Ink);
+            UIKit.Place(t.rectTransform, 0, 250, 1080, 240);
+            var tag = UIKit.Box("Tag", root.transform, UIKit.Plum);
+            UIKit.Place(tag.rectTransform, 300, 510, 480, 84);
+            endTag = UIKit.Label(tag.transform, "T", "ENDING 1", 46, Color.white); UIKit.Stretch(endTag.rectTransform);
+            var ch = UIKit.Node("Chen", root.transform); UIKit.Place(ch, 340, 620, 400, 770);
+            var raw = ch.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
+            raw.texture = uncleChen; raw.uvRect = uncleChenCrop; raw.enabled = uncleChen != null;
+            endTx = UIKit.Label(root.transform, "Text", "", 42, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
+            UIKit.Place(endTx.rectTransform, 80, 1400, 920, 180);
+            var a = UIKit.Btn(root.transform, "Again", "TRY THE OTHER CHOICE", UIKit.Plum, Color.white, 46);
+            UIKit.Place(a.GetComponent<RectTransform>(), 80, 1610, 920, 120);
+            endAgain = UIKit.LabelOf(a);
+            a.onClick.AddListener(delegate { endPick = 1; });
+            var r = UIKit.Btn(root.transform, "Restart", "START OVER", Color.white, UIKit.Ink, 46);
+            UIKit.Place(r.GetComponent<RectTransform>(), 80, 1748, 920, 110);
+            r.onClick.AddListener(delegate { endPick = 2; });
+        }
+
+        // ---------- cinematic screen ----------
+        void BuildCine()
+        {
+            var root = UIKit.Box("Cine", stage, Color.black, false);
+            UIKit.Stretch(root.rectTransform);
+            screens[Scr.Cine] = root.gameObject;
+            var tc = root.gameObject.AddComponent<TapCatcher>(); tc.onTap = delegate { skip = true; };
+            var rn = UIKit.Node("Image", root.transform); UIKit.Stretch(rn);
+            cineImg = rn.gameObject.AddComponent<RawImage>(); cineImg.raycastTarget = false;
+            cineFit = rn.gameObject.AddComponent<AspectRatioFitter>();
+            cineFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            cinePlace = UIKit.Label(root.transform, "Placeholder", "", 44, new Color(1, 1, 1, 0.7f));
+            UIKit.Place(cinePlace.rectTransform, 80, 700, 920, 400);
+            cineCap = UIKit.Label(root.transform, "Caption", "", 48, Color.white, FontStyle.Italic, TextAnchor.MiddleCenter, true);
+            UIKit.Place(cineCap.rectTransform, 80, 1500, 920, 260);
+            var vgo = new GameObject("VideoPlayer");
+            vgo.transform.SetParent(transform, false);
+            vp = vgo.AddComponent<VideoPlayer>();
+            vp.playOnAwake = false;
+        }
+
+        // ---------- pause menu ----------
+        void BuildPause()
+        {
+            var root = UIKit.Box("Pause", stage, new Color(0.1f, 0.06f, 0.06f, 0.55f), false);
+            UIKit.Stretch(root.rectTransform);
+            pauseRoot = root.gameObject;
+            var t = UIKit.Label(root.transform, "Title", "PAUSE", 104, Hex("FDE9E4"));
+            UIKit.Place(t.rectTransform, 0, 80, 1080, 150);
+
+            var shelf = MakeTile(root.transform, 169, "SHELVES");
+            // candy: circle + two wings
+            var c = UIKit.Dot("Candy", shelf.transform, Color.black); UIKit.Place(c.rectTransform, 86, 112, 132, 132); c.raycastTarget = false;
+            var w1 = UIKit.Node("W1", shelf.transform); UIKit.Place(w1, 18, 125, 80, 96);
+            var wi1 = w1.gameObject.AddComponent<Image>(); wi1.sprite = UIKit.Tri(); wi1.color = Color.black; wi1.raycastTarget = false;
+            var w2 = UIKit.Node("W2", shelf.transform); UIKit.Place(w2, 205, 125, 80, 96); w2.localScale = new Vector3(-1, 1, 1);
+            w2.anchoredPosition = new Vector2(285, -125);
+            var wi2 = w2.gameObject.AddComponent<Image>(); wi2.sprite = UIKit.Tri(); wi2.color = Color.black; wi2.raycastTarget = false;
+            shelf.onClick.AddListener(delegate { OpenShelves(); });
+
+            var notes = MakeTile(root.transform, 558, "NOTES");
+            var pg = UIKit.Box("Page", notes.transform, Color.black); UIKit.Place(pg.rectTransform, 80, 58, 143, 188); pg.raycastTarget = false;
+            var l1 = UIKit.Box("L1", notes.transform, Color.white); UIKit.Place(l1.rectTransform, 102, 102, 99, 15); l1.raycastTarget = false;
+            var l2 = UIKit.Box("L2", notes.transform, Color.white); UIKit.Place(l2.rectTransform, 102, 134, 99, 15); l2.raycastTarget = false;
+            notes.onClick.AddListener(delegate { OpenNotes(); });
+
+            var s1 = UIKit.Btn(root.transform, "SkipIntro", "SKIP INTRO", new Color(1, 1, 1, 0.18f), Color.white, 34);
+            UIKit.Place(s1.GetComponent<RectTransform>(), 90, 1480, 280, 90);
+            s1.onClick.AddListener(delegate { JumpTo("chapter1"); });
+            var s2 = UIKit.Btn(root.transform, "SkipCall", "SKIP TO CALL", new Color(1, 1, 1, 0.18f), Color.white, 34);
+            UIKit.Place(s2.GetComponent<RectTransform>(), 400, 1480, 280, 90);
+            s2.onClick.AddListener(delegate { JumpTo("call"); });
+            var s3 = UIKit.Btn(root.transform, "Restart", "RESTART", new Color(1, 1, 1, 0.18f), Color.white, 34);
+            UIKit.Place(s3.GetComponent<RectTransform>(), 710, 1480, 280, 90);
+            s3.onClick.AddListener(delegate { SceneManager.LoadScene(SceneManager.GetActiveScene().name); });
+        }
+
+        Button MakeTile(Transform parent, float x, string label)
+        {
+            var b = UIKit.Btn(parent, "Tile" + label, "", Color.white, Color.white, 10);
+            UIKit.Place(b.GetComponent<RectTransform>(), x, 892, 303, 303);
+            var l = UIKit.Label(parent, "Cap" + label, label, 38, Color.white);
+            UIKit.Place(l.rectTransform, x, 1210, 303, 56);
+            return b;
+        }
+
+        // ---------- hud ----------
+        void BuildHud()
+        {
+            var h = UIKit.Node("Hud", stage); UIKit.Stretch(h); hud = h.gameObject;
+            var a = UIKit.Btn(h, "TextSize", "A+", Color.white, UIKit.Ink, 62);
+            UIKit.Place(a.GetComponent<RectTransform>(), 29, 51, 140, 140);
+            aTxt = UIKit.LabelOf(a);
+            a.onClick.AddListener(delegate
+            {
+                textLvl = (textLvl + 1) % 3;
+                UIKit.TextScale = textLvl == 0 ? 1f : textLvl == 1 ? 1.25f : 1.5f;
+                aTxt.text = textLvl == 0 ? "A+" : textLvl == 1 ? "A++" : "A+++";
+                UIKit.ApplyScale(stage);
+                StartCoroutine(ScrollEnd());
+            });
+            voBtn = UIKit.Btn(h, "Voice", "VO", Color.white, UIKit.Ink, 52);
+            UIKit.Place(voBtn.GetComponent<RectTransform>(), 179, 51, 140, 140);
+            voTxt = UIKit.LabelOf(voBtn);
+            voBtn.onClick.AddListener(delegate { voiceOver = !voiceOver; if (!voiceOver) voice.Stop(); RefreshVoice(); });
+
+            var cb = UIKit.Btn(stage, "Corner", "", Color.white, Color.white, 10);
+            UIKit.Place(cb.GetComponent<RectTransform>(), 879, 51, 159, 159);
+            cornerGo = cb.gameObject; cornerImg = cb.GetComponent<Image>();
+            cPause = IconParent(cb.transform);
+            var b1 = UIKit.Box("B1", cPause.transform, UIKit.Smoke); UIKit.Place(b1.rectTransform, 46, 36, 22, 87); b1.raycastTarget = false;
+            var b2 = UIKit.Box("B2", cPause.transform, UIKit.Smoke); UIKit.Place(b2.rectTransform, 91, 36, 22, 87); b2.raycastTarget = false;
+            cPlay = IconParent(cb.transform);
+            var tri = UIKit.Node("Tri", cPlay.transform); UIKit.Place(tri, 52, 36, 66, 87);
+            var ti = tri.gameObject.AddComponent<Image>(); ti.sprite = UIKit.Tri(); ti.color = Color.white; ti.raycastTarget = false;
+            cBack = IconParent(cb.transform);
+            var bt = UIKit.Label(cBack.transform, "T", "<", 110, Color.black); UIKit.Stretch(bt.rectTransform);
+            cb.onClick.AddListener(OnCorner);
+        }
+
+        GameObject IconParent(Transform p)
+        {
+            var n = UIKit.Node("Icon", p); UIKit.Stretch(n);
+            return n.gameObject;
+        }
+
+        void RefreshVoice()
+        {
+            voBtn.GetComponent<Image>().color = voiceOver ? Color.white : UIKit.Smoke;
+            voTxt.color = voiceOver ? UIKit.Ink : Color.white;
+        }
+
+        void SetCorner(Corner m)
+        {
+            cornerMode = m;
+            cPause.SetActive(m == Corner.Pause); cPlay.SetActive(m == Corner.Play); cBack.SetActive(m == Corner.Back);
+            cornerImg.color = m == Corner.Play ? UIKit.Smoke : Color.white;
+        }
+
+        void BuildToast()
+        {
+            toastBg = UIKit.Box("Toast", stage, new Color(0, 0, 0, 0.8f));
+            UIKit.Place(toastBg.rectTransform, 60, 1770, 960, 80); toastBg.raycastTarget = false;
+            toast = UIKit.Label(toastBg.transform, "T", "", 30, Color.white); UIKit.Stretch(toast.rectTransform);
+            toastBg.gameObject.SetActive(false);
+        }
+
+        // ---------- notebook (opened from the pause menu) ----------
+        void BuildNotes()
+        {
+            var root = UIKit.Box("Notes", stage, UIKit.Paper, false);
+            UIKit.Stretch(root.rectTransform);
+            notesRoot = root.gameObject;
+            var t = UIKit.Label(root.transform, "Title", "NOTE BOOK", 92, UIKit.Ink);
+            UIKit.Place(t.rectTransform, 0, 250, 1080, 120);
+            var tag = UIKit.Box("Tag", root.transform, UIKit.Coal);
+            UIKit.Place(tag.rectTransform, 380, 396, 320, 80);
+            taskCount = UIKit.Label(tag.transform, "T", "", 46, Color.white); UIKit.Stretch(taskCount.rectTransform);
+
+            var cover = UIKit.Btn(root.transform, "Cover", "", Hex("FBBF68"), Color.white, 10);
+            UIKit.Place(cover.GetComponent<RectTransform>(), 273, 566, 576, 860);
+            var spine = UIKit.Box("Spine", cover.transform, Hex("E8A500"), false);
+            UIKit.Place(spine.rectTransform, 0, 0, 57, 860); spine.raycastTarget = false;
+            cover.onClick.AddListener(delegate { bookOpen = !bookOpen; RefreshNotes(); });
+            leaf = UIKit.Node("Leaf", cover.transform);
+            UIKit.Place(leaf, 76, 24, 480, 812);
+            var li = leaf.gameObject.AddComponent<Image>(); li.sprite = UIKit.Round(); li.type = Image.Type.Sliced; li.color = UIKit.Cream;
+
+            string[] names = { "DONE", "DEL", "+" };
+            for (int i = 0; i < 3; i++)
+            {
+                int k = i;
+                var b = UIKit.Btn(root.transform, "Round" + i, names[i], UIKit.Coal, Color.white, i == 2 ? 96 : 40);
+                var img = b.GetComponent<Image>(); img.sprite = UIKit.Circle(); img.type = Image.Type.Simple;
+                UIKit.Place(b.GetComponent<RectTransform>(), 176 + i * 288, 1589, 195, 195);
+                b.onClick.AddListener(delegate { NotesAction(k); });
+            }
+        }
+
+        void NotesAction(int k)
+        {
+            bookOpen = true;
+            if (k == 0)
+            {
+                if (selTask < 0) selTask = tasks.FindIndex(delegate (Task x) { return !x.d; });
+                if (selTask >= 0) tasks[selTask].d = !tasks[selTask].d;
+            }
+            else if (k == 1)
+            {
+                if (selTask >= 0 && selTask < tasks.Count) { tasks.RemoveAt(selTask); selTask = -1; }
+            }
+            else tasks.Add(new Task { t = "New task " + (tasks.Count + 1) });
+            RefreshNotes();
+        }
+
+        void RefreshNotes()
+        {
+            int open = tasks.FindAll(delegate (Task x) { return !x.d; }).Count;
+            taskCount.text = "<color=#FBBF68>" + open + "</color> " + (open == 1 ? "TASK" : "TASKS");
+            for (int i = leaf.childCount - 1; i >= 0; i--) Destroy(leaf.GetChild(i).gameObject);
+            leaf.gameObject.SetActive(bookOpen);
+            if (!bookOpen) return;
+            if (tasks.Count == 0)
+            {
+                var e = UIKit.Label(leaf, "Empty", "No tasks. Press + to add one.", 34, Hex("8A7358"));
+                UIKit.Place(e.rectTransform, 20, 30, 440, 100);
+            }
+            for (int i = 0; i < tasks.Count; i++)
+            {
+                int k = i;
+                var row = UIKit.Btn(leaf, "Task" + i, " ", k == selTask ? Color.white : new Color(1, 1, 1, 0.001f), UIKit.Ink, 34);
+                UIKit.Place(row.GetComponent<RectTransform>(), 10, 14 + i * 110, 460, 98);
+                var t = UIKit.LabelOf(row);
+                t.alignment = TextAnchor.MiddleLeft; t.fontSize = 34;
+                t.rectTransform.offsetMin = new Vector2(16, 4); t.rectTransform.offsetMax = new Vector2(-10, -4);
+                t.text = (tasks[i].d ? "[x] " : "[  ] ") + tasks[i].t;
+                t.color = tasks[i].d ? Hex("8A8A8A") : UIKit.Ink;
+                row.onClick.AddListener(delegate { selTask = selTask == k ? -1 : k; RefreshNotes(); });
+            }
+        }
+
+        // ======================================================== pause / aux
+        void Update()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null) return;
+            if (kb.escapeKey.wasPressedThisFrame) OnCorner();
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) skip = true;
+        }
+
+        void OnCorner()
+        {
+            if (cornerMode == Corner.Pause) Pause();
+            else if (cornerMode == Corner.Play) Resume();
+            else CloseAux();
+        }
+
+        void Raise()
+        {
+            hud.transform.SetAsLastSibling();
+            toastBg.transform.SetAsLastSibling();
+            cornerGo.transform.SetAsLastSibling();
+        }
+
+        void Pause()
+        {
+            if (Paused) return;
+            Paused = true; voice.Pause();
+            pauseRoot.SetActive(true); SetCorner(Corner.Play);
+        }
+
+        void Resume()
+        {
+            if (!Paused) return;
+            Paused = false; voice.UnPause();
+            pauseRoot.SetActive(false); SetCorner(Corner.Pause);
+        }
+
+        void OpenNotes()
+        {
+            RefreshNotes();
+            notesRoot.SetActive(true); hud.SetActive(false); SetCorner(Corner.Back);
+        }
+
+        void OpenShelves()
+        {
+            if (current == Scr.Stock && restock.root.activeSelf && !restock.Complete) { Resume(); return; }
+            restock.root.SetActive(true);
+            restock.root.transform.SetAsLastSibling(); hud.SetActive(false); Raise(); SetCorner(Corner.Back);
+        }
+
+        void CloseAux()
+        {
+            if (notesRoot.activeSelf) notesRoot.SetActive(false);
+            if (current != Scr.Stock) { restock.root.SetActive(false); restock.root.transform.SetSiblingIndex(restockIndex); }
+            else restock.root.transform.SetSiblingIndex(restockIndex);
+            hud.SetActive(true); SetCorner(Corner.Play);
+        }
+
+        void JumpTo(string label)
+        {
+            int idx;
+            if (!script.labels.TryGetValue(label, out idx)) { Toast("No label '" + label + "' in the script."); return; }
+            StopAllCoroutines();
+            if (photo != null) photo.Abort();
+            voice.Stop(); capReset();
+            Paused = false; pauseRoot.SetActive(false); SetCorner(Corner.Pause);
+            var fc = fade.color; fc.a = 0; fade.color = fc;
+            if (vp != null) vp.Stop();
+            skip = false; ended = false;
+            if (stageView != null) stageView.ResetAll();
+            StartCoroutine(RunStory(idx));
+        }
+
+        void capReset() { }
+
+        /// <summary>Used by the Stage Director window: make sure the picture area is on screen.</summary>
+        public void ShowTalkForPreview() { if (current != Scr.Talk) Show(Scr.Talk); }
+
+        // ======================================================== helpers for mini games
+        public IEnumerator Wait(float s)
+        {
+            while (s > 0f) { if (!Paused) s -= Time.unscaledDeltaTime; yield return null; }
+        }
+
+        IEnumerator WaitAdvance(float auto)
+        {
+            skip = false;
+            float t = 0f;
+            while (!skip && t < auto)
+            {
+                if (!Paused) t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            skip = false;
+        }
+
+        public IEnumerator Shake(RectTransform rt)
+        {
+            Vector2 p = rt.anchoredPosition; float t = 0f;
+            while (t < 0.3f)
+            {
+                t += Time.unscaledDeltaTime;
+                rt.anchoredPosition = p + new Vector2(Mathf.Sin(t * 70f) * 12f, 0f);
+                yield return null;
+            }
+            rt.anchoredPosition = p;
+        }
+
+        public void Tone(float f1, float f2, float dur, float vol)
+        {
+            if (sfx == null) return;
+            const int rate = 44100;
+            int n = Mathf.CeilToInt(rate * dur);
+            var data = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float env = Mathf.Min(1f, i / (rate * 0.01f)) * Mathf.Clamp01((n - i) / (rate * 0.04f));
+                float v = Mathf.Sin(2f * Mathf.PI * f1 * t);
+                if (f2 > 0f) v = (v + Mathf.Sin(2f * Mathf.PI * f2 * t)) * 0.5f;
+                data[i] = v * env;
+            }
+            var clip = AudioClip.Create("tone", n, 1, rate, false);
+            clip.SetData(data, 0);
+            sfx.PlayOneShot(clip, Mathf.Clamp01(vol * 8f));
+            Destroy(clip, dur + 1f);
+        }
+
+        public static float DtmfLow(string k)
+        {
+            switch (k) { case "1": case "2": case "3": return 697; case "4": case "5": case "6": return 770; case "7": case "8": case "9": return 852; default: return 941; }
+        }
+        public static float DtmfHigh(string k)
+        {
+            switch (k) { case "1": case "4": case "7": return 1209; case "2": case "5": case "8": case "0": return 1336; default: return 1477; }
+        }
+
+        Coroutine toastCo;
+        public void Toast(string s, float seconds = 2.2f)
+        {
+            if (toastCo != null) StopCoroutine(toastCo);
+            toastCo = StartCoroutine(ToastRoutine(s, seconds));
+        }
+
+        IEnumerator ToastRoutine(string s, float seconds)
+        {
+            toast.text = s; toastBg.gameObject.SetActive(true); Raise();
+            yield return Wait(seconds);
+            toastBg.gameObject.SetActive(false);
+        }
+
+        public void Show(Scr s)
+        {
+            current = s;
+            foreach (var kv in screens) kv.Value.SetActive(kv.Key == s);
+            if (s == Scr.Stock || s == Scr.Dial) { /* mini games bring their own layout */ }
+            Raise();
+        }
+
+        IEnumerator Fade(float to, float sec)
+        {
+            float from = fade.color.a, t = 0f;
+            while (t < 1f)
+            {
+                if (!Paused) t += Time.unscaledDeltaTime / Mathf.Max(0.01f, sec);
+                var c = fade.color; c.a = Mathf.Lerp(from, to, Mathf.Clamp01(t)); fade.color = c;
+                yield return null;
+            }
+        }
+
+        IEnumerator ScrollEnd()
+        {
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            logScroll.verticalNormalizedPosition = 0f;
+        }
+
+        // ======================================================== story runner
+        IEnumerator RunStory(int start)
+        {
+            yield return null;
+            int i = start;
+            while (i < script.beats.Count && !ended)
+            {
+                jump = -1;
+                yield return Exec(script.beats[i]);
+                i = jump >= 0 ? jump : i + 1;
+            }
+        }
+
+        void Goto(string label)
+        {
+            int idx;
+            if (script.labels.TryGetValue(label, out idx)) jump = idx;
+            else { Debug.LogError("[StoryInStock] Missing label: " + label); ended = true; }
+        }
+
+        void SetChar(string key)
+        {
+            artChar.enabled = false; placeholder.gameObject.SetActive(false); photoBox.SetActive(false);
+            if (stageView != null) { stageView.SetCastVisible(true); stageView.CastOnly(key); return; }
+            if (key == "none" || key == "") return;
+            if (key == "chen" && uncleChen != null)
+            {
+                artChar.texture = uncleChen; artChar.uvRect = uncleChenCrop; artChar.enabled = true; return;
+            }
+            var tex = Resources.Load<Texture2D>("Characters/" + key);
+            if (tex != null)
+            {
+                artChar.texture = tex; artChar.uvRect = new Rect(0, 0, 1, 1); artChar.enabled = true; return;
+            }
+            placeholder.gameObject.SetActive(true);
+            placeholderText.text = key.ToUpper() + "\n<size=28>add Characters/" + key + "</size>";
+        }
+
+        void AddLine(Beat b)
+        {
+            string rich = "<b><color=#" + ColorUtility.ToHtmlStringRGB(Speakers.Col(b.who)) + ">" + Speakers.Name(b.who) + ":</color></b> " + b.text;
+            NewLogText(rich, FontStyle.Bold, TextAnchor.UpperLeft);
+        }
+
+        void NewLogText(string rich, FontStyle style, TextAnchor anchor)
+        {
+            if (lastLine != null && lastLine.fontStyle == FontStyle.Bold) lastLine.fontStyle = FontStyle.Normal;
+            var t = UIKit.Label(logContent, "Line", rich, 44, Hex("2A2A2A"), style, anchor, true);
+            lastLine = t;
+            StartCoroutine(ScrollEnd());
+        }
+
+        IEnumerator Exec(Beat b)
+        {
+            switch (b.kind)
+            {
+                case BK.Scene:
+                {
+                    // "goes to black to change image": fade out, swap, fade in (only when coming from another screen)
+                    bool swap = current != Scr.Talk;
+                    if (swap && fade.color.a < 0.99f) yield return Fade(1f, 0.4f);
+                    Show(Scr.Talk);
+                    SetAccent(b.key == "blue" ? "blue" : "salmon");
+                    for (int i = logContent.childCount - 1; i >= 0; i--) Destroy(logContent.GetChild(i).gameObject);
+                    lastLine = null;
+                    string[] parts = b.text.Split('|');
+                    headText.text = parts.Length > 1 ? parts[0].Trim() + "\n" + parts[1].Trim() : "Chapter 1\n" + b.text;
+                    if (sheetUp) { sheetUp = false; artRect.sizeDelta = new Vector2(1080, 1077); UIKit.Place(sheetRect, 0, 1077, 1080, 843); }
+                    badgeImg.gameObject.SetActive(false);
+                    hintText.gameObject.SetActive(true);
+                    photoBox.SetActive(false);
+                    if (stageView != null) stageView.SetCastVisible(true);
+                    if (fade.color.a > 0.01f) yield return Fade(0f, 0.4f);
+                    break;
+                }
+                case BK.Char: SetChar(b.key); break;
+                case BK.Badge:
+                    if (b.text == "none" || b.text == "") badgeImg.gameObject.SetActive(false);
+                    else
+                    {
+                        badgeImg.gameObject.SetActive(true); badgeText.text = b.text;
+                        badgeImg.color = b.text == "RECORDING" ? UIKit.Alarm : UIKit.Leaf;
+                    }
+                    break;
+                case BK.Line:
+                {
+                    if (current != Scr.Talk) Show(Scr.Talk);
+                    AddLine(b);
+                    var clip = voiceOver ? Resources.Load<AudioClip>("VO/" + b.id.ToString("000")) : null;
+                    float auto = 1.7f + b.text.Length * 0.05f;
+                    if (clip != null) { voice.clip = clip; voice.Play(); auto = clip.length + 0.5f; }
+                    if (stageView != null) stageView.Speak(b.who, auto);
+                    yield return WaitAdvance(auto);
+                    if (stageView != null) stageView.EndSpeak();
+                    voice.Stop();
+                    break;
+                }
+                case BK.Dir:
+                    if (current != Scr.Talk) Show(Scr.Talk);
+                    NewLogText("<i>" + b.text + "</i>", FontStyle.Italic, TextAnchor.UpperCenter);
+                    yield return WaitAdvance(0.8f + b.text.Length * 0.036f);
+                    break;
+                case BK.Button:
+                {
+                    var btn = UIKit.Btn(logContent, "Action", b.text, UIKit.Plum, Color.white, 52);
+                    btn.gameObject.AddComponent<LayoutElement>().preferredHeight = 130;
+                    bool pressed = false;
+                    btn.onClick.AddListener(delegate { pressed = true; });
+                    StartCoroutine(ScrollEnd());
+                    while (!pressed) yield return null;
+                    Destroy(btn.gameObject);
+                    break;
+                }
+                case BK.FadeOut: yield return Fade(1f, b.num); break;
+                case BK.FadeIn: yield return Fade(0f, b.num); break;
+                case BK.Wait: yield return Wait(b.num); break;
+                case BK.Cine:
+                {
+                    if (fade.color.a < 0.99f) yield return Fade(1f, 0.4f);
+                    Show(Scr.Cine);
+                    var tex = Resources.Load<Texture2D>("Cinematics/" + b.key);
+                    cineImg.texture = tex;
+                    cineImg.color = tex != null ? Color.white : new Color(0.13f, 0.1f, 0.17f, 1f);
+                    cineFit.aspectRatio = tex != null ? tex.width / (float)tex.height : 0.5625f;
+                    cinePlace.text = tex != null ? "" : "CINEMATIC: " + b.key + "\n<size=30>Add an image named \"" + b.key + "\" to Assets/Resources/Cinematics</size>";
+                    cineCap.text = b.text;
+                    yield return Fade(0f, 0.4f);
+                    yield return WaitAdvance(b.num);
+                    break;
+                }
+                case BK.Video:
+                    yield return PlayVideo(b.key);
+                    break;
+                case BK.Music:
+                {
+                    if (b.key == "stop") { music.Stop(); break; }
+                    var clip = Resources.Load<AudioClip>("Audio/" + b.key);
+                    if (clip == null) { Toast("Music: " + b.key + " (add Resources/Audio/" + b.key + ")"); break; }
+                    music.clip = clip; music.Play();
+                    break;
+                }
+                case BK.Sfx:
+                {
+                    var clip = Resources.Load<AudioClip>("Audio/" + b.key);
+                    if (clip != null) sfx.PlayOneShot(clip);
+                    else Tone(b.key == "bell" ? 880f : 520f, b.key == "bell" ? 1320f : 0f, 0.5f, 0.07f);
+                    break;
+                }
+                case BK.Select:
+                    yield return DoChoice("SELECT EFFORT", "GAME", new[] { "ATTEMPT", "TRY YOUR BEST" }, true, b.labels);
+                    break;
+                case BK.Choice:
+                    yield return DoChoice("WHAT DO YOU DO?", "CHOICE", b.options, false, b.labels);
+                    break;
+                case BK.Goto: Goto(b.key); break;
+                case BK.Stage:
+                    if (stageView != null) stageView.Run(b.key, b.text);
+                    else if (!stageWarned) { stageWarned = true; Toast("Stage not set up yet: run Story in Stock > Stage > 1. Set Up Stage.", 3.5f); }
+                    break;
+                case BK.Photo:
+                {
+                    Show(Scr.Photo);
+                    yield return photo.Run(b.text);
+                    if (photo.Skipped)
+                    {
+                        if (b.labels != null && b.labels.Length > 0 && !string.IsNullOrEmpty(b.labels[0])) Goto(b.labels[0]);
+                    }
+                    else
+                    {
+                        photos[b.key] = photo.Result;
+                        PhotoStore.Save(b.key, photo.Result);
+                    }
+                    break;
+                }
+                case BK.ShowPhoto:
+                {
+                    Texture2D pt;
+                    if (!photos.TryGetValue(b.key, out pt) || pt == null)
+                    {
+                        pt = PhotoStore.Load(b.key);
+                        if (pt != null) photos[b.key] = pt;
+                    }
+                    if (current != Scr.Talk) Show(Scr.Talk);
+                    artChar.enabled = false; placeholder.gameObject.SetActive(false);
+                    if (stageView != null) stageView.SetCastVisible(false);
+                    if (pt == null) { Toast("No photo saved for '" + b.key + "' yet."); break; }
+                    photoImg.texture = pt;
+                    photoFit.aspectRatio = pt.width / (float)pt.height;
+                    photoBox.SetActive(true);
+                    break;
+                }
+                case BK.Unlock:
+                    PhotoStore.Unlock(b.key);
+                    Tone(784f, 1175f, 0.45f, 0.08f);
+                    Toast("NEW STORY UNLOCKED: " + b.text, 3.4f);
+                    break;
+                case BK.If:
+                    if (PhotoStore.IsUnlocked(b.key) && b.labels.Length > 0 && b.labels[0].Length > 0) Goto(b.labels[0]);
+                    break;
+                case BK.Dial:
+                    Show(Scr.Dial);
+                    yield return dial.Run(b.dial);
+                    break;
+                case BK.Restock:
+                    Show(Scr.Stock);
+                    yield return restock.Run(b.key);
+                    break;
+                case BK.Task:
+                    if (b.key == "done") { int n; if (int.TryParse(b.text, out n) && n >= 0 && n < tasks.Count) tasks[n].d = true; }
+                    else if (b.key == "add") tasks.Add(new Task { t = b.text });
+                    break;
+                case BK.End:
+                    yield return DoEnd(b);
+                    break;
+            }
+        }
+
+        IEnumerator DoChoice(string title, string tag, string[] opts, bool effort, string[] labels)
+        {
+            selTitle.text = title; selTag.text = tag;
+            for (int k = 0; k < 2; k++)
+            {
+                bool has = k < opts.Length;
+                selLabel[k].transform.parent.gameObject.SetActive(has);
+                if (!has) continue;
+                selLabel[k].text = opts[k];
+                selBadgeImg[k].gameObject.SetActive(effort);
+            }
+            picked = -1;
+            Show(Scr.Select);
+            while (picked < 0) yield return null;
+            Goto(labels[Mathf.Min(picked, labels.Length - 1)]);
+        }
+
+        IEnumerator DoEnd(Beat b)
+        {
+            endTag.text = "ENDING " + b.num;
+            endTx.text = b.text;
+            endAgain.text = "TRY THE OTHER CHOICE";
+            endPick = 0;
+            Show(Scr.End);
+            while (endPick == 0) yield return null;
+            if (endPick == 1)
+            {
+                Goto("effort");
+                if (jump < 0) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                ended = false;
+            }
+            else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+
+        IEnumerator PlayVideo(string key)
+        {
+            if (fade.color.a < 0.99f) yield return Fade(1f, 0.4f);
+            Show(Scr.Cine);
+            var clip = Resources.Load<VideoClip>("Cinematics/" + key);
+            cineCap.text = "";
+            yield return Fade(0f, 0.4f);
+            if (clip == null)
+            {
+                cineImg.texture = null; cineImg.color = new Color(0.13f, 0.1f, 0.17f, 1f); cineFit.aspectRatio = 0.5625f;
+                cinePlace.text = "VIDEO: " + key + "\n<size=30>Add a clip named \"" + key + "\" to Assets/Resources/Cinematics</size>";
+                yield return WaitAdvance(3f);
+                yield break;
+            }
+            cinePlace.text = "";
+            var rt = new RenderTexture((int)clip.width, (int)clip.height, 0);
+            vp.source = VideoSource.VideoClip; vp.clip = clip;
+            vp.renderMode = VideoRenderMode.RenderTexture; vp.targetTexture = rt;
+            vp.Prepare();
+            while (!vp.isPrepared) yield return null;
+            cineImg.texture = rt; cineImg.color = Color.white; cineFit.aspectRatio = (float)clip.width / clip.height;
+            vp.Play();
+            skip = false;
+            float elapsed = 0f, len = (float)clip.length;
+            while (elapsed < len + 0.2f && !skip)
+            {
+                if (Paused) { if (vp.isPlaying) vp.Pause(); }
+                else { if (!vp.isPlaying) vp.Play(); elapsed += Time.unscaledDeltaTime; }
+                yield return null;
+            }
+            skip = false;
+            vp.Stop(); rt.Release(); Destroy(rt);
+        }
+    }
+}

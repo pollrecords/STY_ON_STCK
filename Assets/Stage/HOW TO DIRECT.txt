@@ -1,0 +1,147 @@
+=====================================================================
+ STORY IN STOCK  -  HOW TO DIRECT A SCENE (the Stage)
+=====================================================================
+The Stage is the moving picture above the subtitles. On every spoken line
+it plays by itself: the speaker's character talks and bobs, the others dim a
+little, and the camera drifts slowly toward the speaker. You add direction on
+top of that by writing short lines in the story text. The subtitles still come
+from the same text file: Assets/Resources/Story/chapter1.txt
+
+
+---------------------------------------------------------------------
+ A. FIRST TIME ONLY  (2 minutes)
+---------------------------------------------------------------------
+ 1. Wait for Unity to finish compiling (spinner bottom right).
+ 2. Menu:  Story in Stock > Stage > 1. Set Up Stage (one click)
+    This makes the folders, uses storePOV.png as the "store" background and
+    ERHU.png as the "chen" character, and builds the art list.
+ 3. Menu:  Story in Stock > Build Prototype Scene     (rebuilds the scene)
+ 4. Press Play. Chapter 1 now plays with the stage (rain, camera moves, light).
+    Tip: in the Game window pick a portrait ratio (9:16).
+
+
+---------------------------------------------------------------------
+ B. WHERE THE PICTURES GO
+---------------------------------------------------------------------
+ Assets/Stage/Backgrounds/     the places
+ Assets/Stage/Characters/      the people
+
+ ONE PICTURE = ONE FILE.   Backgrounds/store.png      -> name "store"
+                           Characters/chen.png        -> name "chen"
+
+ LAYERED = A FOLDER, one file per layer, all exported on the SAME canvas size:
+     Backgrounds/store/00_sky.png          far away
+     Backgrounds/store/10_walls.png
+     Backgrounds/store/20_shelves.png
+     Backgrounds/store/90_foreground.png   closest (moves most when the camera moves)
+     Characters/cathy/00_body.png
+     Characters/cathy/10_face@happy.png    a pose: the part after @ is the pose name
+     Characters/cathy/10_face@sad.png
+     Characters/cathy/20_mouth@open.png    talking: if a layer called mouth@open and
+     Characters/cathy/20_mouth@closed.png  mouth@closed exist, the mouth moves while she speaks
+
+ The number at the start of a file name is the depth: 00 = back, 99 = front.
+ A file without @ is always shown. Files with @ show only when that pose is active
+ (first one, or "default", when no pose is chosen).
+ Empty folders already exist for cathy, friend, austin and jieying. Until art is added,
+ the stage shows a white placeholder card with the person's name, so you can test the story.
+
+ The art list updates by itself when you add, change or delete pictures.
+ If it ever seems out of date:  Story in Stock > Stage > 2. Refresh Art List
+
+ Character names used for speaking:
+   C = chen   K = cathy   B = friend   A = austin   J = jieying
+ (the player P has no character: it is the camera's view.)
+
+
+---------------------------------------------------------------------
+ C. THE DIRECTOR WINDOW  (no typing)
+---------------------------------------------------------------------
+ Menu:  Story in Stock > Stage > Open Director Window
+   - choose Background, up to 3 characters (with where they stand), Light and Camera
+   - "Copy line" copies one finished line, e.g.
+         @shot store | chen:right cathy:left | rainy | pushin 5
+     Paste it into chapter1.txt wherever the shot should start.
+   - Press Play, then "Show it in the game now" to see it live.
+     "Quick try" buttons test one light / camera move / effect at a time.
+   - Press Esc in the game to pause the story while you direct.
+
+
+---------------------------------------------------------------------
+ D. THE DIRECTION LINES  (type them in chapter1.txt)
+---------------------------------------------------------------------
+ Put a line where the change should happen, between the spoken lines.
+ Nothing here stops the story: light and camera moves happen WHILE people talk.
+
+ ONE LINE SETS EVERYTHING
+   @shot background | who:place who:place | light | camera
+   - use "-" to keep what is on screen, "none" for an empty stage.
+   Example:  @shot store | chen:right cathy:left | rainy | pushin 5
+   Example:  @shot - | chen:center | sad | close chen 4
+
+ BACKGROUND
+   @bg store            change place (cross-fade 0.6 s)
+   @bg street 2         cross-fade over 2 seconds
+
+ CHARACTERS
+   @cast chen:right cathy:left     exactly these people, in these places (others walk off)
+   @cast none                      empty stage
+   @enter cathy left               one person walks in
+   @exit cathy                     one person walks out  (@exit all)
+   @pose cathy sad                 change expression (needs a layer named ...@sad)
+   places: farleft  left  center  right  farright   (or a number like -200)
+   extras after the place:  cathy:left:flip (mirror)   cathy:left:0.8 (smaller)   cathy:left:sad (pose)
+
+ LIGHT                                 (secs optional, default 1.2)
+   @light day | rainy | dusk | night | warm | cold | sad | memory | tense | dark | spot
+   @light off
+   @light flash            quick white flash (lightning, camera flash)   @light flash 0.6
+   @light #335577 0.4 3    your own colour, strength 0 to 1, over 3 seconds
+
+ CAMERA                                (secs optional; add a name to aim at someone)
+   @cam wide                the whole picture
+   @cam medium chen 2       a little closer, on Uncle Chen, over 2 seconds
+   @cam close chen 3        close-up
+   @cam pushin chen 8       slow move in (great for emotional moments)
+   @cam pullout 6           slow move out
+   @cam panleft / panright / panup / pandown 6
+   @cam shake 0.8           impact / shock
+   @cam handheld            gentle hand-held wobble      @cam handheld off
+   @cam auto                give control back to the automatic speaker camera
+   (Using any @cam move switches the automatic camera off until you write @cam auto.)
+
+ EFFECTS
+   @fx rain | dust | off
+   @bars on | off           cinematic black bars top and bottom
+   @tint 0.3                strength of the pink / blue wash over the background
+   @tint off                when your real coloured art arrives, turn the wash off
+   @auto off                switch off the automatic speaker camera and dimming
+
+
+---------------------------------------------------------------------
+ E. MAKING IT YOUR OWN LOOK
+---------------------------------------------------------------------
+ Click Assets/Resources/StageLibrary in the Project window. In the Inspector:
+   Actor Height   how big the characters are
+   Foot Y         how high they stand (0 = feet at the bottom edge)
+   Accent Tint    the pink / blue wash on the background (0 = none)
+ Press Play to see the change.
+
+
+---------------------------------------------------------------------
+ F. CHECKING FOR MISTAKES
+---------------------------------------------------------------------
+ Menu:  Story in Stock > Check Story Script
+ It tells you about misspelled light / camera names and about names that have
+ no art yet (those just show a placeholder card, nothing breaks).
+
+
+---------------------------------------------------------------------
+ G. WHEN THE LAYERED ART ARRIVES  (checklist)
+---------------------------------------------------------------------
+  1. Export every layer of one background / character as PNG with a transparent
+     background, same canvas size, named like 00_name.png, 10_name.png ...
+  2. Drag the folder into Assets/Stage/Backgrounds or Assets/Stage/Characters.
+  3. Use the same name in the story text (@bg, @cast, @shot).
+  4. @tint off if the art already has its own colours.
+  5. Press Play.
