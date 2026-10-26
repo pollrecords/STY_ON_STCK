@@ -16,7 +16,7 @@ namespace StoryInStock.EditorTools
     public static class StoryInStockSetup
     {
         const string BgPath = "Assets/backgrounds/storePOV.png";
-        const string ChenPath = "Assets/characters/ERHU .png";
+        const string ChenPath = "Assets/characters/ERHU_filled.png";
         const string ScriptPath = "Assets/Resources/Story/chapter1.txt";
         const string ScenePath = "Assets/Scenes/StoryInStock.unity";
 

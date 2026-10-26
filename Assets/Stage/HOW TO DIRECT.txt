@@ -14,7 +14,7 @@ from the same text file: Assets/Resources/Story/chapter1.txt
  1. Wait for Unity to finish compiling (spinner bottom right).
  2. Menu:  Story in Stock > Stage > 1. Set Up Stage (one click)
     This makes the folders, uses storePOV.png as the "store" background and
-    ERHU.png as the "chen" character, and builds the art list.
+    ERHU_filled.png as the "chen" character, and builds the art list.
  3. Menu:  Story in Stock > Build Prototype Scene     (rebuilds the scene)
  4. Press Play. Chapter 1 now plays with the stage (rain, camera moves, light).
     Tip: in the Game window pick a portrait ratio (9:16).
