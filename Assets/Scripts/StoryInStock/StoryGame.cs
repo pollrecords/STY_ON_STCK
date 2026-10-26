@@ -54,7 +54,7 @@ namespace StoryInStock
         RectTransform artRect, sheetRect, logContent;
         Image artColor, artTint, sbTrack, sbHandle, badgeImg, placeholder;
         RawImage artBg, artChar;
-        StageView stage; StageLibrary stageLib; bool stageWarned;
+        StageView stageView; StageLibrary stageLib; bool stageWarned;
         public static StoryGame Instance;
         Text placeholderText, headText, badgeText, hintText, lastLine;
         ScrollRect logScroll;
@@ -187,7 +187,7 @@ namespace StoryInStock
             if (stageLib != null && stageLib.entries.Count > 0)
             {
                 // the cinematic stage replaces the single background + single character picture
-                stage = StageView.Build(art, stageLib, UIKit.Salmon);
+                stageView = StageView.Build(art, stageLib, UIKit.Salmon);
                 artBg.gameObject.SetActive(false); artTint.gameObject.SetActive(false); chn.gameObject.SetActive(false);
             }
             var pbn = UIKit.Node("PhotoBox", art); UIKit.Place(pbn, 100, 150, 880, 800);
@@ -265,7 +265,7 @@ namespace StoryInStock
             accentName = name;
             Color c = name == "blue" ? UIKit.Sky : UIKit.Salmon;
             artColor.color = c;
-            if (stage != null) stage.SetAccent(c);
+            if (stageView != null) stageView.SetAccent(c);
             artTint.color = new Color(c.r, c.g, c.b, 0.62f);
             sbHandle.color = name == "blue" ? Hex("6AA0F0") : Hex("F08A74");
             sbTrack.color = name == "blue" ? Hex("B7D2FA") : Hex("F9C9BD");
@@ -625,7 +625,7 @@ namespace StoryInStock
             var fc = fade.color; fc.a = 0; fade.color = fc;
             if (vp != null) vp.Stop();
             skip = false; ended = false;
-            if (stage != null) stage.ResetAll();
+            if (stageView != null) stageView.ResetAll();
             StartCoroutine(RunStory(idx));
         }
 
@@ -756,7 +756,7 @@ namespace StoryInStock
         void SetChar(string key)
         {
             artChar.enabled = false; placeholder.gameObject.SetActive(false); photoBox.SetActive(false);
-            if (stage != null) { stage.SetCastVisible(true); stage.CastOnly(key); return; }
+            if (stageView != null) { stageView.SetCastVisible(true); stageView.CastOnly(key); return; }
             if (key == "none" || key == "") return;
             if (key == "chen" && uncleChen != null)
             {
@@ -804,7 +804,7 @@ namespace StoryInStock
                     badgeImg.gameObject.SetActive(false);
                     hintText.gameObject.SetActive(true);
                     photoBox.SetActive(false);
-                    if (stage != null) stage.SetCastVisible(true);
+                    if (stageView != null) stageView.SetCastVisible(true);
                     if (fade.color.a > 0.01f) yield return Fade(0f, 0.4f);
                     break;
                 }
@@ -824,9 +824,9 @@ namespace StoryInStock
                     var clip = voiceOver ? Resources.Load<AudioClip>("VO/" + b.id.ToString("000")) : null;
                     float auto = 1.7f + b.text.Length * 0.05f;
                     if (clip != null) { voice.clip = clip; voice.Play(); auto = clip.length + 0.5f; }
-                    if (stage != null) stage.Speak(b.who, auto);
+                    if (stageView != null) stageView.Speak(b.who, auto);
                     yield return WaitAdvance(auto);
-                    if (stage != null) stage.EndSpeak();
+                    if (stageView != null) stageView.EndSpeak();
                     voice.Stop();
                     break;
                 }
@@ -889,7 +889,7 @@ namespace StoryInStock
                     break;
                 case BK.Goto: Goto(b.key); break;
                 case BK.Stage:
-                    if (stage != null) stage.Run(b.key, b.text);
+                    if (stageView != null) stageView.Run(b.key, b.text);
                     else if (!stageWarned) { stageWarned = true; Toast("Stage not set up yet: run Story in Stock > Stage > 1. Set Up Stage.", 3.5f); }
                     break;
                 case BK.Photo:
@@ -917,7 +917,7 @@ namespace StoryInStock
                     }
                     if (current != Scr.Talk) Show(Scr.Talk);
                     artChar.enabled = false; placeholder.gameObject.SetActive(false);
-                    if (stage != null) stage.SetCastVisible(false);
+                    if (stageView != null) stageView.SetCastVisible(false);
                     if (pt == null) { Toast("No photo saved for '" + b.key + "' yet."); break; }
                     photoImg.texture = pt;
                     photoFit.aspectRatio = pt.width / (float)pt.height;
