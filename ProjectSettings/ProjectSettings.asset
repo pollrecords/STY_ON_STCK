@@ -573,7 +573,7 @@ PlayerSettings:
   enableInternalProfiler: 0
   logObjCUncaughtExceptions: 1
   enableCrashReportAPI: 0
-  cameraUsageDescription: 
+  cameraUsageDescription: Story in Stock uses your camera for one story moment. You take a photo and the game draws it in its own style. The photo stays on your phone.
   locationUsageDescription: 
   microphoneUsageDescription: 
   bluetoothUsageDescription: 

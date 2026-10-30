@@ -3,7 +3,7 @@
 //  Speakers:  C Uncle Chen   P Player   J Jieying   B Best Friend   K Miss Cathy   A Austin
 //  "C: text" is a spoken line.  "(text)" is a stage direction.  "@command" runs an action.
 //  Commands:  @scene color Heading|TITLE   @char key   @badge TEXT   @button TEXT
-//             @cine key | caption | seconds   @video key   @music key|stop   @sfx key
+//             @cine key | caption | seconds   @cinematic key (plays scene Cine_key)   @video key   @music key|stop   @sfx key
 //             @fadeout s   @fadein s   @wait s   @restock tutorial|free
 //             @select easyLabel | hardLabel   @choice TEXT=label | TEXT=label
 //             @label name   @goto name   @task done N|add text   @end N text
@@ -18,10 +18,10 @@
 // =====================================================================
 
 // ---------------------------------------------------------------- INTRODUCTION
-@cine poster_wall | It is a rainy, gloomy day. The player walks past a board of posters and suddenly stops at the end of it. | 4
+// The intro is a 2.5D cinematic scene: Assets/Cinematics/Intro/Cine_intro.unity
+// Its camera moves, lights and captions are edited in its Timeline (see Assets/Cinematics/HOW TO EDIT CINEMATICS.txt).
 @music erhu
-@cine poster_help | A poster reads "HELP WANTED". Some details are blurred, but one line is clear: "Before you successfully remember yourself, you can try to help others remember themselves." This is your chance for a fresh start. | 7
-@cine poster_help | Player: Could it be time? | 3
+@cinematic intro
 @video intro_friend
 @scene salmon Introduction|THE LAST BOX
 @shot store | friend:center | day | wide

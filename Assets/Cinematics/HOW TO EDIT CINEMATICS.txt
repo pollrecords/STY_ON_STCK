@@ -1,0 +1,75 @@
+=====================================================================
+ STORY IN STOCK  -  HOW TO EDIT A CINEMATIC (2.5D)
+=====================================================================
+A cinematic is its own little scene (Assets/Cinematics/Intro/Cine_intro.unity)
+made of flat pictures standing at different depths. Because the camera is a
+real 3D camera, things far away move slowly and things close move fast when it
+moves (parallax). The story plays it with one line in chapter1.txt:
+
+    @cinematic intro          (plays the scene called Cine_intro)
+
+Tap / Space skips it, Esc pauses it.
+
+
+---------------------------------------------------------------------
+ 1. OPEN IT
+---------------------------------------------------------------------
+ Menu:  Story in Stock > Cinematic > Open Intro Cinematic
+ Menu:  Window > Sequencing > Timeline   (keep this window open)
+ Click INTRO CINEMATIC in the Hierarchy. The Timeline shows its tracks.
+ Press Play to watch it by itself (Game view at 9:16 portrait).
+
+
+---------------------------------------------------------------------
+ 2. THE LAYERS  (Hierarchy)
+---------------------------------------------------------------------
+ BACKGROUND    sky, buildings, street, poster board        far away
+ CHARACTERS    the people                                   middle
+ FOREGROUND    lamp post, railing, bush, things in front    close
+ Each layer has a 'visible' tick box so you can hide it while you work.
+
+ Every coloured card is a LayerArt. To put real art on it:
+   - select the card, drag your PNG into 'Art'.
+   - 'Height' is its size in metres (width follows the picture's shape).
+   - 'Crop' cuts away empty canvas (e.g. x 0.05 w 0.37 for ERHU.png).
+   - 'Soft Edges' for smooth anti-aliased edges (hard edges sort safer).
+ To add a new card: select INTRO CINEMATIC and use the 'Add picture' buttons.
+ Move cards with the Move tool. Bigger Z = further away.
+
+
+---------------------------------------------------------------------
+ 3. THE LIGHTS  (LIGHTS in the Hierarchy)
+---------------------------------------------------------------------
+ Each group only lights the layer(s) ticked in its 'Lights' field:
+   BG - Night Ambience    moon + street glow on the background only
+   BG - Poster Spot       warm spot on the HELP WANTED poster
+   CHAR - Key & Rim       follows the player; lights only characters
+   FG - Silhouette        keeps the foreground dark
+   ALL - Lightning        white flash on everything (dimmer 0 = off)
+ 'Dimmer' fades the whole group, 'Tint' recolours it, 'Flicker' makes it buzz.
+ Change a single light as usual in its Light component.
+ New light: drop it inside a group and it joins that group's layers.
+
+
+---------------------------------------------------------------------
+ 4. THE TIMELINE  (what moves, and when)
+---------------------------------------------------------------------
+ Captions       one clip per caption. Drag to move, stretch to lengthen,
+                type the words in the Inspector. Ease In/Out = soft fade.
+ Camera Moves   the camera rig path, the zoom (field of view), hand-held
+                wobble and the thunder shake.
+ Player Walk    the player's walk and step bob.
+ Light Cues     group dimmers: poster spot fade-up, lightning flash.
+ Rain           keeps the rain running while you scrub the Timeline.
+
+ To change a move:
+   1. click the red record button on the track,
+   2. move the playhead to a time,
+   3. move/change the object in the Scene (or the value in the Inspector),
+   4. click record again to stop.   A key is added at that time.
+ To see or drag keys: right-click the track > Edit in Animation Window,
+ or click the small curve icon on the track.
+ Total length: click the Timeline asset > Duration.
+
+ Rebuild from scratch (loses your edits):
+   Story in Stock > Cinematic > Build Intro Cinematic (placeholders)

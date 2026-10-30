@@ -624,12 +624,28 @@ namespace StoryInStock
             Paused = false; pauseRoot.SetActive(false); SetCorner(Corner.Pause);
             var fc = fade.color; fc.a = 0; fade.color = fc;
             if (vp != null) vp.Stop();
+            CloseCinematics();
             skip = false; ended = false;
             if (stageView != null) stageView.ResetAll();
             StartCoroutine(RunStory(idx));
         }
 
         void capReset() { }
+
+        /// <summary>Unloads a cinematic scene left open when the story jumps away in the middle of it.</summary>
+        void CloseCinematics()
+        {
+            cineCap.color = Color.white;
+            for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
+            {
+                var s = SceneManager.GetSceneAt(i);
+                if (!s.name.StartsWith(CinematicDirector.ScenePrefix)) continue;
+                var d = CinematicDirector.Find(s);
+                if (d != null) d.Stop();
+                SceneManager.UnloadSceneAsync(s);
+            }
+            SceneManager.SetActiveScene(gameObject.scene);
+        }
 
         /// <summary>Used by the Stage Director window: make sure the picture area is on screen.</summary>
         public void ShowTalkForPreview() { if (current != Scr.Talk) Show(Scr.Talk); }
@@ -866,6 +882,9 @@ namespace StoryInStock
                 case BK.Video:
                     yield return PlayVideo(b.key);
                     break;
+                case BK.Cinematic:
+                    yield return PlayCinematic(b.key);
+                    break;
                 case BK.Music:
                 {
                     if (b.key == "stop") { music.Stop(); break; }
@@ -982,6 +1001,55 @@ namespace StoryInStock
                 ended = false;
             }
             else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+
+        /// <summary>Loads the 2.5D cinematic scene Cine_key next to the story, shows its camera on the cinematic screen and waits for its Timeline (tap skips).</summary>
+        IEnumerator PlayCinematic(string key)
+        {
+            if (fade.color.a < 0.99f) yield return Fade(1f, 0.4f);
+            Show(Scr.Cine);
+            cineCap.text = "";
+            string sceneName = CinematicDirector.ScenePrefix + key;
+            if (!Application.CanStreamedLevelBeLoaded(sceneName))
+            {
+                cineImg.texture = null; cineImg.color = new Color(0.13f, 0.1f, 0.17f, 1f); cineFit.aspectRatio = 0.5625f;
+                cinePlace.text = "CINEMATIC SCENE: " + sceneName + "\n<size=30>Run Story in Stock > Cinematic > Add Cinematic Scenes To Build</size>";
+                yield return Fade(0f, 0.4f);
+                yield return WaitAdvance(3f);
+                yield break;
+            }
+            cinePlace.text = "";
+            var before = SceneManager.GetActiveScene();
+            var load = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
+            while (!load.isDone) yield return null;
+            var scene = SceneManager.GetSceneByName(sceneName);
+            SceneManager.SetActiveScene(scene); // use the cinematic's own ambient light while it plays
+            var director = CinematicDirector.Find(scene);
+            RenderTexture rt = null;
+            if (director != null)
+            {
+                rt = new RenderTexture(director.width, director.height, 24);
+                director.PlayInto(rt);
+                cineImg.texture = rt; cineImg.color = Color.white; cineFit.aspectRatio = director.width / (float)director.height;
+                yield return Fade(0f, 0.4f);
+                skip = false;
+                while (!director.Done && !skip)
+                {
+                    director.SetPaused(Paused);
+                    cineCap.text = director.caption;
+                    cineCap.color = new Color(1f, 1f, 1f, director.captionAlpha);
+                    yield return null;
+                }
+                skip = false;
+                yield return Fade(1f, 0.5f);
+                director.Stop();
+            }
+            else Debug.LogError("[StoryInStock] " + sceneName + " has no CinematicDirector.");
+            cineCap.text = ""; cineCap.color = Color.white; cineImg.texture = null;
+            if (before.IsValid()) SceneManager.SetActiveScene(before);
+            var unload = SceneManager.UnloadSceneAsync(scene);
+            while (unload != null && !unload.isDone) yield return null;
+            if (rt != null) { rt.Release(); Destroy(rt); }
         }
 
         IEnumerator PlayVideo(string key)
