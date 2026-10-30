@@ -58,6 +58,7 @@ namespace StoryInStock.EditorTools
             list.RemoveAll(delegate (EditorBuildSettingsScene s) { return s.path == ScenePath; });
             list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = list.ToArray();
+            CinematicTools.AddScenesToBuild();
 
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.defaultScreenWidth = 540;
