@@ -3206,7 +3206,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoryInStock.HubCharacter
   displayName: Uncle Chen
-  storyLabel: call
+  storyLabel: chen
   bubbleText: ...
   repeatable: 0
   headHeight: 1.85

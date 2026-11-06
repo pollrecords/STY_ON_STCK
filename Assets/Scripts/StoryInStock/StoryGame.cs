@@ -677,7 +677,10 @@ namespace StoryInStock
                 bool on = vp.z > 0f && vp.x > -0.2f && vp.x < 1.2f;
                 t.root.gameObject.SetActive(on);
                 if (!on) continue;
-                t.root.anchoredPosition = new Vector2(vp.x * 1080f, -(1f - vp.y) * 1920f);
+                float x = vp.x * 1080f;
+                t.root.anchoredPosition = new Vector2(x, -(1f - vp.y) * 1920f);
+                // keep the subtitle box on screen even when the person stands near the edge
+                ((RectTransform)t.subBox.transform).anchoredPosition = new Vector2(Mathf.Clamp(x, 340f, 740f) - x, 210f);
                 bool can = t.who.CanTalk;
                 t.bubble.interactable = can;
                 t.bubble.GetComponent<Image>().color = can ? Color.white : new Color(1f, 1f, 1f, 0.45f);
