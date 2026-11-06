@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9bad6881f3edd634cb1d95723494dbe5, type: 3}
   m_Name: StageLibrary
   m_EditorClassIdentifier: Assembly-CSharp::StoryInStock.StageLibrary
-  actorHeight: 1280
-  footY: -540
-  accentTint: 0.62
+  actorHeight: 1300
+  footY: 380
+  accentTint: 0.2
   entries:
   - kind: bg
     group: store

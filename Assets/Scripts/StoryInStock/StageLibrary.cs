@@ -23,12 +23,12 @@ namespace StoryInStock
         }
 
         [Header("Look (you can change these)")]
-        [Tooltip("How tall characters are on screen, in stage units (the picture area is 1080 x 1077).")]
-        public float actorHeight = 1280f;
+        [Tooltip("How tall characters are on screen, in stage units (the picture area is the whole 1080 x 1920 screen).")]
+        public float actorHeight = 1300f;
         [Tooltip("Where the characters' feet are. 0 = bottom edge of the picture. Negative = feet are cut off below the frame.")]
-        public float footY = -540f;
+        public float footY = 380f;
         [Tooltip("Strength of the coloured wash over the background (the pink / blue of the UI). 0 = none, 1 = solid.")]
-        [Range(0f, 1f)] public float accentTint = 0.62f;
+        [Range(0f, 1f)] public float accentTint = 0.2f;
 
         [Header("Filled in automatically - do not edit")]
         public List<Entry> entries = new List<Entry>();

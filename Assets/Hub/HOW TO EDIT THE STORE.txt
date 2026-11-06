@@ -1,0 +1,82 @@
+=====================================================================
+ STORY IN STOCK  -  HOW TO EDIT THE STORE (the main screen)
+=====================================================================
+The store is its own scene: Assets/Hub/Hub_store.unity. The story shows it
+with one line in chapter1.txt:     @hub store
+The player looks around (drag, or the < > arrows), taps the FRONT DESK
+(left = candy, right = note book), restocks at the SHELVES on the left wall
+and taps a customer's bubble. That customer's story then plays from its
+@label (cinematic -> choice -> mini game -> the end of the story) and the
+next  @hub store  line brings the player back here.
+
+ Open:  Story in Stock > Store > Open Store.  Press Play to try the camera.
+
+
+---------------------------------------------------------------------
+ 1. THE STORE PICTURE  (one image, two walls)
+---------------------------------------------------------------------
+ Select  STORE PICTURE (one image, two walls)  and drag the picture into 'Art'.
+   Copy  = the same picture on the front wall and on the left wall.
+   Split = one long picture folded at the corner ('Split At' = where the
+           corner is in the picture), so it reads as one continuous room.
+ 'Height' = wall height in metres. Move the CORNER object to move both walls.
+
+
+---------------------------------------------------------------------
+ 2. THE LAYERS
+---------------------------------------------------------------------
+ BACKGROUND   the two walls, the floor, the SHELVES (tap to restock)
+ CHARACTERS   the customers
+ FOREGROUND   the FRONT DESK
+ Every card is a LayerArt: drag the PNG into 'Art'. 'Cast Shadows' gives a
+ soft watercolor shadow on the wall behind (on for the customers).
+
+ FRONT DESK: 'Split' moves the line between CANDY (left) and BOOK (right).
+ SHELVES / FRONT DESK actions: None, Candy, Book, Shelves, or Story (plays
+ 'Story Label').
+
+
+---------------------------------------------------------------------
+ 3. THE CUSTOMERS
+---------------------------------------------------------------------
+ Select a customer (HubCharacter):
+   Display Name   the name over the bubble
+   Story Label    the @label in chapter1.txt their story starts at
+   Bubble Text    what the bubble says
+   Repeatable     can their story be played again
+   Head Height    where the bubble / subtitles sit (orange gizmo)
+   Idle Lines     what they say while waiting: text + optional voice clip.
+                  With a clip the subtitle is timed to the audio.
+ New customer: duplicate one (Ctrl+D), move it, change its fields.
+
+
+---------------------------------------------------------------------
+ 4. THE CAMERA
+---------------------------------------------------------------------
+ VIEWS (move these to reframe): VIEW 0 - Counter, VIEW 1 - Shelves (left).
+ Select a view and move / turn it; the camera glides between them.
+ More views: duplicate a view and add it to STORE > Views (to the left = later).
+ STORE > Smooth Time = how soft the move is.
+
+
+---------------------------------------------------------------------
+ 5. THE LIGHT  (watercolor)
+---------------------------------------------------------------------
+ All pictures use the 'Story in Stock/Watercolor' material
+ (Assets/Cinematics/Shared/Layer_HardEdges.mat). Its settings:
+   Shadow Pigment     the colour of shade (violet), never black
+   Wash Softness      how soft the edge between light and shade is
+   Edge Bleed         how ragged / painted that edge is
+   Pooled Paint Edge  darker line where a wash ends
+   Granulation        speckle inside the shade
+   Paper Grain        paper texture over everything
+ Light groups (LIGHTS): each one lights only the layers ticked in it.
+   ALL - Sun            soft sun through the door, casts the soft shadows
+   BG - Shop Lamps      warm lamps; the Corner Lamp lights BOTH walls
+   CHAR - Soft Fill     keeps faces readable
+   FG - Desk Lamp       the desk
+ Because light and paper grain are worked out in the room (not per picture),
+ the shading carries straight across the corner where the walls meet.
+
+ Rebuild from scratch (loses your edits):
+   Story in Stock > Store > Build Store (placeholders)
