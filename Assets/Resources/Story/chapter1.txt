@@ -49,6 +49,21 @@ B: I will miss you too. Hope this new neighborhood treats you well.
 P: I think it's time I open the door.
 @sfx bell
 (No one is at the store, but an erhu can be heard in the distance. Suddenly, it stops.)
+
+// ---------------------------------------------------------------- THE STORE (hub)
+// The store screen: the player looks around (drag, or the < > arrows), restocks on the left and taps a
+// customer's bubble. That customer's story plays from its @label (set on the person in the Hub_store scene):
+// the cinematic, a choice, the mini game, the end of the story, then @hub brings the player back here.
+// Customers: Uncle Chen = chen, Miss Cathy = cat_part, Austin = austin_part.
+@label store
+@hub store
+
+// ---------------------------------------------------------------- UNCLE CHEN (checkout, then the call)
+@label chen
+@scene salmon Chapter 1|UNCLE CHEN
+@shot store | none | rainy | wide
+@fx rain
+@bars on
 @enter chen right
 @cam medium chen 3
 (An old man with an erhu appears.)
@@ -92,13 +107,7 @@ C: Oh, you're so kind... no one ever does that for me.
 @fadein 0.6
 
 @label after_choice
-
-// ---------------------------------------------------------------- THE STORE (hub)
-// The store screen: the player looks around (drag, or the < > arrows), restocks on the left and taps a
-// customer's bubble. That customer's story plays from its @label (set on the person in the Hub_store scene)
-// and ends with @hub, which comes back here. Customers: Miss Cathy = cat_part, Austin = austin_part, Uncle Chen = call.
-@label store
-@hub store
+@goto call
 
 // ---------------------------------------------------------------- THE STRAY CAT (photo mission)
 // Placeholder story so the mechanic can be tested. Rewrite the lines freely, keep the @ commands.

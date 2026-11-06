@@ -107,7 +107,7 @@ namespace StoryInStock.EditorTools
             // customers in the middle
             Customer(chars.transform, mats, "Miss Cathy", "cat_part", new Vector3(-0.95f, 0f, 1.6f), new Color(0.86f, 0.62f, 0.66f),
                 "Do you have cat food?", "Where would the cat food be...", "I keep thinking about that cat outside.");
-            Customer(chars.transform, mats, "Uncle Chen", "call", new Vector3(0.35f, 0f, 1.2f), new Color(0.72f, 0.66f, 0.46f),
+            Customer(chars.transform, mats, "Uncle Chen", "chen", new Vector3(0.35f, 0f, 1.2f), new Color(0.72f, 0.66f, 0.46f),
                 "Oh! Finally, some good discounts on my snacks...", "These buttons are so small...", "Young man, do you have a moment?");
             Customer(chars.transform, mats, "Austin", "austin_part", new Vector3(1.2f, 0f, 2.3f), new Color(0.52f, 0.63f, 0.8f),
                 "G'day! Paper plates, paper plates...", "Lovely little shop, this.");
