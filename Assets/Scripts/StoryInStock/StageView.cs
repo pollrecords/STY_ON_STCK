@@ -15,7 +15,7 @@ namespace StoryInStock
     /// </summary>
     public class StageView : MonoBehaviour
     {
-        public const float W = 1080f, H = 1077f;
+        public const float W = 1080f, H = 1920f; // the whole portrait screen, like a short-form video
         const float Over = 1.1f; // backgrounds are drawn a bit bigger than the frame so camera moves never show an edge
         public static StageView Current;
 

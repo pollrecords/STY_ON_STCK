@@ -8,7 +8,7 @@ namespace StoryInStock
     {
         Scene, Char, Badge, Line, Dir, Button, FadeOut, FadeIn, Wait, Cine, Video,
         Music, Sfx, Select, Choice, Goto, Dial, Restock, End, Task,
-        Photo, ShowPhoto, Unlock, If, Stage, Cinematic
+        Photo, ShowPhoto, Unlock, If, Stage, Cinematic, Hub
     }
 
     /// <summary>One step of the story. The story is a flat list of these, played top to bottom.</summary>
@@ -156,6 +156,7 @@ namespace StoryInStock
                         break;
                     }
                     case "video": s.beats.Add(new Beat { kind = BK.Video, key = rest }); break;
+                    case "hub": s.beats.Add(new Beat { kind = BK.Hub, key = rest.Length > 0 ? rest : "store" }); break; // the store: wait for the player to pick a customer
                     case "cinematic": s.beats.Add(new Beat { kind = BK.Cinematic, key = rest }); break; // plays the scene Cine_<key>
                     case "music": s.beats.Add(new Beat { kind = BK.Music, key = rest }); break;
                     case "sfx": s.beats.Add(new Beat { kind = BK.Sfx, key = rest }); break;

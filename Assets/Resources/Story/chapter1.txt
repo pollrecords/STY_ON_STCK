@@ -93,6 +93,13 @@ C: Oh, you're so kind... no one ever does that for me.
 
 @label after_choice
 
+// ---------------------------------------------------------------- THE STORE (hub)
+// The store screen: the player looks around (drag, or the < > arrows), restocks on the left and taps a
+// customer's bubble. That customer's story plays from its @label (set on the person in the Hub_store scene)
+// and ends with @hub, which comes back here. Customers: Miss Cathy = cat_part, Austin = austin_part, Uncle Chen = call.
+@label store
+@hub store
+
 // ---------------------------------------------------------------- THE STRAY CAT (photo mission)
 // Placeholder story so the mechanic can be tested. Rewrite the lines freely, keep the @ commands.
 @label cat_part
@@ -122,7 +129,12 @@ K: Thank you. Really.
 @char cathy
 K: That's okay. Maybe next time.
 @label cat_end
+@hub store
 
+// ---------------------------------------------------------------- AUSTIN
+@label austin_part
+@scene salmon Chapter 1|PAPER PLATES
+@shot store | austin:left | day | wide
 @cast austin:left
 @cam medium austin 2
 (A foreign man, carrying a container, appears.)
@@ -132,6 +144,7 @@ P: Plates... Ah, yes! To your left.
 (The erhu stops, and Uncle Chen comes to you.)
 @cast chen:center austin:left
 @cam wide 2
+@hub store
 
 // ---------------------------------------------------------------- THE CALL
 @label call

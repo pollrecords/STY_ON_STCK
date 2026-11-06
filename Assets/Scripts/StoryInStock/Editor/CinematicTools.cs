@@ -32,21 +32,25 @@ namespace StoryInStock.EditorTools
             SelectDirector();
         }
 
+        /// <summary>Cinematics (Assets/Cinematics/**/Cine_*.unity) and stores (Assets/Hub/**/Hub_*.unity) must be in the build list to load.</summary>
         [MenuItem("Story in Stock/Cinematic/Add Cinematic Scenes To Build")]
         public static void AddScenesToBuild()
         {
-            if (!Directory.Exists(Root)) return;
             var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             int added = 0;
-            foreach (var f in Directory.GetFiles(Root, CinematicDirector.ScenePrefix + "*.unity", SearchOption.AllDirectories))
+            foreach (var pair in new[] { new[] { Root, CinematicDirector.ScenePrefix }, new[] { HubTools.Root, StoreHub.ScenePrefix } })
             {
-                string path = f.Replace('\\', '/');
-                if (list.Exists(delegate (EditorBuildSettingsScene s) { return s.path == path; })) continue;
-                list.Add(new EditorBuildSettingsScene(path, true));
-                added++;
+                if (!Directory.Exists(pair[0])) continue;
+                foreach (var f in Directory.GetFiles(pair[0], pair[1] + "*.unity", SearchOption.AllDirectories))
+                {
+                    string path = f.Replace('\\', '/');
+                    if (list.Exists(delegate (EditorBuildSettingsScene s) { return s.path == path; })) continue;
+                    list.Add(new EditorBuildSettingsScene(path, true));
+                    added++;
+                }
             }
             EditorBuildSettings.scenes = list.ToArray();
-            if (added > 0) Debug.Log("[StoryInStock] Added " + added + " cinematic scene(s) to the build list.");
+            if (added > 0) Debug.Log("[StoryInStock] Added " + added + " cinematic / store scene(s) to the build list.");
         }
 
         // ================================================================ build the intro
@@ -221,13 +225,22 @@ namespace StoryInStock.EditorTools
         public static Material[] SharedMaterials()
         {
             Directory.CreateDirectory(Shared);
-            var hard = Mat(Shared + "/Layer_HardEdges.mat", "Universal Render Pipeline/Lit", delegate (Material m)
+            // pictures use the watercolor light (Assets/Shaders/Watercolor.shader): soft washes, violet shadows, paper grain
+            var hard = Mat(Shared + "/Layer_HardEdges.mat", Watercolor, delegate (Material m)
             {
-                m.SetFloat("_Surface", 0); m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.35f);
+                WatercolorLook(m); m.SetFloat("_Cutoff", 0.35f);
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
+                m.SetFloat("_ZWrite", 1);
+                m.renderQueue = (int)RenderQueue.AlphaTest;
             });
-            var soft = Mat(Shared + "/Layer_SoftEdges.mat", "Universal Render Pipeline/Lit", delegate (Material m)
+            var soft = Mat(Shared + "/Layer_SoftEdges.mat", Watercolor, delegate (Material m)
             {
-                m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0); m.SetFloat("_AlphaClip", 0);
+                WatercolorLook(m); m.SetFloat("_Cutoff", 0.01f);
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0);
+                m.renderQueue = (int)RenderQueue.Transparent;
             });
             var rain = Mat(Shared + "/Rain.mat", "Universal Render Pipeline/Particles/Unlit", delegate (Material m)
             {
@@ -245,21 +258,48 @@ namespace StoryInStock.EditorTools
             return new[] { hard, soft, rain, label };
         }
 
+        public const string Watercolor = "Story in Stock/Watercolor";
+
+        /// <summary>The house watercolor look (also resets materials made with older, plainer settings).</summary>
+        public static void WatercolorLook(Material m)
+        {
+            m.SetColor("_ShadowTint", new Color(0.5f, 0.45f, 0.78f));
+            m.SetFloat("_ShadowStrength", 1.1f);
+            m.SetColor("_LightWarmth", new Color(1f, 0.95f, 0.86f));
+            m.SetFloat("_WashSoftness", 0.16f);
+            m.SetFloat("_WashThreshold", 0.5f);
+            m.SetFloat("_Glazes", 0.6f);
+            m.SetFloat("_Bleed", 0.6f);
+            m.SetFloat("_BleedScale", 1.4f);
+            m.SetFloat("_ShadowRag", 0.14f);
+            m.SetFloat("_EdgeDarken", 0.7f);
+            m.SetFloat("_PigmentVariation", 0.3f);
+            m.SetFloat("_Blooms", 0.3f);
+            m.SetFloat("_WetEdge", 0.4f);
+            m.SetFloat("_PaperShow", 0.3f);
+            m.SetFloat("_Granulation", 0.7f);
+            m.SetFloat("_PaperGrain", 0.45f);
+            m.SetFloat("_PaperScale", 22f);
+            m.SetColor("_PaperColor", new Color(0.98f, 0.95f, 0.89f));
+        }
+
         static Material Mat(string path, string shader, System.Action<Material> setup)
         {
+            var sh = Shader.Find(shader);
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m == null) { m = new Material(Shader.Find(shader)); AssetDatabase.CreateAsset(m, path); }
+            if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, path); }
+            else if (sh != null && m.shader != sh) m.shader = sh; // older projects: switch the existing material over
             setup(m);
             if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0); // both sides, so a flipped picture still shows
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
             if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 0f);
             if (m.HasProperty("_EnvironmentReflections")) m.SetFloat("_EnvironmentReflections", 0f);
-            BaseShaderGUI.SetupMaterialBlendMode(m);
+            if (shader != Watercolor) BaseShaderGUI.SetupMaterialBlendMode(m);
             EditorUtility.SetDirty(m);
             return m;
         }
 
-        static StageLayerRoot LayerRoot(Transform parent, string name, StageLayer layer)
+        public static StageLayerRoot LayerRoot(Transform parent, string name, StageLayer layer)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -323,7 +363,7 @@ namespace StoryInStock.EditorTools
             return l;
         }
 
-        static Light MakeSpot(Transform parent, string name, Color col, float intensity, Vector3 worldPos, Vector3 target, float range, float angle)
+        public static Light MakeSpot(Transform parent, string name, Color col, float intensity, Vector3 worldPos, Vector3 target, float range, float angle)
         {
             var l = MakeLight(parent, name, LightType.Spot, col, intensity, Vector3.zero, Quaternion.identity, range);
             l.transform.position = worldPos;
@@ -409,7 +449,7 @@ namespace StoryInStock.EditorTools
             Curve(clip, path, typeof(Transform), "m_LocalPosition.z", tz, vz);
         }
 
-        static void Curve(AnimationClip clip, string path, System.Type type, string prop, float[] times, float[] values, bool smooth = true)
+        public static void Curve(AnimationClip clip, string path, System.Type type, string prop, float[] times, float[] values, bool smooth = true)
         {
             var c = new AnimationCurve();
             for (int i = 0; i < times.Length; i++) c.AddKey(times[i], values[i]);

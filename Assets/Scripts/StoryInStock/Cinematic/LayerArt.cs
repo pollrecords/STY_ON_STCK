@@ -27,6 +27,8 @@ namespace StoryInStock
         [Tooltip("Soft edges blend smoothly but can sort wrongly when pictures overlap. Hard edges always sort right.")]
         public bool softEdges;
         public bool flipX;
+        [Tooltip("Throws a soft watercolor shadow on the pictures behind it (people, props).")]
+        public bool castShadows;
 
         [Header("Placeholder card")]
         public string label = "";
@@ -70,6 +72,8 @@ namespace StoryInStock
             quad.transform.localScale = new Vector3(flipX ? -w : w, height, 1f);
             quad.transform.localPosition = new Vector3(0f, pivot == Pivot.Bottom ? height * 0.5f : 0f, 0f);
             quad.renderingLayerMask = StageLayers.RendererMask(Layer);
+            quad.shadowCastingMode = castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            quad.receiveShadows = true;
             var m = softEdges ? softMat : hardMat;
             if (m != null && quad.sharedMaterial != m) quad.sharedMaterial = m;
 
@@ -83,6 +87,9 @@ namespace StoryInStock
             if (text != null)
             {
                 text.gameObject.SetActive(art == null && label.Length > 0);
+                var tr = text.GetComponent<MeshRenderer>();
+                tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                tr.receiveShadows = false;
                 text.text = label;
                 text.transform.localPosition = new Vector3(0f, quad.transform.localPosition.y, -0.01f);
                 float s = Mathf.Clamp(Mathf.Min(w * 0.045f, height * 0.06f), 0.01f, 0.12f);
