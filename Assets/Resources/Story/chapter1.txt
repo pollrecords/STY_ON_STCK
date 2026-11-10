@@ -19,10 +19,11 @@
 
 // ---------------------------------------------------------------- INTRODUCTION
 // The intro is a 2.5D cinematic scene: Assets/Cinematics/Intro/Cine_intro.unity
+// The friend scenes are cinematics in the painted store: Assets/Cinematics/Friend/Cine_friend.unity and Cine_friend_leaving.unity
 // Its camera moves, lights and captions are edited in its Timeline (see Assets/Cinematics/HOW TO EDIT CINEMATICS.txt).
 @music erhu
 @cinematic intro
-@video intro_friend
+@cinematic friend
 @scene salmon Introduction|THE LAST BOX
 @shot store | friend:center | day | wide
 @fx off
@@ -36,7 +37,7 @@ B: Of course, here I'll explain it to you.
 B: So, that's the better way to do it.
 P: Thanks. I appreciate it, old friend. I will miss your help.
 B: I will miss you too. Hope this new neighborhood treats you well.
-@cine friend_leaving | The best friend leaves, waving goodbye. The player stays where they are, watching from afar. | 4
+@cinematic friend_leaving
 @music stop
 
 // ---------------------------------------------------------------- CHAPTER 1

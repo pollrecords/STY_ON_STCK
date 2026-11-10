@@ -23,6 +23,10 @@ namespace StoryInStock
         public float smoothTime = 0.45f;
         [Tooltip("How far one screen-width drag moves the camera, in views.")]
         public float dragSpeed = 1.6f;
+        [Tooltip("After the last view, carry on to the first one (all the way round the room).")]
+        public bool loop;
+        [Tooltip("On: letting go after a drag settles on the nearest view. Off: the camera stays where you leave it (free look).")]
+        public bool snapToViews = true;
         [Tooltip("Picture size inside the game (portrait phone).")]
         public int width = 1080;
         public int height = 1920;
@@ -34,6 +38,9 @@ namespace StoryInStock
         public float firstArrival = 0.8f;
         [Tooltip("Seconds between customers walking in.")]
         public float arriveEvery = 6f;
+
+        [Tooltip("Where customers stand (their head lines up with the spot). Customers take the first free spot. Empty = each stands where it was placed.")]
+        public List<Transform> spots = new List<Transform>();
 
         [HideInInspector] public List<HubCharacter> characters = new List<HubCharacter>();
         /// <summary>Set by the story when the player taps someone; they walk off when the store shows again.</summary>
@@ -47,7 +54,12 @@ namespace StoryInStock
         Vector2 lastPointer;
 
         public int ViewCount { get { return Mathf.Max(1, views.Count); } }
-        public int CurrentView { get { return Mathf.RoundToInt(target); } }
+        public int CurrentView { get { return Wrap(Mathf.RoundToInt(target)); } }
+        public bool CanGoLeft { get { return loop || CurrentView < ViewCount - 1; } }
+        public bool CanGoRight { get { return loop || CurrentView > 0; } }
+
+        int Wrap(int i) { return loop ? ((i % ViewCount) + ViewCount) % ViewCount : Mathf.Clamp(i, 0, ViewCount - 1); }
+        float Limit(float p) { return loop ? p : Mathf.Clamp(p, 0f, ViewCount - 1); }
         public bool Moving { get { return dragging || Mathf.Abs(pos - target) > 0.02f; } }
 
         public static StoreHub Find(Scene s)
@@ -85,12 +97,17 @@ namespace StoryInStock
 
         public void Hide() { cam.enabled = false; }
 
-        public void GoTo(int view) { target = Mathf.Clamp(view, 0, ViewCount - 1); }
+        /// <summary>Glide to a view. With Loop on, it goes the short way round (CurrentView + 1 = one view to the left).</summary>
+        public void GoTo(int view)
+        {
+            int cur = Mathf.RoundToInt(target);
+            target = Limit(cur + (view - Wrap(cur)));
+        }
 
         public void Drag(float screenFraction)
         {
             dragging = true;
-            pos = Mathf.Clamp(pos + screenFraction * dragSpeed, 0f, ViewCount - 1);
+            pos = Limit(pos + screenFraction * dragSpeed);
             target = pos; vel = 0f;
         }
 
@@ -98,7 +115,8 @@ namespace StoryInStock
         public void Release(float flick)
         {
             dragging = false;
-            target = Mathf.Clamp(Mathf.Round(pos + Mathf.Clamp(flick, -0.49f, 0.49f)), 0, ViewCount - 1);
+            if (snapToViews) target = Limit(Mathf.Round(pos + Mathf.Clamp(flick, -0.49f, 0.49f)));
+            else target = Limit(pos + Mathf.Clamp(flick, -0.6f, 0.6f) * 0.5f); // a little glide in the flick's direction
         }
 
         /// <summary>What is under a point of the picture (0..1 viewport coordinates)? Null when nothing clickable.</summary>
@@ -126,11 +144,29 @@ namespace StoryInStock
                 var c = characters[(nextCustomer + k) % characters.Count];
                 if (c.state != HubCharacter.State.Away) continue;
                 if (!c.CanTalk && !string.IsNullOrEmpty(c.storyLabel)) continue; // their story is finished
-                c.Arrive();
+                if (spots.Count > 0)
+                {
+                    var free = FreeSpot();
+                    if (free == null) break;
+                    c.Arrive(free);
+                }
+                else c.Arrive();
                 nextCustomer = (nextCustomer + k + 1) % characters.Count;
                 break;
             }
             nextArrival = arriveEvery;
+        }
+
+        Transform FreeSpot()
+        {
+            foreach (var sp in spots)
+            {
+                if (sp == null) continue;
+                bool taken = false;
+                foreach (var c in characters) if (c.UsedSpot == sp) { taken = true; break; }
+                if (!taken) return sp;
+            }
+            return null;
         }
 
         void LateUpdate()
@@ -143,9 +179,9 @@ namespace StoryInStock
         void Place(float p)
         {
             if (views.Count == 0 || cam == null) return;
-            int a = Mathf.Clamp(Mathf.FloorToInt(p), 0, views.Count - 1);
-            int b = Mathf.Min(a + 1, views.Count - 1);
-            float t = Mathf.SmoothStep(0f, 1f, p - a);
+            int fa = Mathf.FloorToInt(p);
+            int a = Wrap(fa), b = Wrap(fa + 1);
+            float t = Mathf.Clamp01(p - fa); // straight blend: dragging moves at an even speed
             var rig = cam.transform.parent != null ? cam.transform.parent : cam.transform;
             rig.position = Vector3.Lerp(views[a].position, views[b].position, t);
             rig.rotation = Quaternion.Slerp(views[a].rotation, views[b].rotation, t);

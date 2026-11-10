@@ -263,22 +263,24 @@ namespace StoryInStock.EditorTools
         /// <summary>The house watercolor look (also resets materials made with older, plainer settings).</summary>
         public static void WatercolorLook(Material m)
         {
+            // tuned for the painted art: the picture keeps its own colours, the light adds soft washes and violet shade
             m.SetColor("_ShadowTint", new Color(0.5f, 0.45f, 0.78f));
             m.SetFloat("_ShadowStrength", 1.1f);
             m.SetColor("_LightWarmth", new Color(1f, 0.95f, 0.86f));
-            m.SetFloat("_WashSoftness", 0.16f);
+            m.SetFloat("_WashSoftness", 0.18f);
             m.SetFloat("_WashThreshold", 0.5f);
-            m.SetFloat("_Glazes", 0.6f);
-            m.SetFloat("_Bleed", 0.6f);
+            m.SetFloat("_Glazes", 0.5f);
+            m.SetFloat("_Bleed", 0.55f);
             m.SetFloat("_BleedScale", 1.4f);
-            m.SetFloat("_ShadowRag", 0.14f);
-            m.SetFloat("_EdgeDarken", 0.7f);
-            m.SetFloat("_PigmentVariation", 0.3f);
-            m.SetFloat("_Blooms", 0.3f);
-            m.SetFloat("_WetEdge", 0.4f);
-            m.SetFloat("_PaperShow", 0.3f);
-            m.SetFloat("_Granulation", 0.7f);
-            m.SetFloat("_PaperGrain", 0.45f);
+            m.SetFloat("_ShadowRag", 0.12f);
+            m.SetFloat("_LampWash", 0.35f);
+            m.SetFloat("_EdgeDarken", 0.55f);
+            m.SetFloat("_PigmentVariation", 0.12f);
+            m.SetFloat("_Blooms", 0.12f);
+            m.SetFloat("_WetEdge", 0.15f);
+            m.SetFloat("_PaperShow", 0.1f);
+            m.SetFloat("_Granulation", 0.5f);
+            m.SetFloat("_PaperGrain", 0.2f);
             m.SetFloat("_PaperScale", 22f);
             m.SetColor("_PaperColor", new Color(0.98f, 0.95f, 0.89f));
         }
@@ -399,7 +401,7 @@ namespace StoryInStock.EditorTools
             return ps;
         }
 
-        static VolumeProfile PostFx(string path)
+        public static VolumeProfile PostFx(string path)
         {
             AssetDatabase.DeleteAsset(path);
             var p = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -414,7 +416,7 @@ namespace StoryInStock.EditorTools
             return p;
         }
 
-        static TimelineAsset FreshTimeline(string path, float seconds)
+        public static TimelineAsset FreshTimeline(string path, float seconds)
         {
             AssetDatabase.DeleteAsset(path);
             var tl = ScriptableObject.CreateInstance<TimelineAsset>();
@@ -424,7 +426,7 @@ namespace StoryInStock.EditorTools
             return tl;
         }
 
-        static void Caption(CaptionTrack track, double start, double end, string text)
+        public static void Caption(CaptionTrack track, double start, double end, string text)
         {
             var c = track.CreateClip<CaptionClip>();
             c.start = start; c.duration = end - start;
@@ -433,7 +435,7 @@ namespace StoryInStock.EditorTools
             c.displayName = text.Length > 24 ? text.Substring(0, 24) + "..." : text;
         }
 
-        static AnimationTrack AnimTrack(TimelineAsset tl, PlayableDirector pd, string name, Animator target)
+        public static AnimationTrack AnimTrack(TimelineAsset tl, PlayableDirector pd, string name, Animator target)
         {
             var t = tl.CreateTrack<AnimationTrack>(null, name);
             t.trackOffset = TrackOffset.ApplyTransformOffsets; // keys are real scene positions
@@ -442,7 +444,7 @@ namespace StoryInStock.EditorTools
             return t;
         }
 
-        static void Pos(AnimationClip clip, string path, float[] tx, float[] vx, float[] ty, float[] vy, float[] tz, float[] vz)
+        public static void Pos(AnimationClip clip, string path, float[] tx, float[] vx, float[] ty, float[] vy, float[] tz, float[] vz)
         {
             Curve(clip, path, typeof(Transform), "m_LocalPosition.x", tx, vx);
             Curve(clip, path, typeof(Transform), "m_LocalPosition.y", ty, vy);
@@ -462,14 +464,14 @@ namespace StoryInStock.EditorTools
             AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, type, prop), c);
         }
 
-        static void NameRenderingLayers()
+        public static void NameRenderingLayers()
         {
             var tm = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
             if (tm == null || tm.Length == 0) return;
             var so = new SerializedObject(tm[0]);
             var layers = so.FindProperty("m_RenderingLayers");
             if (layers == null || !layers.isArray) return;
-            string[] names = { "Background", "Characters", "Foreground" };
+            string[] names = { "Background", "Characters", "Foreground", "Outside" };
             for (int i = 0; i < names.Length; i++)
             {
                 if (layers.arraySize <= i + 1) layers.arraySize = i + 2;

@@ -27,7 +27,9 @@ namespace StoryInStock.EditorTools
             AssetDatabase.Refresh();
 
             // use the art we already have as the first background and character
-            CopyIfMissing("Assets/backgrounds/storePOV.png", Root + "/Backgrounds/store.png");
+            // the painted store (Story in Stock > Store > Build Store From Art) makes a layered Backgrounds/store folder; the old sketch is only a stand-in
+            if (!AssetDatabase.IsValidFolder(Root + "/Backgrounds/store"))
+                CopyIfMissing("Assets/backgrounds/storePOV.png", Root + "/Backgrounds/store.png");
             CopyIfMissing("Assets/characters/ERHU_filled.png", Root + "/Characters/chen.png");
 
             string guide = Path.Combine(Application.dataPath, "Stage/HOW TO DIRECT.txt");

@@ -1,0 +1,137 @@
+=====================================================================
+ STORY IN STOCK  -  HOW TO EDIT THE LIGHTING (watercolor look)
+=====================================================================
+The light in the store and the cinematics has three parts. Change them in
+this order: the Material first (the look), then the Light Groups (where the
+light comes from), and only then the code.
+
+ Quick fix if something looks wrong:
+   1. Select  Assets/Cinematics/Shared/Layer_HardEdges.mat
+   2. Change a slider in the Inspector (table below). It updates live.
+   3. If it gets worse: right-click the material > Reset, then run
+      Story in Stock > Store > Build Store From Art  (puts the house look back).
+
+
+---------------------------------------------------------------------
+ 1. THE MATERIAL  (the watercolor look of every picture)
+---------------------------------------------------------------------
+ File:  Assets/Cinematics/Shared/Layer_HardEdges.mat
+        (Layer_SoftEdges.mat = the same, for pictures with 'Soft Edges' ticked)
+ Shader: Assets/Shaders/Watercolor.shader   ("Story in Stock/Watercolor")
+
+ Slider (Inspector name)          what it does                         try
+ --------------------------------------------------------------------------
+ Shadow Pigment                   colour of the shade (violet)         any colour
+ Shadow Pigment Strength          how coloured the shade is            0.6 - 1.4
+ Light Warmth                     colour the light adds to the art     cream / white
+ Wash Softness                    soft or crisp edge light->shade      0.1 - 0.4
+ Wash Threshold                   how much is lit vs in shade          0.3 - 0.7
+ Second Glaze                     second, brighter layer of light      0 - 1
+ Edge Bleed                       ragged, painted edge of the light    0 - 1
+ Bleed Size                       size of those ragged blobs           0.8 - 3
+ Brushed Shadow Edges             ragged edges on CAST shadows         0 - 0.25
+ Lamps Fill The Shade             how much lamps lift the shade        0 - 1
+                                  (high = lamps wash out the shadows)
+ Pooled Paint Line                darker line where a wash ends        0 - 1
+ Uneven Pigment                   colour unevenness over everything    0 - 0.3
+ Drying Blooms                    soft 'cauliflower' rings             0 - 0.3
+ Wet Edge Around Shapes           dark edge around each picture        0 - 0.4
+ Paper Shows Through Highlights   brightest spots fade to paper        0 - 0.3
+ Granulation In Shade             speckle of pigment in the shade      0 - 1
+ Paper Grain                      paper texture over everything        0 - 0.5
+ Paper Grain Size                 bigger number = finer grain          10 - 40
+
+ The painted art already has its own paper and washes, so keep Uneven
+ Pigment, Drying Blooms and Wet Edge LOW (0.1 - 0.2). Raise them only for
+ the plain placeholder cards.
+
+
+---------------------------------------------------------------------
+ 2. THE LIGHT GROUPS  (in each scene: STORE > LIGHTS)
+---------------------------------------------------------------------
+ Every group only lights the layers ticked in its 'Lights' field
+ (Background / Characters / Foreground / Outside). The layers stand at
+ different depths, so lights placed BETWEEN them throw shadows from the
+ nearer layer onto the farther one.
+
+   OUT - Daylight (the street only)      bright daylight on the street seen
+        through the counter opening, so outside reads lighter than inside.
+   ALL - Sun (soft shadows)              the main light. Customers throw soft
+        shadows on the store front, railing and street behind them. Rotate
+        'Sun' in the Scene view to move the shadows.
+   CHAR - Counter Lamp                   a warm spot between the desk and the
+        customers: lights faces and throws their shadows back onto the
+        store front (lights Characters + Background + Outside).
+   BG - Shelf Lamps                      a spot over each wall's furniture: the
+        hanging lamp (left shelves), the back lamp (shelf and plant), the
+        right lamp (cabinet). Shelves and cabinet stand off their walls, so
+        these throw their shadows on the wall behind.
+   FG - Desk Light                       the desk and the things on it.
+
+ Also between the layers (not lights): LIGHT SHAFTS AND DUST - three soft
+ sun beams and floating dust between the store front and the customers.
+ Make the beams stronger/weaker: Assets/Cinematics/Shared/LightShaft.mat >
+ Base Color alpha (0.16 now). Hide them: untick the object.
+
+ On each group:  Dimmer (0 = off, 1 = normal, 2 = double)
+                 Tint   (colours every light in the group)
+                 Flicker (a buzzing bulb)
+ To change ONE light, select it and change Intensity / Colour / Spot Angle.
+ Shadow darkness: select a light > Shadows > Strength.
+ See exactly where the sun's shadow falls: on Layer_HardEdges.mat tick
+ 'Debug: show sun shadow' (white = lit, black = shadow). Untick it after.
+
+ Ambient (the light in the shade): Window > Rendering > Lighting >
+ Environment > Ambient Color, with the store scene open.
+
+
+---------------------------------------------------------------------
+ 3. IN THE CODE  (only if 1 and 2 are not enough)
+---------------------------------------------------------------------
+ a) The house look (the slider values the build tools write):
+      Assets/Scripts/StoryInStock/Editor/CinematicTools.cs
+      method  WatercolorLook(Material m)  - one line per slider, e.g.
+         m.SetFloat("_Granulation", 0.5f);
+
+ b) The room, the depths and the lights of the painted store and the friend
+    cinematics: Assets/Scripts/StoryInStock/Editor/StoreArtTools.cs
+      top of the file:
+         EyeHeight  = 2     the player's eye height (the painting's horizon)
+         FrontPlane = 1.3   painted eye to the store front (pillars)
+         WallView   = 1.8   camera distance that fits a wall on screen
+         StepBack   = 0.5   how far the counter camera stands behind the
+                            painted eye (bigger = the desk feels further away)
+      list 'Pieces': every layer and its 'push' = metres off its wall
+         (+ = toward you, - = out past the store front). Bigger gaps =
+         more room for light and shadow between them.
+      method BuildRoom(...), section "lights": every light's colour,
+         intensity, position, aim and the ambient colour.
+      method BuildStore(...): the customer heights and the SPOTS.
+      After a change: Story in Stock > Store > Build Store From Art.
+
+ c) How the shader paints the light:
+      Assets/Shaders/Watercolor.shader, in Frag(...):
+         "turn the smooth light into layered glazes"   - the two washes
+         "shade = the same pigment glazed over..."     - shade colour
+         "lamps glow warmly in the shade"              - lamp light in shade
+         "fully lit = the picture as it was painted"   - lit brightness:
+             (0.62 + lightPower * 0.42)  -> raise 0.62 for a brighter picture
+         "dried pool lines" / "wet edge" / "granulation" - the paint effects
+      Save the file; Unity recompiles the shader by itself.
+
+ d) How a group dims / tints its lights: Assets/Scripts/StoryInStock/Cinematic/LightGroup.cs
+
+
+---------------------------------------------------------------------
+ 4. LAYERS AND DEPTH  (what is in front of what)
+---------------------------------------------------------------------
+ OUTSIDE      the street beyond the counter: paper sky (furthest), street
+              floor, railing and beam - metres out past the store front
+ BACKGROUND   the store front (pillars, awning) and the walls; shelves,
+              cabinet and plant stand 0.25 - 0.5 m off their walls
+ CHARACTERS   the customers, between the desk and the store front
+ FOREGROUND   COUNTER DESK and everything on it (in front of the customers)
+ Every layer is scaled for its distance, so from the painted eye the room
+ looks exactly like the painting; move the camera and the layers part.
+ Customers stand on the SPOTS (STORE > SPOTS): their head lines up with the
+ spot. Move a spot to move where people stand.

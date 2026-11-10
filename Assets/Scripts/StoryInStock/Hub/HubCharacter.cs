@@ -33,8 +33,14 @@ namespace StoryInStock
         public bool repeatable;
         [Tooltip("Where the bubble and subtitles sit, measured up from the feet (metres).")]
         public float headHeight = 1.9f;
+        [Tooltip("Sideways shift of the bubble when the head is not in the middle of the picture (metres, + = right).")]
+        public float headOffset;
         [Tooltip("Gentle breathing so the store feels alive. 0 = still.")]
         [Range(0f, 0.05f)] public float breathe = 0.012f;
+        [Tooltip("Gentle sway while waiting, in degrees. 0 = stands still.")]
+        [Range(0f, 4f)] public float swayDegrees = 1.1f;
+        [Tooltip("How far they shift their weight from side to side (metres).")]
+        [Range(0f, 0.05f)] public float weightShift = 0.015f;
         public List<Line> idleLines = new List<Line>();
 
         [Header("Coming and going")]
@@ -49,14 +55,14 @@ namespace StoryInStock
         [HideInInspector] public bool done;
         public State state { get; private set; }
 
-        Transform quad, label;
+        Transform quad, label, usedSpot;
         Vector3 baseScale, spot, from, to;
         float t, dur, waited, pop = 1f;
         bool ready;
 
         public bool CanTalk { get { return !string.IsNullOrEmpty(storyLabel) && (!done || repeatable); } }
         public bool Waiting { get { return state == State.Waiting; } }
-        public Vector3 HeadPoint { get { return transform.position + transform.up * headHeight; } }
+        public Vector3 HeadPoint { get { return transform.position + transform.up * headHeight + transform.right * headOffset; } }
 
         /// <summary>Remember the spot and start off-stage. Called by the store when the game runs.</summary>
         public void Init()
@@ -77,6 +83,18 @@ namespace StoryInStock
             from = spot + transform.right * enterFrom; to = spot;
             Begin(State.Arriving);
         }
+
+        /// <summary>Walk in and stand with the head over this point (one of the store's standing spots).</summary>
+        public void Arrive(Transform standAt)
+        {
+            Init();
+            usedSpot = standAt;
+            spot = new Vector3(standAt.position.x, spot.y, standAt.position.z) - transform.right * headOffset;
+            Arrive();
+        }
+
+        /// <summary>The standing spot this customer is using (null when away).</summary>
+        public Transform UsedSpot { get { return state == State.Away ? null : usedSpot; } }
 
         public void Leave()
         {
@@ -124,9 +142,18 @@ namespace StoryInStock
                     break;
             }
             if (quad == null) return;
-            float b = state == State.Waiting ? Mathf.Sin(Time.unscaledTime * 1.6f + spot.x * 3f) * breathe : 0f;
+            // alive while waiting: breathing, a slow sway from the feet and a shift of weight from foot to foot
+            float tt = Time.unscaledTime + spot.x * 3f;
+            bool idle = state == State.Waiting;
+            float b = idle ? Mathf.Sin(tt * 1.6f) * breathe : 0f;
+            float sway = idle ? Mathf.Sin(tt * 0.7f) * swayDegrees + Mathf.Sin(tt * 1.9f) * swayDegrees * 0.25f : 0f;
+            float shift = idle ? Mathf.Sin(tt * 0.45f) * weightShift : 0f;
             quad.localScale = new Vector3(baseScale.x * (1f - b * 0.3f) * pop, baseScale.y * (1f + b) * pop, baseScale.z);
-            quad.localPosition = new Vector3(0f, quad.localScale.y * 0.5f + bob, 0f);
+            // rotate around the feet, not the middle of the picture
+            float h = quad.localScale.y * 0.5f;
+            float rad = sway * Mathf.Deg2Rad;
+            quad.localPosition = new Vector3(shift - Mathf.Sin(rad) * h, Mathf.Cos(rad) * h + bob, 0f);
+            quad.localRotation = Quaternion.Euler(0f, 0f, sway);
         }
 
         static float Pop(float k)

@@ -18,9 +18,97 @@ MonoBehaviour:
   entries:
   - kind: bg
     group: store
-    layer: store
+    layer: 00_outside
     order: 0
-    texture: {fileID: 2800000, guid: 563351321daa170439da3e72cf490227, type: 3}
+    texture: {fileID: 2800000, guid: 263b045d73adda84d80b4647efe31e18, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: store
+    layer: 10_floor
+    order: 10
+    texture: {fileID: 2800000, guid: 59fe33a75807a5245bf183696810c693, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: store
+    layer: 20_railing
+    order: 20
+    texture: {fileID: 2800000, guid: 125a5e4024550844989edee5c0516279, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: store
+    layer: 25_beam
+    order: 25
+    texture: {fileID: 2800000, guid: 3e9adfb0e2e0da641bc31e8d8681cf99, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: store
+    layer: 30_awning
+    order: 30
+    texture: {fileID: 2800000, guid: ab85b8e54f7ce504dbd9723ec137373a, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: store
+    layer: 40_walls
+    order: 40
+    texture: {fileID: 2800000, guid: 35a226f5fab9dc143808ee6622bc1a6b, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: store
+    layer: 45_shelves
+    order: 45
+    texture: {fileID: 2800000, guid: 8ef54762e4a859548af88aeb45d77704, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: char
+    group: austin
+    layer: austin
+    order: 0
+    texture: {fileID: 2800000, guid: 7a2b39e4d92c2f24e96f909e4e70bf12, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: char
+    group: cathy
+    layer: cathy
+    order: 0
+    texture: {fileID: 2800000, guid: 92f7b5d99aed9e049a9ecc53aa42edb2, type: 3}
     crop:
       serializedVersion: 2
       x: 0
@@ -35,6 +123,17 @@ MonoBehaviour:
     crop:
       serializedVersion: 2
       x: 0
-      y: 0.002741936
-      width: 0.50972635
-      height: 0.99552417
+      y: 0
+      width: 1
+      height: 1
+  - kind: char
+    group: soldier
+    layer: soldier
+    order: 0
+    texture: {fileID: 2800000, guid: d1502d63c25b6da479e84f2438d8e384, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1

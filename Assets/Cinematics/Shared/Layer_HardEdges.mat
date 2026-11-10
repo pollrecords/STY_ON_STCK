@@ -88,39 +88,41 @@ Material:
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 1
     - _AlphaToMask: 1
-    - _Bleed: 0.6
+    - _Bleed: 0.55
     - _BleedScale: 1.4
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
-    - _Blooms: 0.3
+    - _Blooms: 0.12
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 0
     - _Cutoff: 0.35
+    - _DebugShadow: 0
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _EdgeDarken: 0.7
+    - _EdgeDarken: 0.55
     - _EnvironmentReflections: 0
-    - _Glazes: 0.6
+    - _Glazes: 0.5
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _Granulation: 0.7
+    - _Granulation: 0.5
+    - _LampWash: 0.35
     - _Metallic: 0
     - _OcclusionStrength: 1
-    - _PaperGrain: 0.45
+    - _PaperGrain: 0.2
     - _PaperScale: 22
-    - _PaperShow: 0.3
+    - _PaperShow: 0.1
     - _Parallax: 0.005
-    - _PigmentVariation: 0.3
+    - _PigmentVariation: 0.12
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _ShadowRag: 0.14
+    - _ShadowRag: 0.12
     - _ShadowStrength: 1.1
     - _Smoothness: 0
     - _SmoothnessTextureChannel: 0
@@ -128,9 +130,9 @@ Material:
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
-    - _WashSoftness: 0.16
+    - _WashSoftness: 0.18
     - _WashThreshold: 0.5
-    - _WetEdge: 0.4
+    - _WetEdge: 0.15
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
