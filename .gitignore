@@ -115,3 +115,7 @@ InitTestScene*.unity*
 
 # Claude Code MCP config (machine-specific paths)
 .mcp.json
+
+# original full-size art (8192 px canvases). The game uses the cropped copies in Assets/Store/Art,
+# made by Story in Stock > Store > Build Store From Art.
+ArtSource/

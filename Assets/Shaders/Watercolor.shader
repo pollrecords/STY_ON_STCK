@@ -16,26 +16,28 @@ Shader "Story in Stock/Watercolor"
         _ShadowTint ("Shadow Pigment", Color) = (0.5, 0.45, 0.78, 1)
         _ShadowStrength ("Shadow Pigment Strength", Range(0,2)) = 1.1
         _LightWarmth ("Light Warmth", Color) = (1, 0.95, 0.86, 1)
-        _WashSoftness ("Wash Softness", Range(0.01,1)) = 0.16
+        _WashSoftness ("Wash Softness", Range(0.01,1)) = 0.18
         _WashThreshold ("Wash Threshold", Range(0,1)) = 0.5
-        _Glazes ("Second Glaze (layered light)", Range(0,1)) = 0.6
-        _Bleed ("Edge Bleed (ragged washes)", Range(0,1)) = 0.6
+        _Glazes ("Second Glaze (layered light)", Range(0,1)) = 0.5
+        _Bleed ("Edge Bleed (ragged washes)", Range(0,1)) = 0.55
         _BleedScale ("Bleed Size", Float) = 1.4
-        _ShadowRag ("Brushed Shadow Edges", Range(0,0.5)) = 0.14
-        _EdgeDarken ("Pooled Paint Line", Range(0,1)) = 0.7
+        _ShadowRag ("Brushed Shadow Edges", Range(0,0.5)) = 0.12
+        _LampWash ("Lamps Fill The Shade", Range(0,1)) = 0.35
+        _EdgeDarken ("Pooled Paint Line", Range(0,1)) = 0.55
 
         [Header(Paint)]
-        _PigmentVariation ("Uneven Pigment", Range(0,1)) = 0.3
-        _Blooms ("Drying Blooms", Range(0,1)) = 0.3
-        _WetEdge ("Wet Edge Around Shapes", Range(0,1)) = 0.4
-        _PaperShow ("Paper Shows Through Highlights", Range(0,1)) = 0.3
+        _PigmentVariation ("Uneven Pigment", Range(0,1)) = 0.12
+        _Blooms ("Drying Blooms", Range(0,1)) = 0.12
+        _WetEdge ("Wet Edge Around Shapes", Range(0,1)) = 0.15
+        _PaperShow ("Paper Shows Through Highlights", Range(0,1)) = 0.1
 
         [Header(Paper)]
-        _Granulation ("Granulation In Shade", Range(0,1)) = 0.7
-        _PaperGrain ("Paper Grain", Range(0,1)) = 0.45
+        _Granulation ("Granulation In Shade", Range(0,1)) = 0.5
+        _PaperGrain ("Paper Grain", Range(0,1)) = 0.2
         _PaperScale ("Paper Grain Size", Float) = 22
         _PaperColor ("Paper Colour", Color) = (0.98, 0.95, 0.89, 1)
 
+        [Toggle] _DebugShadow ("Debug: show sun shadow (white = lit, black = shadow)", Float) = 0
         [HideInInspector] _SrcBlend ("_SrcBlend", Float) = 1
         [HideInInspector] _DstBlend ("_DstBlend", Float) = 0
         [HideInInspector] _ZWrite ("_ZWrite", Float) = 1
@@ -64,6 +66,7 @@ Shader "Story in Stock/Watercolor"
             half _Bleed;
             float _BleedScale;
             half _ShadowRag;
+            half _LampWash;
             half _EdgeDarken;
             half _PigmentVariation;
             half _Blooms;
@@ -73,6 +76,7 @@ Shader "Story in Stock/Watercolor"
             half _PaperGrain;
             float _PaperScale;
             half4 _PaperColor;
+            half _DebugShadow;
         CBUFFER_END
 
         float Hash3(float3 p)
@@ -183,6 +187,7 @@ Shader "Story in Stock/Watercolor"
 
                 uint meshLayers = GetMeshRenderingLayer();
                 half3 light = 0;
+                half3 lamps = 0;
                 half amountSum = 0;
 
                 // sun: shadows are looked up at a slightly jittered point, so their edges look brushed, not optical
@@ -193,6 +198,7 @@ Shader "Story in Stock/Watercolor"
                 if (IsMatchingLightLayer(mainLight.layerMask, meshLayers))
                 #endif
                 {
+                    if (_DebugShadow > 0.5) return half4(mainLight.shadowAttenuation.xxx, 1);
                     half ndl = saturate(dot(n, mainLight.direction) * 0.5 + 0.5);
                     half a = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
                     light += mainLight.color * a;
@@ -213,8 +219,9 @@ Shader "Story in Stock/Watercolor"
                     if (IsMatchingLightLayer(l.layerMask, meshLayers))
                     #endif
                     {
-                        half a = saturate(dot(n, l.direction) * 0.5 + 0.5) * l.shadowAttenuation;
-                        light += l.color * a; amountSum += a;
+                        // other lights warm and brighten, but the sun decides what is in shade (so its shadows stay visible)
+                        half a = saturate(dot(n, l.direction)) * l.shadowAttenuation;
+                        light += l.color * a; lamps += l.color * a; amountSum += a * _LampWash;
                     }
                 }
                 #endif
@@ -224,8 +231,8 @@ Shader "Story in Stock/Watercolor"
                     if (IsMatchingLightLayer(l.layerMask, meshLayers))
                     #endif
                     {
-                        half a = saturate(dot(n, l.direction) * 0.5 + 0.5) * l.distanceAttenuation * l.shadowAttenuation;
-                        light += l.color * a; amountSum += a;
+                        half a = saturate(dot(n, l.direction)) * l.distanceAttenuation * l.shadowAttenuation;
+                        light += l.color * a; lamps += l.color * a; amountSum += a * _LampWash;
                     }
                 LIGHT_LOOP_END
                 #endif
@@ -246,7 +253,9 @@ Shader "Story in Stock/Watercolor"
                 // shade = the same pigment glazed over with a cool colour; light = pigment warmed, thinning toward paper
                 half3 ambient = SampleSH(n);
                 half3 shade = pigment * ambient * lerp(half3(1,1,1), _ShadowTint.rgb * 1.7, _ShadowStrength);
-                half3 lit3 = pigment * lerp(half3(1,1,1), lightCol, 0.6) * (0.75 + lightPower * 0.6);
+                shade += pigment * lamps * 0.55; // lamps glow warmly in the shade without washing it away
+                // fully lit = the picture as it was painted (warmed a little by the light), so real art keeps its colours
+                half3 lit3 = pigment * lerp(half3(1,1,1), lightCol, 0.5) * (0.62 + lightPower * 0.42);
                 lit3 = lerp(lit3, _PaperColor.rgb, _PaperShow * w2 * 0.6);
                 half3 col = lerp(shade, lit3, lit);
 

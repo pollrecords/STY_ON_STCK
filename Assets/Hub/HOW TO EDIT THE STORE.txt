@@ -3,80 +3,61 @@
 =====================================================================
 The store is its own scene: Assets/Hub/Hub_store.unity. The story shows it
 with one line in chapter1.txt:     @hub store
-The player looks around (drag, or the < > arrows), taps the FRONT DESK
-(left = candy, right = note book), restocks at the SHELVES on the left wall
-and taps a customer's bubble. That customer's story then plays from its
-@label (cinematic -> choice -> mini game -> the end of the story) and the
-next  @hub store  line brings the player back here.
+The player looks around (drag, or the < > arrows) all the way round the
+room, taps the candy (CANDY sign, jars, bread) or the notebook on the desk,
+restocks at the shelves (left wall, back wall) and taps a customer's bubble.
+That customer's story then plays from its @label and the next  @hub store
+line brings the player back here.
 
  Open:  Story in Stock > Store > Open Store.  Press Play to try the camera.
 
-
----------------------------------------------------------------------
- 1. THE STORE PICTURE  (one image, two walls)
----------------------------------------------------------------------
- Select  STORE PICTURE (one image, two walls)  and drag the picture into 'Art'.
-   Copy  = the same picture on the front wall and on the left wall.
-   Split = one long picture folded at the corner ('Split At' = where the
-           corner is in the picture), so it reads as one continuous room.
- 'Height' = wall height in metres. Move the CORNER object to move both walls.
+ Build it again from the painted art (after changing art or the numbers in
+ StoreArtTools.cs):  Story in Stock > Store > Build Store From Art
+ (this replaces the scene: changes made by hand in it are lost).
+ The original art lives in ArtSource/Store (one 8192 px strip per layer that
+ wraps round the room: left wall | counter view | right wall | back wall).
 
 
 ---------------------------------------------------------------------
- 2. THE LAYERS
+ 1. THE ROOM
 ---------------------------------------------------------------------
- BACKGROUND   the two walls, the floor, the SHELVES (tap to restock)
+ OUTSIDE      the street seen through the counter opening (far away)
+ BACKGROUND   the store front (pillars, awning) and the walls, with the
+              shelves, cabinet and plant standing off the walls
  CHARACTERS   the customers
- FOREGROUND   the FRONT DESK
- Every card is a LayerArt: drag the PNG into 'Art'. 'Cast Shadows' gives a
- soft watercolor shadow on the wall behind (on for the customers).
-
- FRONT DESK: 'Split' moves the line between CANDY (left) and BOOK (right).
- SHELVES / FRONT DESK actions: None, Candy, Book, Shelves, or Story (plays
- 'Story Label').
+ FOREGROUND   COUNTER DESK and everything on it
+ Every picture is a LayerArt: select it to change its Art, Height or Tint.
+ Each layer stands at its own depth; from the painted eye it lines up exactly
+ with the painting. How far each layer stands off its wall: the list 'Pieces'
+ in Assets/Scripts/StoryInStock/Editor/StoreArtTools.cs.
 
 
 ---------------------------------------------------------------------
- 3. THE CUSTOMERS
+ 2. THE CUSTOMERS
 ---------------------------------------------------------------------
  Select a customer (HubCharacter):
-   Display Name   the name over the bubble
-   Story Label    the @label in chapter1.txt their story starts at
-   Bubble Text    what the bubble says
-   Repeatable     can their story be played again
-   Head Height    where the bubble / subtitles sit (orange gizmo)
-   Idle Lines     what they say while waiting: text + optional voice clip.
-                  With a clip the subtitle is timed to the audio.
- New customer: duplicate one (Ctrl+D), move it, change its fields.
+   Display Name / Story Label / Bubble Text / Repeatable
+   Head Height, Head Offset   where the bubble and subtitles sit
+   Idle Lines                 what they say while waiting (+ voice clip)
+   Patience                   seconds before they wander off to the left
+   Sway Degrees, Weight Shift, Breathe   how alive they look while waiting
+ SPOTS (where customers stand; move these): customers take the first free
+ spot and stand with their head over it. The spots sit where the counter is
+ low, so faces are not hidden by the CANDY sign or the jars.
+ STORE > Max Customers / Arrive Every: how many and how often.
 
 
 ---------------------------------------------------------------------
- 4. THE CAMERA
+ 3. THE CAMERA
 ---------------------------------------------------------------------
- VIEWS (move these to reframe): VIEW 0 - Counter, VIEW 1 - Shelves (left).
- Select a view and move / turn it; the camera glides between them.
- More views: duplicate a view and add it to STORE > Views (to the left = later).
- STORE > Smooth Time = how soft the move is.
+ VIEWS (move these to reframe): the camera glides round them in order,
+ turning left from the counter: counter, candy side, left wall, back wall
+ (two), right wall, jars side, and back to the counter.
+ The camera is at the painting's eye height (2 m) and uses lens shift so
+ walls stay upright. STORE > Smooth Time = how soft the move is.
 
 
 ---------------------------------------------------------------------
- 5. THE LIGHT  (watercolor)
+ 4. LIGHT AND COLOUR
 ---------------------------------------------------------------------
- All pictures use the 'Story in Stock/Watercolor' material
- (Assets/Cinematics/Shared/Layer_HardEdges.mat). Its settings:
-   Shadow Pigment     the colour of shade (violet), never black
-   Wash Softness      how soft the edge between light and shade is
-   Edge Bleed         how ragged / painted that edge is
-   Pooled Paint Edge  darker line where a wash ends
-   Granulation        speckle inside the shade
-   Paper Grain        paper texture over everything
- Light groups (LIGHTS): each one lights only the layers ticked in it.
-   ALL - Sun            soft sun through the door, casts the soft shadows
-   BG - Shop Lamps      warm lamps; the Corner Lamp lights BOTH walls
-   CHAR - Soft Fill     keeps faces readable
-   FG - Desk Lamp       the desk
- Because light and paper grain are worked out in the room (not per picture),
- the shading carries straight across the corner where the walls meet.
-
- Rebuild from scratch (loses your edits):
-   Story in Stock > Store > Build Store (placeholders)
+ See Assets/Shaders/HOW TO EDIT THE LIGHTING.txt

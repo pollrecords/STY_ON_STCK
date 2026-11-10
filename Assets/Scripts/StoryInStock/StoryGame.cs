@@ -665,8 +665,8 @@ namespace StoryInStock
                 if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) hub.GoTo(hub.CurrentView + 1);
                 if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) hub.GoTo(hub.CurrentView - 1);
             }
-            hubLeft.gameObject.SetActive(hub.CurrentView < hub.ViewCount - 1);
-            hubRight.gameObject.SetActive(hub.CurrentView > 0);
+            hubLeft.gameObject.SetActive(hub.CanGoLeft);
+            hubRight.gameObject.SetActive(hub.CanGoRight);
 
             // bubbles and subtitles follow each person's head on screen
             for (int i = 0; i < hubTags.Count; i++)
@@ -678,7 +678,8 @@ namespace StoryInStock
                 t.root.gameObject.SetActive(on);
                 if (!on) continue;
                 float x = vp.x * 1080f;
-                t.root.anchoredPosition = new Vector2(x, -(1f - vp.y) * 1920f);
+                // keep the bubble below the top buttons even when the person's head is near the top of the screen
+                t.root.anchoredPosition = new Vector2(x, Mathf.Min(-(1f - vp.y) * 1920f, -520f));
                 // keep the subtitle box on screen even when the person stands near the edge
                 ((RectTransform)t.subBox.transform).anchoredPosition = new Vector2(Mathf.Clamp(x, 340f, 740f) - x, 210f);
                 bool can = t.who.CanTalk;

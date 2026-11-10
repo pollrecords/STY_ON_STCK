@@ -766,10 +766,15 @@ namespace StoryInStock
                     a.mouthT += dt;
                     if (a.mouthT > 0.14f) { a.mouthT = 0f; a.mouthOpen = !a.mouthOpen; RefreshLayers(a); }
                 }
+                // alive on stage: breathing, a slow sway from the feet, weight shifting, and a small lean in while talking
                 float bob = a.talking ? Mathf.Abs(Mathf.Sin(time * 9f)) * 7f : 0f;
-                float breathe = 1f + Mathf.Sin(time * 1.7f + i) * 0.004f;
-                a.rt.anchoredPosition = new Vector2(a.x, lib.footY + bob - (1f - a.a) * 30f);
-                a.rt.localScale = new Vector3(a.flip ? -1f : 1f, breathe, 1f);
+                float breathe = 1f + Mathf.Sin(time * 1.7f + i) * 0.008f;
+                float sway = Mathf.Sin(time * 0.7f + i * 1.9f) * 0.9f + Mathf.Sin(time * 1.8f + i) * 0.25f;
+                float shift = Mathf.Sin(time * 0.45f + i * 2.3f) * 6f;
+                float lean = a.talking ? 1.012f : 1f;
+                a.rt.anchoredPosition = new Vector2(a.x + shift, lib.footY + bob - (1f - a.a) * 30f);
+                a.rt.localEulerAngles = new Vector3(0f, 0f, sway + (a.talking ? Mathf.Sin(time * 3.1f) * 0.6f : 0f));
+                a.rt.localScale = new Vector3((a.flip ? -1f : 1f) * lean, breathe * lean, 1f);
                 a.cg.alpha = a.a;
                 var col = new Color(a.dim, a.dim, a.dim, 1f);
                 for (int k = 0; k < a.imgs.Count; k++) a.imgs[k].color = col;

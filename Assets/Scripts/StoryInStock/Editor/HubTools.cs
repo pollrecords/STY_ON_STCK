@@ -186,7 +186,7 @@ namespace StoryInStock.EditorTools
             return c;
         }
 
-        static VolumeProfile PostFx(string path)
+        public static VolumeProfile PostFx(string path)
         {
             AssetDatabase.DeleteAsset(path);
             var p = ScriptableObject.CreateInstance<VolumeProfile>();
