@@ -30,6 +30,14 @@ namespace StoryInStock
         [Tooltip("Strength of the coloured wash over the background (the pink / blue of the UI). 0 = none, 1 = solid.")]
         [Range(0f, 1f)] public float accentTint = 0.2f;
 
+        [Header("Restock game art (filled by Story in Stock > Store > Build Store From Art)")]
+        [Tooltip("The painted left wall, behind the shelves in the restock game.")]
+        public Texture2D restockWall;
+        [Tooltip("The three shelf boards, top to bottom.")]
+        public Texture2D[] restockShelves = new Texture2D[0];
+        [Tooltip("Two products per shelf, top to bottom: snack, snack, jar, jar, box, box.")]
+        public Texture2D[] restockProducts = new Texture2D[0];
+
         [Header("Filled in automatically - do not edit")]
         public List<Entry> entries = new List<Entry>();
 

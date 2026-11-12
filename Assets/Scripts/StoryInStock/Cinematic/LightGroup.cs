@@ -20,6 +20,10 @@ namespace StoryInStock
         public Color tint = Color.white;
         [Tooltip("Random flicker (neon, fire, a dying bulb). 0 = steady.")]
         [Range(0f, 1f)] public float flicker;
+        [Tooltip("Slow, gentle rise and fall of the light (clouds passing the sun, a warm bulb). 0 = steady. Only while playing.")]
+        [Range(0f, 0.5f)] public float breathe;
+        [Tooltip("How slowly it breathes: seconds for one rise and fall, about.")]
+        [Range(1f, 30f)] public float breatheSeconds = 8f;
         [Tooltip("Optional: the group follows this object (for a key light that stays on a walking character).")]
         public Transform follow;
         public Vector3 followOffset;
@@ -55,6 +59,8 @@ namespace StoryInStock
             Sync();
             if (follow != null) transform.position = follow.position + followOffset;
             float f = flicker > 0f ? 1f - flicker * Mathf.PerlinNoise(Time.realtimeSinceStartup * 9f, transform.GetSiblingIndex() * 3.7f) : 1f;
+            if (breathe > 0f && Application.isPlaying)
+                f *= 1f + breathe * (Mathf.PerlinNoise(Time.time / breatheSeconds, transform.GetSiblingIndex() * 5.3f) * 2f - 1f);
             uint mask = StageLayers.LightMask(lights);
             foreach (var e in entries)
             {

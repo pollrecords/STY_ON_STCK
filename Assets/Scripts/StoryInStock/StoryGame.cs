@@ -105,6 +105,9 @@ namespace StoryInStock
         // the store (hub)
         StoreHub hub; RenderTexture hubRT; RawImage hubImg; RectTransform hubOver;
         Button hubLeft, hubRight;
+        Text hubLeftTx, hubRightTx;
+        class HubHint { public HubClickable thing; public RectTransform root; }
+        readonly List<HubHint> hubHints = new List<HubHint>();
         class HubTag { public HubCharacter who; public RectTransform root; public Button bubble; public Text bubbleTx, nameTx, sub; public GameObject subBox; }
         readonly List<HubTag> hubTags = new List<HubTag>();
         string hubPick;
@@ -116,6 +119,9 @@ namespace StoryInStock
         GameObject pauseRoot, notesRoot, hud, cornerGo;
         Image cornerImg; GameObject cPause, cPlay, cBack;
         Button voBtn; Text voTxt, aTxt; int textLvl;
+        /// <summary>How fast the story plays by itself, like a video: 1, 1.5 or 2 (the "1x" button).</summary>
+        public static float PlaySpeed = 1f;
+        Text speedTxt;
         Corner cornerMode = Corner.Pause;
         int restockIndex;
         // audio
@@ -187,7 +193,7 @@ namespace StoryInStock
             BuildTalk(); BuildSelect(); BuildEnd(); BuildCine(); BuildHub();
             dial = new DialGame(this, stage); screens[Scr.Dial] = dial.root;
             photo = new PhotoGame(this, stage); screens[Scr.Photo] = photo.root;
-            restock = new RestockGame(this, stage, candyArt, teaArt, noodleArt);
+            restock = new RestockGame(this, stage, stageLib);
             screens[Scr.Stock] = restock.root;
             restockIndex = restock.root.transform.GetSiblingIndex();
 
@@ -363,7 +369,7 @@ namespace StoryInStock
             subText.fontStyle = spoken ? FontStyle.Bold : FontStyle.Italic;
             subText.color = spoken ? Color.white : new Color(1f, 0.94f, 0.85f);
             tapHint.gameObject.SetActive(false);
-            subCo = StartCoroutine(TypeSubtitle(text, Mathf.Clamp(seconds * 0.45f, 0.25f, text.Length * 0.035f)));
+            subCo = StartCoroutine(TypeSubtitle(text, Mathf.Max(0.25f, seconds * 0.8f)));
         }
 
         IEnumerator TypeSubtitle(string text, float over)
@@ -372,13 +378,23 @@ namespace StoryInStock
             float t = 0f;
             while (t < over && !subRevealAll)
             {
-                if (!Paused) t += Time.unscaledDeltaTime;
-                subText.text = text.Substring(0, Mathf.CeilToInt(text.Length * Mathf.Clamp01(t / over)));
+                if (!Paused) t += Time.unscaledDeltaTime * PlaySpeed;
+                subText.text = Reveal(text, Mathf.Clamp01(t / over));
                 yield return null;
             }
             subText.text = text;
             subRevealing = false;
-            tapHint.gameObject.SetActive(true);
+        }
+
+        /// <summary>The first part of a line, word by word (the rest is kept invisible so the text does not jump).</summary>
+        static string Reveal(string text, float part)
+        {
+            int n = Mathf.CeilToInt(text.Length * part);
+            if (n >= text.Length) return text;
+            int sp = text.IndexOf(' ', n);
+            if (sp < 0) sp = text.Length;
+            if (text.IndexOf('<') >= 0) return text.Substring(0, sp); // rich text: keep it simple
+            return text.Substring(0, sp) + "<color=#00000000>" + text.Substring(sp) + "</color>";
         }
 
         IEnumerator TitleCard(string text)
@@ -526,17 +542,46 @@ namespace StoryInStock
             input.onRelease = delegate (float flick) { if (hub != null) hub.Release(flick); };
             hubOver = UIKit.Node("Overhead", root.transform); UIKit.Stretch(hubOver);
 
-            hubLeft = HubArrow(root.transform, "ToLeft", "<", 24);
+            hubLeft = HubArrow(root.transform, "ToLeft", "<", 20, out hubLeftTx);
             hubLeft.onClick.AddListener(delegate { if (hub != null) hub.GoTo(hub.CurrentView + 1); });
-            hubRight = HubArrow(root.transform, "ToRight", ">", 1080 - 24 - 120);
+            hubRight = HubArrow(root.transform, "ToRight", ">", 1080 - 20 - 180, out hubRightTx);
             hubRight.onClick.AddListener(delegate { if (hub != null) hub.GoTo(hub.CurrentView - 1); });
+
+            // one plain sentence that says what to do (large, high contrast, for older players)
+            var help = UIKit.Box("Help", root.transform, new Color(1f, 0.97f, 0.9f, 0.94f));
+            UIKit.Place(help.rectTransform, 60, 1600, 960, 150); help.raycastTarget = false;
+            var ht = UIKit.Label(help.transform, "T", "Tap <b>TALK</b> to speak with a customer.\nSlide left or right to look around.", 38, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
+            UIKit.Stretch(ht.rectTransform);
         }
 
-        Button HubArrow(Transform parent, string name, string glyph, float x)
+        Button HubArrow(Transform parent, string name, string glyph, float x, out Text caption)
         {
-            var b = UIKit.Btn(parent, name, glyph, new Color(1f, 0.98f, 0.94f, 0.85f), UIKit.Coal, 84);
-            UIKit.Place(b.GetComponent<RectTransform>(), x, 880, 120, 160);
+            var b = UIKit.Btn(parent, name, "", new Color(1f, 0.98f, 0.94f, 0.92f), UIKit.Ink, 10);
+            UIKit.Place(b.GetComponent<RectTransform>(), x, 820, 180, 230);
+            var g = UIKit.Label(b.transform, "Glyph", glyph, 96, UIKit.Ink);
+            UIKit.Place(g.rectTransform, 0, 10, 180, 130);
+            caption = UIKit.Label(b.transform, "Caption", "", 34, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
+            UIKit.Place(caption.rectTransform, 6, 140, 168, 80);
+            caption.resizeTextForBestFit = true; caption.resizeTextMinSize = 24; caption.resizeTextMaxSize = 34;
             return b;
+        }
+
+        /// <summary>Small labels over the things you can tap in the store ("Candy", "Notebook", "Restock").</summary>
+        void BuildHubHints()
+        {
+            foreach (var h in hubHints) if (h.root != null) Destroy(h.root.gameObject);
+            hubHints.Clear();
+            foreach (var c in hub.GetComponentsInChildren<HubClickable>(true))
+            {
+                if (string.IsNullOrEmpty(c.hint)) continue;
+                var n = UIKit.Node("Hint " + c.hint, hubOver);
+                n.anchorMin = n.anchorMax = new Vector2(0f, 1f); n.pivot = new Vector2(0.5f, 0f); n.sizeDelta = new Vector2(10, 10);
+                var chip = UIKit.Box("Chip", n, new Color(1f, 0.98f, 0.93f, 0.95f)); chip.raycastTarget = false;
+                At(chip.rectTransform, 0, 0, 220, 76);
+                var t = UIKit.Label(chip.transform, "T", c.hint, 36, UIKit.Ink); UIKit.Stretch(t.rectTransform);
+                t.resizeTextForBestFit = true; t.resizeTextMinSize = 24; t.resizeTextMaxSize = 36;
+                hubHints.Add(new HubHint { thing = c, root = n });
+            }
         }
 
         /// <summary>Placement relative to a head tag: x from its centre, y up from its base.</summary>
@@ -561,29 +606,36 @@ namespace StoryInStock
                 tag.root = n;
 
                 // subtitles: the idle line this person is saying, above the bubble
-                var sb = UIKit.Box("Subtitle", n, new Color(1f, 0.97f, 0.9f, 0.92f));
-                At(sb.rectTransform, 0, 210, 640, 130); sb.raycastTarget = false;
+                var sb = UIKit.Box("Subtitle", n, new Color(1f, 0.98f, 0.93f, 0.96f));
+                At(sb.rectTransform, 0, 230, 760, 160); sb.raycastTarget = false;
                 tag.subBox = sb.gameObject;
-                tag.sub = UIKit.Label(sb.transform, "T", "", 40, UIKit.Coal, FontStyle.Italic, TextAnchor.MiddleCenter, true);
+                tag.sub = UIKit.Label(sb.transform, "T", "", 44, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
                 tag.sub.rectTransform.anchorMin = Vector2.zero; tag.sub.rectTransform.anchorMax = Vector2.one;
                 tag.sub.rectTransform.offsetMin = new Vector2(22, 10); tag.sub.rectTransform.offsetMax = new Vector2(-22, -10);
-                tag.sub.resizeTextForBestFit = true; tag.sub.resizeTextMinSize = 24; tag.sub.resizeTextMaxSize = 40;
+                tag.sub.resizeTextForBestFit = true; tag.sub.resizeTextMinSize = 30; tag.sub.resizeTextMaxSize = 44;
                 tag.subBox.SetActive(false);
 
                 // the speech bubble you tap to start this person's story
-                var b = UIKit.Btn(n, "Bubble", who.bubbleText, Color.white, UIKit.Ink, 56);
-                At(b.GetComponent<RectTransform>(), 0, 30, 190, 120);
-                var tail = UIKit.Box("Tail", b.transform, Color.white, false);
+                var b = UIKit.Btn(n, "Bubble", BubbleWord(who), UIKit.Sun, UIKit.Ink, 54);
+                At(b.GetComponent<RectTransform>(), 0, 20, 250, 120);
+                var tail = UIKit.Box("Tail", b.transform, UIKit.Sun, false);
                 At(tail.rectTransform, 0, -18, 36, 36); tail.rectTransform.localRotation = Quaternion.Euler(0, 0, 45); tail.raycastTarget = false;
                 tail.transform.SetAsFirstSibling();
                 tag.bubble = b; tag.bubbleTx = UIKit.LabelOf(b);
                 var w = who;
                 b.onClick.AddListener(delegate { PickCharacter(w); });
-                tag.nameTx = UIKit.Label(n, "Name", who.displayName, 32, Color.white, FontStyle.Bold);
-                At(tag.nameTx.rectTransform, 0, 154, 300, 44);
-                var ol = tag.nameTx.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0.2f, 0.15f, 0.25f, 0.8f); ol.effectDistance = new Vector2(2, -2);
+                var nameChip = UIKit.Box("NameChip", n, new Color(0.22f, 0.17f, 0.22f, 0.88f)); nameChip.raycastTarget = false;
+                At(nameChip.rectTransform, 0, 150, 300, 64);
+                tag.nameTx = UIKit.Label(nameChip.transform, "Name", who.displayName, 36, Color.white, FontStyle.Bold);
+                UIKit.Stretch(tag.nameTx.rectTransform);
                 hubTags.Add(tag);
             }
+        }
+
+        /// <summary>The word in a customer's bubble: plain "TALK" unless the scene gives them their own word.</summary>
+        static string BubbleWord(HubCharacter who)
+        {
+            return string.IsNullOrEmpty(who.bubbleText) || who.bubbleText == "..." ? "TALK" : who.bubbleText;
         }
 
         void PickCharacter(HubCharacter who)
@@ -636,6 +688,7 @@ namespace StoryInStock
                 if (hub == null) { Debug.LogError("[StoryInStock] " + sceneName + " has no StoreHub."); yield return Fade(0f, 0.4f); yield break; }
                 if (hubRT == null) hubRT = new RenderTexture(hub.width, hub.height, 24);
                 BuildHubTags();
+                BuildHubHints();
             }
             SceneManager.SetActiveScene(hub.gameObject.scene); // the store's own ambient light
             hub.Show(hubRT);
@@ -667,6 +720,17 @@ namespace StoryInStock
             }
             hubLeft.gameObject.SetActive(hub.CanGoLeft);
             hubRight.gameObject.SetActive(hub.CanGoRight);
+            hubLeftTx.text = hub.ViewName(1);
+            hubRightTx.text = hub.ViewName(-1);
+            float pulse = 1f + Mathf.Sin(Time.unscaledTime * 3f) * 0.04f;
+            foreach (var h in hubHints)
+            {
+                var q = h.thing.transform.Find("Quad");
+                Vector3 vp = hub.cam.WorldToViewportPoint((q != null ? q.position : h.thing.transform.position) + Vector3.up * h.thing.hintHeight);
+                bool on = vp.z > 0f && vp.x > 0.05f && vp.x < 0.95f && vp.y > 0.08f && vp.y < 0.85f && !hub.Moving;
+                h.root.gameObject.SetActive(on);
+                if (on) h.root.anchoredPosition = new Vector2(Mathf.Clamp(vp.x * 1080f, 130f, 950f), -(1f - vp.y) * 1920f);
+            }
 
             // bubbles and subtitles follow each person's head on screen
             for (int i = 0; i < hubTags.Count; i++)
@@ -679,13 +743,14 @@ namespace StoryInStock
                 if (!on) continue;
                 float x = vp.x * 1080f;
                 // keep the bubble below the top buttons even when the person's head is near the top of the screen
-                t.root.anchoredPosition = new Vector2(x, Mathf.Min(-(1f - vp.y) * 1920f, -520f));
+                t.root.anchoredPosition = new Vector2(x, Mathf.Min(-(1f - vp.y) * 1920f, -600f));
                 // keep the subtitle box on screen even when the person stands near the edge
-                ((RectTransform)t.subBox.transform).anchoredPosition = new Vector2(Mathf.Clamp(x, 340f, 740f) - x, 210f);
+                ((RectTransform)t.subBox.transform).anchoredPosition = new Vector2(Mathf.Clamp(x, 400f, 680f) - x, 230f);
                 bool can = t.who.CanTalk;
                 t.bubble.interactable = can;
                 t.bubble.GetComponent<Image>().color = can ? Color.white : new Color(1f, 1f, 1f, 0.45f);
-                t.bubbleTx.text = can ? t.who.bubbleText : "OK";
+                t.bubbleTx.text = can ? BubbleWord(t.who) : "OK";
+                t.bubble.transform.localScale = can ? Vector3.one * pulse : Vector3.one;
             }
 
             // idle chatter: one person speaks at a time, the words appear in step with the line's audio
@@ -767,17 +832,30 @@ namespace StoryInStock
             var a = UIKit.Btn(h, "TextSize", "A+", Color.white, UIKit.Ink, 62);
             UIKit.Place(a.GetComponent<RectTransform>(), 29, 51, 140, 140);
             aTxt = UIKit.LabelOf(a);
+            Destroy(aTxt.GetComponent<ScaledText>()); // the button itself keeps its size
             a.onClick.AddListener(delegate
             {
                 textLvl = (textLvl + 1) % 3;
                 UIKit.TextScale = textLvl == 0 ? 1f : textLvl == 1 ? 1.25f : 1.5f;
                 aTxt.text = textLvl == 0 ? "A+" : textLvl == 1 ? "A++" : "A+++";
-                UIKit.ApplyScale(stage);
+                UIKit.ApplyScale(stage.root); // every text on screen: story, store, mini games, menus
                 StartCoroutine(ScrollEnd());
             });
             voBtn = UIKit.Btn(h, "Voice", "VO", Color.white, UIKit.Ink, 52);
             UIKit.Place(voBtn.GetComponent<RectTransform>(), 179, 51, 140, 140);
             voTxt = UIKit.LabelOf(voBtn);
+            var sp = UIKit.Btn(h, "Speed", "1x", Color.white, UIKit.Ink, 52);
+            UIKit.Place(sp.GetComponent<RectTransform>(), 329, 51, 140, 140);
+            speedTxt = UIKit.LabelOf(sp);
+            Destroy(speedTxt.GetComponent<ScaledText>());
+            sp.onClick.AddListener(delegate
+            {
+                PlaySpeed = PlaySpeed < 1.25f ? 1.5f : PlaySpeed < 1.75f ? 2f : 1f;
+                speedTxt.text = PlaySpeed == 1.5f ? "1.5x" : PlaySpeed == 2f ? "2x" : "1x";
+                if (voice != null) voice.pitch = PlaySpeed;
+                if (vp != null) vp.playbackSpeed = PlaySpeed;
+            });
+            Destroy(voTxt.GetComponent<ScaledText>());
             voBtn.onClick.AddListener(delegate { voiceOver = !voiceOver; if (!voiceOver) voice.Stop(); RefreshVoice(); });
 
             var cb = UIKit.Btn(stage, "Corner", "", Color.white, Color.white, 10);
@@ -1005,7 +1083,7 @@ namespace StoryInStock
             float t = 0f;
             while (!skip && t < auto)
             {
-                if (!Paused) t += Time.unscaledDeltaTime;
+                if (!Paused) t += Time.unscaledDeltaTime * PlaySpeed;
                 yield return null;
             }
             skip = false;
@@ -1186,7 +1264,7 @@ namespace StoryInStock
                     AddLine(b);
                     var clip = voiceOver ? Resources.Load<AudioClip>("VO/" + b.id.ToString("000")) : null;
                     float auto = 1.7f + b.text.Length * 0.05f;
-                    if (clip != null) { voice.clip = clip; voice.Play(); auto = clip.length + 0.5f; }
+                    if (clip != null) { voice.clip = clip; voice.pitch = PlaySpeed; voice.Play(); auto = clip.length + 0.5f; }
                     if (stageView != null) stageView.Speak(b.who, auto);
                     SetSubtitle(b.who, b.text, auto);
                     yield return WaitAdvance(auto);
@@ -1212,7 +1290,7 @@ namespace StoryInStock
                 }
                 case BK.FadeOut: yield return Fade(1f, b.num); break;
                 case BK.FadeIn: yield return Fade(0f, b.num); break;
-                case BK.Wait: yield return Wait(b.num); break;
+                case BK.Wait: yield return Wait(b.num / PlaySpeed); break;
                 case BK.Cine:
                 {
                     if (fade.color.a < 0.99f) yield return Fade(1f, 0.4f);
@@ -1381,7 +1459,7 @@ namespace StoryInStock
             RenderTexture rt = null;
             if (director != null)
             {
-                rt = new RenderTexture(director.width, director.height, 24);
+                rt = new RenderTexture(director.width, director.height, 24) { antiAliasing = 4 }; // smooth edges
                 director.PlayInto(rt);
                 cineImg.texture = rt; cineImg.color = Color.white; cineFit.aspectRatio = director.width / (float)director.height;
                 yield return Fade(0f, 0.4f);
@@ -1389,6 +1467,7 @@ namespace StoryInStock
                 while (!director.Done && !skip)
                 {
                     director.SetPaused(Paused);
+                    director.SetSpeed(PlaySpeed);
                     cineCap.text = director.caption;
                     cineCap.color = new Color(1f, 1f, 1f, director.captionAlpha);
                     yield return null;
@@ -1426,6 +1505,7 @@ namespace StoryInStock
             vp.Prepare();
             while (!vp.isPrepared) yield return null;
             cineImg.texture = rt; cineImg.color = Color.white; cineFit.aspectRatio = (float)clip.width / clip.height;
+            vp.playbackSpeed = PlaySpeed;
             vp.Play();
             skip = false;
             float elapsed = 0f, len = (float)clip.length;

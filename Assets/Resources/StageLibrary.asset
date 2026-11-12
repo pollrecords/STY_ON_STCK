@@ -15,6 +15,18 @@ MonoBehaviour:
   actorHeight: 1300
   footY: 380
   accentTint: 0.2
+  restockWall: {fileID: 2800000, guid: 61d1e94685bfa2e41834c16222270df1, type: 3}
+  restockShelves:
+  - {fileID: 2800000, guid: 12ac7b78b20fe154db02580ca2b671a8, type: 3}
+  - {fileID: 2800000, guid: 710f4150babad1449a30da6b786754de, type: 3}
+  - {fileID: 2800000, guid: 63c1db2374200ef4591d4367fed3f9ec, type: 3}
+  restockProducts:
+  - {fileID: 2800000, guid: 06ff94db03cc36a48a56ac85184bc49c, type: 3}
+  - {fileID: 2800000, guid: 8328ea545af4a804da9664ae327b74cc, type: 3}
+  - {fileID: 2800000, guid: 82f6b57b37beafa4aba7f317af171802, type: 3}
+  - {fileID: 2800000, guid: e5d61b3b73799b942a3db40a423264d0, type: 3}
+  - {fileID: 2800000, guid: 0ca0f9da6b1ea1648a7108d85e5a73d1, type: 3}
+  - {fileID: 2800000, guid: 10771f842f44c974db399ecab29acf8a, type: 3}
   entries:
   - kind: bg
     group: store
@@ -76,17 +88,6 @@ MonoBehaviour:
     layer: 40_walls
     order: 40
     texture: {fileID: 2800000, guid: 35a226f5fab9dc143808ee6622bc1a6b, type: 3}
-    crop:
-      serializedVersion: 2
-      x: 0
-      y: 0
-      width: 1
-      height: 1
-  - kind: bg
-    group: store
-    layer: 45_shelves
-    order: 45
-    texture: {fileID: 2800000, guid: 8ef54762e4a859548af88aeb45d77704, type: 3}
     crop:
       serializedVersion: 2
       x: 0

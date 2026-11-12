@@ -71,6 +71,14 @@ namespace StoryInStock
             started = true;
         }
 
+        /// <summary>Plays the cinematic faster or slower (1 = normal, 1.5, 2), like a video player.</summary>
+        public void SetSpeed(float s)
+        {
+            if (timeline == null || !timeline.playableGraph.IsValid() || timeline.playableGraph.GetRootPlayableCount() == 0) return;
+            var root = timeline.playableGraph.GetRootPlayable(0);
+            if (!paused && System.Math.Abs(root.GetSpeed() - s) > 0.001) root.SetSpeed(s);
+        }
+
         public void SetPaused(bool p)
         {
             if (p == paused || !started) return;
