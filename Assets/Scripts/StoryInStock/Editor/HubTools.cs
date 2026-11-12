@@ -191,12 +191,12 @@ namespace StoryInStock.EditorTools
             AssetDatabase.DeleteAsset(path);
             var p = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(p, path);
-            var vig = p.Add<Vignette>(true); vig.intensity.value = 0.24f; vig.smoothness.value = 0.5f;
+            var vig = p.Add<Vignette>(true); vig.intensity.value = 0.14f; vig.smoothness.value = 0.5f;
             vig.color.value = new Color(0.3f, 0.2f, 0.3f);
-            var bloom = p.Add<Bloom>(true); bloom.intensity.value = 0.35f; bloom.threshold.value = 1.05f;
-            var grain = p.Add<FilmGrain>(true); grain.intensity.value = 0.16f;
+            var bloom = p.Add<Bloom>(true); bloom.intensity.value = 0.25f; bloom.threshold.value = 1.05f;
+            var grain = p.Add<FilmGrain>(true); grain.intensity.value = 0.07f;
             var col = p.Add<ColorAdjustments>(true);
-            col.saturation.value = -6f; col.contrast.value = 4f; col.postExposure.value = 0f;
+            col.saturation.value = -3f; col.contrast.value = 0f; col.postExposure.value = 0f;
             col.colorFilter.value = new Color(1f, 0.97f, 0.92f); col.hueShift.overrideState = false;
             foreach (var c in p.components) { c.name = c.GetType().Name; AssetDatabase.AddObjectToAsset(c, p); }
             EditorUtility.SetDirty(p);

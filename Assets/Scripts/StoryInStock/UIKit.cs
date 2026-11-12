@@ -3,11 +3,28 @@ using UnityEngine.UI;
 
 namespace StoryInStock
 {
-    /// <summary>Marks a Text whose size follows the "A+" text-size button.</summary>
+    /// <summary>Every Text made by UIKit follows the "A+" text-size button (remove this component to keep one fixed).</summary>
     public class ScaledText : MonoBehaviour
     {
         public Text text;
         public int baseSize;
+        int baseMin, baseMax; bool recorded;
+
+        // best-fit sizes are set by the caller after the label is made, so they are read here, one frame later
+        void Start() { Apply(); }
+
+        public void Apply()
+        {
+            if (text == null) return;
+            if (!recorded) { baseMin = text.resizeTextMinSize; baseMax = text.resizeTextMaxSize; recorded = true; }
+            float k = UIKit.TextScale;
+            text.fontSize = Mathf.RoundToInt(baseSize * k);
+            if (text.resizeTextForBestFit)
+            {
+                text.resizeTextMinSize = Mathf.RoundToInt(baseMin * k);
+                text.resizeTextMaxSize = Mathf.RoundToInt(baseMax * k);
+            }
+        }
     }
 
     /// <summary>Small helpers that build uGUI by code, laid out on a 1080 x 1920 portrait stage.</summary>
@@ -181,12 +198,10 @@ namespace StoryInStock
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
-            if (scalable)
-            {
-                var sc = rt.gameObject.AddComponent<ScaledText>();
-                sc.text = t; sc.baseSize = size;
-                t.fontSize = Mathf.RoundToInt(size * TextScale);
-            }
+            // every text grows with the A+ button ('scalable' is kept for older calls; all text scales now)
+            var sc = rt.gameObject.AddComponent<ScaledText>();
+            sc.text = t; sc.baseSize = size;
+            t.fontSize = Mathf.RoundToInt(size * TextScale);
             return t;
         }
 
@@ -212,8 +227,7 @@ namespace StoryInStock
 
         public static void ApplyScale(Transform root)
         {
-            foreach (var s in root.GetComponentsInChildren<ScaledText>(true))
-                s.text.fontSize = Mathf.RoundToInt(s.baseSize * TextScale);
+            foreach (var s in root.GetComponentsInChildren<ScaledText>(true)) s.Apply();
         }
     }
 }

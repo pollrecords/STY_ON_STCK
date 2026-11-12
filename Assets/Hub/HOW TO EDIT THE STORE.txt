@@ -55,9 +55,57 @@ line brings the player back here.
  (two), right wall, jars side, and back to the counter.
  The camera is at the painting's eye height (2 m) and uses lens shift so
  walls stay upright. STORE > Smooth Time = how soft the move is.
+ Each view has a HubView: Field Of View (zoom, smaller = closer), Lens
+ Shift Y (see higher / lower without tilting) and Label (the word shown on
+ the arrow that leads there, e.g. "Shelves"). The camera blends between them.
 
 
 ---------------------------------------------------------------------
  4. LIGHT AND COLOUR
 ---------------------------------------------------------------------
  See Assets/Shaders/HOW TO EDIT THE LIGHTING.txt
+
+
+---------------------------------------------------------------------
+ 5. THE SCREEN (made easy to read for older players)
+---------------------------------------------------------------------
+ All in Assets/Scripts/StoryInStock/StoryGame.cs (search for the names):
+   TALK bubble     a big yellow button over each waiting customer that
+                   gently pulses. It says TALK unless the customer's
+                   Bubble Text is set to another word (BubbleWord).
+   Name chip       dark box with large white name above the bubble.
+   Subtitles       large, plain text in a light box over the speaker.
+   Arrows < >      large buttons that say where they go ("Candy",
+                   "Shelves"...), from each view's HubView Label (HubArrow).
+   Help line       one plain sentence at the bottom ("Tap TALK...").
+   Tap hints       small labels under things you can tap ("Candy",
+                   "Notebook", "Restock"). Set them on the picture's
+                   HubClickable: Hint (the word, empty = none) and
+                   Hint Height (metres from the middle of the picture;
+                   negative = below it, so it never covers a face).
+
+
+---------------------------------------------------------------------
+ 6. SHARP PICTURE, SPEED, TEXT SIZE, RESTOCK
+---------------------------------------------------------------------
+ Blurry / pixelated in the editor?  The Game view draws the game at the
+   size of its panel. Use  Story in Stock > Game View: Phone 1080 x 1920
+   (sharp)  and make the Game view big (Shift+Space). On a phone it is sharp.
+ A+ button       makes EVERY text bigger (story, store, mini games, menus).
+                 Keep one text fixed: remove its ScaledText component.
+ 1x button       story speed, like a video: 1x, 1.5x, 2x. Lines play by
+                 themselves, the words appear as they are spoken, voices,
+                 videos and cinematics follow the speed. Tap still skips.
+ Restock game    Assets/Scripts/StoryInStock/RestockGame.cs. It uses the
+                 store's own left wall, shelves and products (set in
+                 Assets/Resources/StageLibrary.asset > Restock game art).
+                 What the player stocks shows on the store's left shelves:
+                 those products have a StockItem (key snack0, snack1, jar0,
+                 jar1, box0, box1; tick Always Show to keep one there).
+ Desk height     DeskDrop in StoreArtTools.cs (0.3): the eye sits higher
+                 over the desk than in the painting, so faces, walls and
+                 ceiling are at eye level. Bigger = lower desk.
+ Side customers  SPOT 4 and SPOT 5 at the ends of the counter; customers
+                 pick a free spot at random. STORE > Max Customers = 3.
+ Left wall view  VIEW 2 looks at the shelves a little from the side, so
+                 they show their depth. Rotate/move it to change the angle.

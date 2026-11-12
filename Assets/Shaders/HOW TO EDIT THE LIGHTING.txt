@@ -21,7 +21,8 @@ light comes from), and only then the code.
 
  Slider (Inspector name)          what it does                         try
  --------------------------------------------------------------------------
- Shadow Pigment                   colour of the shade (violet)         any colour
+ Shadow Pigment                   colour of the shade (warm rose-brown any colour
+                                  = cozy; cold violet looks gloomy)
  Shadow Pigment Strength          how coloured the shade is            0.6 - 1.4
  Light Warmth                     colour the light adds to the art     cream / white
  Wash Softness                    soft or crisp edge light->shade      0.1 - 0.4
@@ -83,6 +84,12 @@ light comes from), and only then the code.
 
  Ambient (the light in the shade): Window > Rendering > Lighting >
  Environment > Ambient Color, with the store scene open.
+ AIR / DEPTH HAZE: the same Lighting window > Environment > Other Settings >
+ Fog (Linear, warm cream, Start 4, End 20). Far layers (the street) fade
+ softly into the paper colour, which makes the room feel bigger and calmer.
+ Lower 'End' = more haze; untick Fog to switch it off.
+ CEILING: a flat, unlit cream card (Assets/Cinematics/Shared/Layer_Flat.mat,
+ Base Color) so the top of the screen stays light and quiet.
 
 
 ---------------------------------------------------------------------
@@ -97,7 +104,9 @@ light comes from), and only then the code.
     cinematics: Assets/Scripts/StoryInStock/Editor/StoreArtTools.cs
       top of the file:
          EyeHeight  = 2     the player's eye height (the painting's horizon)
-         FrontPlane = 1.3   painted eye to the store front (pillars)
+         FrontPlane = 2.8   painted eye to the store front (pillars):
+                            bigger = more air between desk, customers and
+                            the store front (more depth, faces clear)
          WallView   = 1.8   camera distance that fits a wall on screen
          StepBack   = 0.5   how far the counter camera stands behind the
                             painted eye (bigger = the desk feels further away)
@@ -106,7 +115,10 @@ light comes from), and only then the code.
          more room for light and shadow between them.
       method BuildRoom(...), section "lights": every light's colour,
          intensity, position, aim and the ambient colour.
-      method BuildStore(...): the customer heights and the SPOTS.
+         CounterSee = 3.6   how much height the counter view shows
+         WallSee    = 3.3   the same for the wall views (bigger = more air)
+      method BuildStore(...): the customer heights ('tall', about 2.2 so
+         faces clear the jars and sign) and the SPOTS.
       After a change: Story in Stock > Store > Build Store From Art.
 
  c) How the shader paints the light:
@@ -135,3 +147,17 @@ light comes from), and only then the code.
  looks exactly like the painting; move the camera and the layers part.
  Customers stand on the SPOTS (STORE > SPOTS): their head lines up with the
  spot. Move a spot to move where people stand.
+
+
+---------------------------------------------------------------------
+ 5. LIVING LIGHT  (only while playing)
+---------------------------------------------------------------------
+ On each Light Group:  Breathe (0 - 0.5) = slow rise and fall of the light
+                       (clouds passing the sun, a warm bulb); Breathe
+                       Seconds = how slowly. Sun 0.14, lamps 0.05.
+ On a light:  Alive Light  - Swing Degrees (the hanging lamp sways, its
+              shadows move), Drift Degrees (the sun wanders a little, like
+              leaves moving outside). Remove the component to keep it still.
+ On each sun shaft: Shaft Drift - how much it fades and sways.
+ Sharper edges: Assets/Settings/*_RPAsset > Quality > Anti Aliasing (4x)
+ and Render Scale (1).

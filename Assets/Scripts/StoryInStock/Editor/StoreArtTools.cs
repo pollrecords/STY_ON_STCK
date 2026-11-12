@@ -32,9 +32,15 @@ namespace StoryInStock.EditorTools
         // the eye the art was painted from: the floor tiles of the counter view vanish about 2 m up the wall
         const float EyeHeight = 2f;
         static readonly Vector3 Eye = new Vector3(0f, EyeHeight, 0f);
-        const float FrontPlane = 1.3f;        // painted eye to the store front (the pillars), metres
-        const float WallView = 1.8f;          // camera distance at which one wall fills the screen height
+        const float FrontPlane = 2.8f;        // painted eye to the store front (the pillars), metres: room for air and light
+        const float BackWall = -1.5f;         // where the back wall stands (behind the counter camera)
+        const float WallView = 1.8f;          // camera distance to a side or back wall in its view
         const float StepBack = 0.5f;          // the counter camera stands this far behind the painted eye (desk reads as a checkout)
+        const float DeskDrop = 0.3f;          // the eye sits higher over the desk than in the painting (POV raised):
+                                              // the desk is lowered this much, so the room, ceiling and customers sit at eye level
+        const float SideView = 1.2f;          // how far the candy-side and jars-side views slide along the counter
+        const float CounterSee = 3.6f;        // how much height of the store front the counter view shows (a little air above and below)
+        const float WallSee = 3.3f;           // the same for the wall views
         // the room is as deep as the side-wall art is long (about 2.8 m), so these three must leave space for the
         // furniture standing off the back wall (behind the counter camera) and for the desk (behind the back-wall camera)
 
@@ -71,24 +77,23 @@ namespace StoryInStock.EditorTools
         static readonly Piece[] Pieces =
         {
             // the counter view: the street far out, the store front (pillars, awning), then the checkout desk
-            new Piece("Counter", "background (2).png", "Outside", -2.6f, Kind.Outside),
-            new Piece("Counter", "background (1).png", "Street Floor", -1.8f, Kind.Outside),
-            new Piece("Counter", "RAILING.png", "Railing", -1.1f, Kind.Outside),
-            new Piece("Counter", "Merch-13.png", "Beam", -1.0f, Kind.Outside),
+            new Piece("Counter", "background (2).png", "Outside", -8f, Kind.Outside),
+            new Piece("Counter", "background (1).png", "Street Floor", -4.5f, Kind.Outside),
+            new Piece("Counter", "RAILING.png", "Railing", -2.6f, Kind.Outside),
+            new Piece("Counter", "Merch-13.png", "Beam", -2.5f, Kind.Outside),
             new Piece("Counter", "ROOF.png", "Awning", -0.05f),
             new Piece("Counter", "WALLS.png", "Walls", 0f),
-            new Piece("Counter", "WALL DECO.png", "Wall Shelves", 0.06f),
-            new Piece("Counter", "Desk.png", "Desk", 0.45f, Kind.Desk),
-            new Piece("Counter", "Merch-20.png", "Candy Box", 0.45f, Kind.Desk, HubClickable.Action.Candy),
-            new Piece("Counter", "candy CLICKABLE (5).png", "Candy Sign", 0.45f, Kind.Desk, HubClickable.Action.Candy),
-            new Piece("Counter", "candy CLICKABLE (4).png", "Bread Tray", 0.45f, Kind.Desk, HubClickable.Action.Candy),
-            new Piece("Counter", "Merch-21.png", "Tray Inside", 0.45f, Kind.Desk),
-            new Piece("Counter", "Merch-22.png", "Bread", 0.45f, Kind.Desk, HubClickable.Action.Candy),
-            new Piece("Counter", "notebook CLICKABLE.png", "Notebook", 0.45f, Kind.Desk, HubClickable.Action.Book),
-            new Piece("Counter", "candy CLICKABLE (3).png", "Jar Teal", 0.45f, Kind.Desk, HubClickable.Action.Candy),
-            new Piece("Counter", "candy CLICKABLE (2).png", "Jar Blue", 0.45f, Kind.Desk, HubClickable.Action.Candy),
-            new Piece("Counter", "candy CLICKABLE (1).png", "Jar Pink", 0.45f, Kind.Desk, HubClickable.Action.Candy),
-            new Piece("Counter", "notebook CLICKABLE (2).png", "Pencil", 0.45f, Kind.Desk, HubClickable.Action.Book),
+            new Piece("Counter", "Desk.png", "Desk", 1.3f, Kind.Desk),
+            new Piece("Counter", "Merch-20.png", "Candy Box", 1.3f, Kind.Desk, HubClickable.Action.Candy),
+            new Piece("Counter", "candy CLICKABLE (5).png", "Candy Sign", 1.3f, Kind.Desk, HubClickable.Action.Candy),
+            new Piece("Counter", "candy CLICKABLE (4).png", "Bread Tray", 1.3f, Kind.Desk, HubClickable.Action.Candy),
+            new Piece("Counter", "Merch-21.png", "Tray Inside", 1.3f, Kind.Desk),
+            new Piece("Counter", "Merch-22.png", "Bread", 1.3f, Kind.Desk, HubClickable.Action.Candy),
+            new Piece("Counter", "notebook CLICKABLE.png", "Notebook", 1.3f, Kind.Desk, HubClickable.Action.Book),
+            new Piece("Counter", "candy CLICKABLE (3).png", "Jar Teal", 1.3f, Kind.Desk, HubClickable.Action.Candy),
+            new Piece("Counter", "candy CLICKABLE (2).png", "Jar Blue", 1.3f, Kind.Desk, HubClickable.Action.Candy),
+            new Piece("Counter", "candy CLICKABLE (1).png", "Jar Pink", 1.3f, Kind.Desk, HubClickable.Action.Candy),
+            new Piece("Counter", "notebook CLICKABLE (2).png", "Pencil", 1.3f, Kind.Desk, HubClickable.Action.Book),
 
             // left wall: floating shelves and boxes stand off the wall, the lamp hangs further out
             new Piece("Left", "background.png", "Wall", 0f),
@@ -162,7 +167,21 @@ namespace StoryInStock.EditorTools
             BuildFriendCinematic("friend_leaving", rects, true);
             CinematicTools.AddScenesToBuild();
             StageTools.Rebuild();
+            RestockArt();
             Debug.Log("[StoryInStock] Store built from art. Open it: Story in Stock > Store > Open Store. Lighting guide: Assets/Shaders/HOW TO EDIT THE LIGHTING.txt");
+        }
+
+        /// <summary>Gives the restock game the store's own left wall, shelves and products.</summary>
+        static void RestockArt()
+        {
+            var lib = AssetDatabase.LoadAssetAtPath<StageLibrary>(StageTools.LibPath);
+            if (lib == null) return;
+            System.Func<string, Texture2D> T = f => AssetDatabase.LoadAssetAtPath<Texture2D>(Out + "/" + f + ".png");
+            lib.restockWall = T("Left/Wall");
+            lib.restockShelves = new[] { T("Left/Shelf High"), T("Left/Shelf Low"), T("Left/Floor Board") };
+            lib.restockProducts = new[] { T("Back/Snack 1"), T("Back/Snack 4"), T("Counter/Jar Pink"), T("Counter/Jar Teal"), T("Left/Box"), T("Left/Glass Box") };
+            EditorUtility.SetDirty(lib);
+            AssetDatabase.SaveAssets();
         }
 
         // ================================================================ cutting the art
@@ -188,7 +207,8 @@ namespace StoryInStock.EditorTools
                     string dst = Out + "/Characters/" + c[1] + ".png";
                     rects[dst] = Crop(Path.Combine(Source, c[0]), dst, 0, int.MaxValue, 12);
                     Directory.CreateDirectory("Assets/Stage/Characters");
-                    File.Copy(dst, "Assets/Stage/Characters/" + c[1] + ".png", true);
+                    string stage = "Assets/Stage/Characters/" + c[1] + ".png";
+                    if (!File.Exists(stage) || File.GetLastWriteTimeUtc(dst) > File.GetLastWriteTimeUtc(stage)) File.Copy(dst, stage, true);
                 }
                 // story backgrounds: the counter view without the desk, every layer on the same canvas so they line up
                 EditorUtility.DisplayProgressBar("Store art", "story background", 0.95f);
@@ -221,11 +241,16 @@ namespace StoryInStock.EditorTools
             int cw = maxX - minX + 1, ch = maxY - minY + 1;
             var outPx = new Color32[cw * ch];
             for (int y = 0; y < ch; y++) System.Array.Copy(px, (minY + y) * w + minX, outPx, y * cw, cw);
-            var o = new Texture2D(cw, ch, TextureFormat.RGBA32, false);
-            o.SetPixels32(outPx);
-            Directory.CreateDirectory(Path.GetDirectoryName(dst));
-            File.WriteAllBytes(dst, o.EncodeToPNG());
-            Object.DestroyImmediate(o); Object.DestroyImmediate(tex);
+            // only write when the art changed: Unity keeps open the files it has loaded, and rewriting them fails
+            if (!File.Exists(dst) || File.GetLastWriteTimeUtc(src) > File.GetLastWriteTimeUtc(dst))
+            {
+                var o = new Texture2D(cw, ch, TextureFormat.RGBA32, false);
+                o.SetPixels32(outPx);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.WriteAllBytes(dst, o.EncodeToPNG());
+                Object.DestroyImmediate(o);
+            }
+            Object.DestroyImmediate(tex);
             // Unity textures count rows from the bottom; the layout below counts from the top
             return new RectInt(minX, h - 1 - maxY, cw, ch);
         }
@@ -234,22 +259,25 @@ namespace StoryInStock.EditorTools
         {
             string dir = StageTools.Root + "/Backgrounds/store";
             Directory.CreateDirectory(dir);
+            AssetDatabase.DeleteAsset(dir + "/45_shelves.png"); // the wall shelves belong to the left wall, not the counter view
             if (File.Exists(StageTools.Root + "/Backgrounds/store.png")) AssetDatabase.DeleteAsset(StageTools.Root + "/Backgrounds/store.png");
             var w = WallOf("Counter");
             string[][] layers =
             {
                 new[] { "background (2).png", "00_outside" }, new[] { "background (1).png", "10_floor" },
                 new[] { "RAILING.png", "20_railing" }, new[] { "Merch-13.png", "25_beam" },
-                new[] { "ROOF.png", "30_awning" }, new[] { "WALLS.png", "40_walls" }, new[] { "WALL DECO.png", "45_shelves" },
+                new[] { "ROOF.png", "30_awning" }, new[] { "WALLS.png", "40_walls" },
             };
             foreach (var l in layers)
             {
+                string src = Path.Combine(Source, w.folder, l[0]), dst = dir + "/" + l[1] + ".png";
+                if (File.Exists(dst) && File.GetLastWriteTimeUtc(src) <= File.GetLastWriteTimeUtc(dst)) continue; // up to date
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                tex.LoadImage(File.ReadAllBytes(Path.Combine(Source, w.folder, l[0])));
+                tex.LoadImage(File.ReadAllBytes(src));
                 int cw = w.x1 - w.x0, ch = tex.height;
                 var o = new Texture2D(cw, ch, TextureFormat.RGBA32, false);
                 o.SetPixels32(tex.GetPixels32().Length > 0 ? Slice(tex, w.x0, cw) : new Color32[cw * ch]);
-                File.WriteAllBytes(dir + "/" + l[1] + ".png", o.EncodeToPNG());
+                File.WriteAllBytes(dst, o.EncodeToPNG());
                 Object.DestroyImmediate(o); Object.DestroyImmediate(tex);
             }
         }
@@ -268,7 +296,7 @@ namespace StoryInStock.EditorTools
             public StageLayerRoot bg, chars, fg, outside;
             public LightGroup sun, daylight, counterLamp, shelfLamps, deskLight;
             public Vector3 counterCam;
-            public float fov, lensShift, panX;
+            public float fov, lensShift, wallFov, wallShift, panX;
         }
 
         /// <summary>
@@ -282,17 +310,21 @@ namespace StoryInStock.EditorTools
             float wide = (WallOf("Counter").x1 - WallOf("Counter").x0) * s;
             float narrow = (WallOf("Left").x1 - WallOf("Left").x0) * s;
             float hf = wide * 0.5f;
-            float front = FrontPlane, back = FrontPlane - narrow, midZ = (front + back) * 0.5f;
+            // the side-wall art covers the back of the room; plain wall carries on to the store front
+            float front = FrontPlane, back = BackWall, midZ = back + narrow * 0.5f, artEnd = back + narrow;
             var room = new Room();
             room.counterCam = Eye + Vector3.back * StepBack;
-            room.fov = 2f * Mathf.Atan(WallHeight * 0.5f / WallView) * Mathf.Rad2Deg;
-            room.lensShift = (WallHeight * 0.5f - EyeHeight) / WallHeight;
-            float halfView = WallView * Mathf.Tan(room.fov * 0.5f * Mathf.Deg2Rad) * 9f / 16f;
+            float counterDist = FrontPlane + StepBack;
+            room.fov = 2f * Mathf.Atan(CounterSee * 0.5f / counterDist) * Mathf.Rad2Deg;
+            room.lensShift = (1.7f - EyeHeight) / CounterSee;
+            room.wallFov = 2f * Mathf.Atan(WallSee * 0.5f / WallView) * Mathf.Rad2Deg;
+            room.wallShift = (1.55f - EyeHeight) / WallSee;
+            float halfView = counterDist * Mathf.Tan(room.fov * 0.5f * Mathf.Deg2Rad) * 9f / 16f;
             room.panX = Mathf.Max(0f, hf - halfView - 0.05f);
 
             // wall frames (origin = bottom-left corner seen from inside) and the eye each wall is painted from
             Set(WallOf("Counter"), new Vector3(-hf, 0, front), Vector3.right, Quaternion.identity, wide);
-            Set(WallOf("Right"), new Vector3(hf, 0, front), Vector3.back, Quaternion.Euler(0, 90, 0), narrow);
+            Set(WallOf("Right"), new Vector3(hf, 0, artEnd), Vector3.back, Quaternion.Euler(0, 90, 0), narrow);
             Set(WallOf("Back"), new Vector3(hf, 0, back), Vector3.left, Quaternion.Euler(0, 180, 0), wide);
             Set(WallOf("Left"), new Vector3(-hf, 0, back), Vector3.forward, Quaternion.Euler(0, -90, 0), narrow);
             WallOf("Counter").eye = Eye;
@@ -306,10 +338,20 @@ namespace StoryInStock.EditorTools
             room.fg = CinematicTools.LayerRoot(root, "FOREGROUND", StageLayer.Foreground);
 
             // floor and ceiling (plain paint), so a turn between walls never shows an empty gap
-            var floor = CinematicTools.Art(room.bg.transform, "Floor", mats, new Vector3(0f, 0.002f, midZ), narrow + 0.2f, (wide + 0.2f) / (narrow + 0.2f), new Color(0.56f, 0.42f, 0.32f), "", LayerArt.Pivot.Center);
+            float depth = front - back + 0.2f, roomMid = (front + back) * 0.5f;
+            var floor = CinematicTools.Art(room.bg.transform, "Floor", mats, new Vector3(0f, 0.002f, roomMid), depth, (wide + 0.2f) / depth, new Color(0.6f, 0.47f, 0.37f), "", LayerArt.Pivot.Center);
             floor.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            var ceiling = CinematicTools.Art(room.bg.transform, "Ceiling", mats, new Vector3(0f, WallHeight - 0.002f, midZ), narrow + 0.2f, (wide + 0.2f) / (narrow + 0.2f), new Color(0.9f, 0.85f, 0.77f), "", LayerArt.Pivot.Center);
+            var ceiling = CinematicTools.Art(room.bg.transform, "Ceiling", mats, new Vector3(0f, WallHeight - 0.002f, roomMid), depth, (wide + 0.2f) / depth, new Color(0.95f, 0.92f, 0.86f), "", LayerArt.Pivot.Center);
             ceiling.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+            // the ceiling is plain warm paper with no shading, so the top of the screen stays light and airy
+            var flat = FlatMaterial();
+            ceiling.SetMaterials(flat, flat);
+            var paper = new Color(0.9f, 0.86f, 0.8f);
+            float extLen = front - artEnd, extMid = (front + artEnd) * 0.5f;
+            var extL = CinematicTools.Art(room.bg.transform, "Plain Wall (left, toward the store front)", mats, new Vector3(-hf, 0f, extMid), WallHeight, extLen / WallHeight, paper, "");
+            extL.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+            var extR = CinematicTools.Art(room.bg.transform, "Plain Wall (right, toward the store front)", mats, new Vector3(hf, 0f, extMid), WallHeight, extLen / WallHeight, paper, "");
+            extR.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
 
             var groups = new Dictionary<string, Transform>();
             var order = new Dictionary<string, int>();
@@ -346,8 +388,16 @@ namespace StoryInStock.EditorTools
                     var c = a.gameObject.AddComponent<HubClickable>();
                     c.leftAction = c.rightAction = p.act;
                     c.EnsureCollider();
+                    // one plain label per kind of thing to tap, so older players see what they can do
+                    if (p.name == "Candy Sign") { c.hint = "Candy"; c.hintHeight = -0.3f; }   // below the item, so it never covers a face
+                    else if (p.name == "Notebook") { c.hint = "Notebook"; c.hintHeight = -0.3f; }
+                    else if (p.name == "Shelf High" || p.name == "Shelf Frame") { c.hint = "Restock"; c.hintHeight = 0.1f; }
                 }
                 if (p.name == "Desk") { desk = a; deskK = k; }
+                if (p.wall == "Left" && (p.name == "Shelf High" || p.name == "Shelf Low" || p.name == "Floor Board"))
+                    ShelfStock(groups[gkey], mats, w, pos, r.height * s * k, r.width * s * k, p.name);
+                if (p.name == "Box") a.gameObject.AddComponent<StockItem>().key = "box0";
+                if (p.name == "Glass Box") a.gameObject.AddComponent<StockItem>().key = "box1";
             }
 
             // the front of the counter down to the floor: from further back you see below the painted desk
@@ -377,6 +427,7 @@ namespace StoryInStock.EditorTools
                 q.transform.localScale = new Vector3(0.5f + 0.15f * i, 3.4f, 1f);
                 var mr = q.GetComponent<MeshRenderer>();
                 mr.sharedMaterial = shaftMat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+                var drift = q.AddComponent<ShaftDrift>(); drift.seconds = 7f + i * 2.5f; // beams brighten, fade and sway
             }
             Dust(fx.transform, new Vector3(0f, 1.7f, front - 0.15f), new Vector3(wide * 0.8f, 2.2f, 0.3f), mats[2]);
 
@@ -389,12 +440,12 @@ namespace StoryInStock.EditorTools
             room.sun = CinematicTools.Group(lights.transform, "ALL - Sun (soft shadows)", StageLayerMask.All);
             var sun = CinematicTools.MakeLight(room.sun.transform, "Sun", LightType.Directional, new Color(1f, 0.93f, 0.82f), 0.95f, Vector3.zero,
                 Quaternion.LookRotation(new Vector3(0.5f, -0.4f, 0.77f)));
-            sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.85f; sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.2f;
+            sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.7f; sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.2f;
             RenderSettings.sun = sun;
 
             room.counterLamp = CinematicTools.Group(lights.transform, "CHAR - Counter Lamp (between desk and customers)", StageLayerMask.Characters | StageLayerMask.Background | StageLayerMask.Outside);
             var cl = CinematicTools.MakeSpot(room.counterLamp.transform, "Counter Lamp", new Color(1f, 0.82f, 0.6f), 3.2f,
-                new Vector3(0.3f, 2.85f, front - 0.42f), new Vector3(0f, 1.5f, front + 0.2f), 4.5f, 95f);
+                new Vector3(0.3f, 2.9f, 1.75f), new Vector3(0f, 1.5f, front + 0.3f), 5f, 95f);
             cl.shadows = LightShadows.Soft; cl.shadowStrength = 0.8f;
 
             room.shelfLamps = CinematicTools.Group(lights.transform, "BG - Shelf Lamps (light between shelves and walls)", StageLayerMask.Background);
@@ -408,14 +459,62 @@ namespace StoryInStock.EditorTools
             foreach (var l in new[] { l1, l2, l3 }) { l.shadows = LightShadows.Soft; l.shadowStrength = 0.75f; }
 
             room.deskLight = CinematicTools.Group(lights.transform, "FG - Desk Light", StageLayerMask.Foreground);
-            CinematicTools.MakeLight(room.deskLight.transform, "Desk Light", LightType.Point, new Color(1f, 0.86f, 0.66f), 0.8f, new Vector3(0f, 2.3f, 0.3f), Quaternion.identity, 2f);
+            CinematicTools.MakeLight(room.deskLight.transform, "Desk Light", LightType.Point, new Color(1f, 0.86f, 0.66f), 0.8f, new Vector3(0f, 2.4f, 1.0f), Quaternion.identity, 2.2f);
+            // the light lives: clouds and leaves pass the sun, the hanging lamp sways, warm bulbs breathe
+            room.sun.breathe = 0.14f; room.sun.breatheSeconds = 9f;
+            room.daylight.breathe = 0.12f; room.daylight.breatheSeconds = 11f;
+            room.counterLamp.breathe = 0.05f; room.counterLamp.breatheSeconds = 5f;
+            room.shelfLamps.breathe = 0.06f; room.shelfLamps.breatheSeconds = 6f;
+            var sunLife = sun.gameObject.AddComponent<AliveLight>(); sunLife.driftDegrees = 3f; sunLife.driftSeconds = 14f;
+            var lampLife = l1.gameObject.AddComponent<AliveLight>(); lampLife.swingDegrees = 3f; lampLife.swingSeconds = 5.5f;
+            var counterLife = cl.gameObject.AddComponent<AliveLight>(); counterLife.driftDegrees = 1.2f; counterLife.driftSeconds = 7f;
             foreach (var g in root.GetComponentsInChildren<LightGroup>(true)) g.Apply();
 
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.58f, 0.55f, 0.6f);
-            RenderSettings.fog = false;
+            RenderSettings.ambientLight = new Color(0.68f, 0.66f, 0.68f);
+            // air: things far out in the street fade softly into a warm paper haze
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.94f, 0.91f, 0.86f);
+            RenderSettings.fogStartDistance = 4f;
+            RenderSettings.fogEndDistance = 20f;
+            room.fg.transform.position += Vector3.down * DeskDrop;
             return room;
+        }
+
+        /// <summary>
+        /// Products standing on a painted shelf (Shelf High = snacks, Shelf Low = jars), just in front of the shelf so
+        /// they sit on its painted top. They appear once the player restocks them (StockItem).
+        /// </summary>
+        static void ShelfStock(Transform parent, Material[] mats, Wall w, Vector3 shelf, float shelfHeight, float shelfWidth, string name)
+        {
+            string[] files = name == "Shelf High" ? new[] { "Back/Snack 1", "Back/Snack 4" } : name == "Shelf Low" ? new[] { "Counter/Jar Pink", "Counter/Jar Teal" } : null;
+            if (files == null) return;
+            string key = name == "Shelf High" ? "snack" : "jar";
+            for (int i = 0; i < files.Length; i++)
+            {
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Out + "/" + files[i] + ".png");
+                if (tex == null) continue;
+                float h = key == "snack" ? 0.34f : 0.3f;
+                // on the middle of the painted top, a little in front of the shelf card
+                var at = shelf + Vector3.up * (shelfHeight * 0.02f) + w.normal * 0.04f + w.right * (shelfWidth * (i == 0 ? -0.2f : 0.18f));
+                var prod = CinematicTools.Art(parent, "STOCK - " + key + i + " (shows when restocked)", mats, at, h, tex.width / (float)tex.height, Color.white, "");
+                prod.transform.rotation = w.rot;
+                prod.art = tex; prod.castShadows = true; prod.Apply();
+                prod.gameObject.AddComponent<StockItem>().key = key + i;
+            }
+        }
+
+        /// <summary>Plain colour, no light or shade (for the ceiling).</summary>
+        static Material FlatMaterial()
+        {
+            string path = CinematicTools.Root + "/Shared/Layer_Flat.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(m, path); }
+            m.SetFloat("_Cull", 0);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>A soft, warm, see-through beam of light (additive card, brightest at the top, fading at the sides).</summary>
@@ -524,24 +623,25 @@ namespace StoryInStock.EditorTools
             var views = new GameObject("VIEWS (move these to reframe; the camera goes round them in order)");
             views.transform.SetParent(rootGo.transform, false);
             var cc = room.counterCam;
-            float cx = Mathf.Min(room.panX, 0.8f), bx = Mathf.Min(room.panX, 0.8f);
-            hub.views.Add(View(views.transform, "VIEW 0 - Counter", cc, 0));
-            hub.views.Add(View(views.transform, "VIEW 1 - Counter (candy side)", cc + Vector3.left * cx, 0));
-            hub.views.Add(View(views.transform, "VIEW 2 - Left wall (restock shelves)", WallOf("Left").eye, -90));
-            hub.views.Add(View(views.transform, "VIEW 3 - Back wall (plant and shelf)", WallOf("Back").eye + Vector3.left * bx, 180));
-            hub.views.Add(View(views.transform, "VIEW 4 - Back wall (doorway)", WallOf("Back").eye + Vector3.right * bx, 180));
-            hub.views.Add(View(views.transform, "VIEW 5 - Right wall (cabinet)", WallOf("Right").eye, 90));
-            hub.views.Add(View(views.transform, "VIEW 6 - Counter (jars side)", cc + Vector3.right * cx, 0));
+            float cx = Mathf.Min(room.panX, SideView), bx = 0.8f;
+            hub.views.Add(View(views.transform, "VIEW 0 - Counter", cc, 0, room.fov, room.lensShift, "Counter"));
+            hub.views.Add(View(views.transform, "VIEW 1 - Counter (candy side)", cc + Vector3.left * cx, 0, room.fov, room.lensShift, "Candy"));
+            // the shelves are seen a little from the side, so the boards, products and shadows show their depth
+            hub.views.Add(View(views.transform, "VIEW 2 - Left wall (restock shelves)", WallOf("Left").eye + Vector3.forward * 0.55f, -106, room.wallFov, room.wallShift, "Shelves"));
+            hub.views.Add(View(views.transform, "VIEW 3 - Back wall (plant and shelf)", WallOf("Back").eye + Vector3.left * bx, 180, room.wallFov, room.wallShift, "Back shelf"));
+            hub.views.Add(View(views.transform, "VIEW 4 - Back wall (doorway)", WallOf("Back").eye + Vector3.right * bx, 180, room.wallFov, room.wallShift, "Doorway"));
+            hub.views.Add(View(views.transform, "VIEW 5 - Right wall (cabinet)", WallOf("Right").eye, 90, room.wallFov, room.wallShift, "Cabinet"));
+            hub.views.Add(View(views.transform, "VIEW 6 - Counter (jars side)", cc + Vector3.right * cx, 0, room.fov, room.lensShift, "Jars"));
             rig.position = hub.views[0].position; rig.rotation = hub.views[0].rotation;
 
             // customers stand between the desk and the counter opening
             // behind the desk (0.85 from the painted eye) and in front of the store front (1.3), within the desk's width
             // where the counter is low: Cathy by the bread tray, Uncle Chen behind the notebook (centre),
             // Austin right of the jars (his picture is wide, his head sits left in it), the soldier partly behind the jars
-            float[] spotX = { -1.05f, -0.1f, 1.45f, 0.6f };
-            float[] spotZ = { 0.97f, 0.93f, 1.0f, 1.05f };
+            float[] spotX = { -1.05f, -0.15f, 1.3f, 0.6f };
+            float[] spotZ = { 2.1f, 2.0f, 2.15f, 2.2f };
             // heads reach about the painted eye height, so they show above the jars and the CANDY sign on the counter
-            float[] tall = { 2.05f, 2.02f, 2.1f, 2.08f };
+            float[] tall = { 2.2f, 2.18f, 2.25f, 2.22f };     // tall enough that faces clear the jars, sign and notebook
             string[][] lines =
             {
                 new[] { "Do you have cat food?", "Where would the cat food be...", "I keep thinking about that cat outside." },
@@ -570,9 +670,13 @@ namespace StoryInStock.EditorTools
             // standing spots where the counter is low, so faces are not hidden by the CANDY sign or the jars
             var spotsGo = new GameObject("SPOTS (where customers stand; move these)");
             spotsGo.transform.SetParent(rootGo.transform, false);
-            hub.spots.Add(Spot(spotsGo.transform, "SPOT 1 - behind the notebook (centre)", new Vector3(-0.1f, 0f, 0.93f)));
-            hub.spots.Add(Spot(spotsGo.transform, "SPOT 2 - right of the jars", new Vector3(1.05f, 0f, 1.0f)));
-            hub.spots.Add(Spot(spotsGo.transform, "SPOT 3 - left of the CANDY sign", new Vector3(-1.2f, 0f, 0.97f)));
+            hub.spots.Add(Spot(spotsGo.transform, "SPOT 1 - centre of the counter", new Vector3(-0.15f, 0f, 2.0f)));
+            hub.spots.Add(Spot(spotsGo.transform, "SPOT 2 - right, by the jars", new Vector3(0.95f, 0f, 2.15f)));
+            hub.spots.Add(Spot(spotsGo.transform, "SPOT 3 - left, by the CANDY sign", new Vector3(-1.05f, 0f, 2.1f)));
+            // customers also come up at the ends of the counter (seen from the candy side and the jars side)
+            hub.spots.Add(Spot(spotsGo.transform, "SPOT 4 - far left end of the counter", new Vector3(-1.8f, 0f, 2.2f)));
+            hub.spots.Add(Spot(spotsGo.transform, "SPOT 5 - far right end of the counter", new Vector3(1.75f, 0f, 2.2f)));
+            hub.maxCustomers = 3;
 
             var volGo = new GameObject("POST FX (soft, warm)");
             volGo.transform.SetParent(rootGo.transform, false);
@@ -614,12 +718,14 @@ namespace StoryInStock.EditorTools
             return t;
         }
 
-        static Transform View(Transform parent, string name, Vector3 pos, float yaw)
+        static Transform View(Transform parent, string name, Vector3 pos, float yaw, float fov, float shift, string label)
         {
             var v = new GameObject(name);
             v.transform.SetParent(parent, false);
             v.transform.position = pos;
             v.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            var hv = v.AddComponent<HubView>();
+            hv.fieldOfView = fov; hv.lensShiftY = shift; hv.label = label;
             return v.transform;
         }
 
@@ -650,8 +756,8 @@ namespace StoryInStock.EditorTools
             var rigAnim = rig.gameObject.AddComponent<Animator>();
 
             // the best friend (no art yet: a card you can drop the picture on)
-            float z = 1.0f;
-            float top = 2.05f;
+            float z = 2.05f;
+            float top = 2.2f;
             const float stop = -0.15f;
             var friend = CinematicTools.Art(room.chars.transform, "Best Friend", mats, new Vector3(leaving ? stop : 2.9f, 0f, z), top, 0.42f, new Color(0.62f, 0.74f, 0.66f), "BEST FRIEND");
             friend.castShadows = true; friend.Apply();
@@ -691,7 +797,7 @@ namespace StoryInStock.EditorTools
                 CinematicTools.Pos(cc, "", new[] { 0f, 1.5f, 4.5f, len }, new[] { le.x, le.x, ce.x, ce.x },
                     new[] { 0f, len }, new[] { Eye.y, Eye.y }, new[] { 0f, 1.5f, 4.5f, len }, new[] { le.z, le.z, ce.z, ce.z + 0.3f });
                 Turn(cc, new[] { 0f, 1.5f, 4.5f, len }, new[] { -90f, -90f, 0f, 0f });
-                CinematicTools.Curve(cc, "Camera", typeof(Camera), "field of view", new[] { 0f, 4.5f, len }, new[] { room.fov, room.fov, room.fov - 10f });
+                CinematicTools.Curve(cc, "Camera", typeof(Camera), "field of view", new[] { 0f, 1.5f, 4.5f, len }, new[] { room.wallFov, room.wallFov, room.fov, room.fov - 8f });
                 var bt = new List<float>(); var bv = new List<float>();
                 for (float t = 4f; t < 8f; t += 0.34f) { bt.Add(t); bv.Add(bt.Count % 2 == 0 ? 0.04f : 0f); }
                 bt.Add(8.4f); bv.Add(0f);

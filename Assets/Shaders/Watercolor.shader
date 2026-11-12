@@ -8,27 +8,27 @@ Shader "Story in Stock/Watercolor"
 {
     Properties
     {
-        [MainTexture] _BaseMap ("Picture", 2D) = "white" {}
+        [MainTexture] _BaseMap ("Picture", 2D) = "beige" {}
         [MainColor] _BaseColor ("Tint", Color) = (1,1,1,1)
         _Cutoff ("Alpha Cutoff", Range(0,1)) = 0.35
 
         [Header(Light and shade)]
-        _ShadowTint ("Shadow Pigment", Color) = (0.5, 0.45, 0.78, 1)
-        _ShadowStrength ("Shadow Pigment Strength", Range(0,2)) = 1.1
+        _ShadowTint ("Shadow Pigment", Color) = (0.62, 0.53, 0.58, 1)
+        _ShadowStrength ("Shadow Pigment Strength", Range(0,2)) = 1.5
         _LightWarmth ("Light Warmth", Color) = (1, 0.95, 0.86, 1)
         _WashSoftness ("Wash Softness", Range(0.01,1)) = 0.18
         _WashThreshold ("Wash Threshold", Range(0,1)) = 0.5
         _Glazes ("Second Glaze (layered light)", Range(0,1)) = 0.5
-        _Bleed ("Edge Bleed (ragged washes)", Range(0,1)) = 0.55
+        _Bleed ("Edge Bleed (ragged washes)", Range(0,1)) = 0.65
         _BleedScale ("Bleed Size", Float) = 1.4
         _ShadowRag ("Brushed Shadow Edges", Range(0,0.5)) = 0.12
         _LampWash ("Lamps Fill The Shade", Range(0,1)) = 0.35
         _EdgeDarken ("Pooled Paint Line", Range(0,1)) = 0.55
 
         [Header(Paint)]
-        _PigmentVariation ("Uneven Pigment", Range(0,1)) = 0.12
+        _PigmentVariation ("Uneven Pigment", Range(0,1)) = 0.15
         _Blooms ("Drying Blooms", Range(0,1)) = 0.12
-        _WetEdge ("Wet Edge Around Shapes", Range(0,1)) = 0.15
+        _WetEdge ("Wet Edge Around Shapes", Range(0,1)) = 0.22
         _PaperShow ("Paper Shows Through Highlights", Range(0,1)) = 0.1
 
         [Header(Paper)]

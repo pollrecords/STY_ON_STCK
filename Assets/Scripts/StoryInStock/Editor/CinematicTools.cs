@@ -263,24 +263,25 @@ namespace StoryInStock.EditorTools
         /// <summary>The house watercolor look (also resets materials made with older, plainer settings).</summary>
         public static void WatercolorLook(Material m)
         {
-            // tuned for the painted art: the picture keeps its own colours, the light adds soft washes and violet shade
-            m.SetColor("_ShadowTint", new Color(0.5f, 0.45f, 0.78f));
-            m.SetFloat("_ShadowStrength", 1.1f);
+            // tuned for the painted art and for easy viewing: the picture keeps its own colours, the light adds calm,
+            // soft washes and a gentle violet shade; the paint effects are kept quiet so the screen does not look busy
+            m.SetColor("_ShadowTint", new Color(0.62f, 0.53f, 0.58f)); // warm rose-brown shade (cozy, not cold violet)
+            m.SetFloat("_ShadowStrength", 0.7f);
             m.SetColor("_LightWarmth", new Color(1f, 0.95f, 0.86f));
             m.SetFloat("_WashSoftness", 0.18f);
             m.SetFloat("_WashThreshold", 0.5f);
             m.SetFloat("_Glazes", 0.5f);
-            m.SetFloat("_Bleed", 0.55f);
+            m.SetFloat("_Bleed", 0.45f);
             m.SetFloat("_BleedScale", 1.4f);
             m.SetFloat("_ShadowRag", 0.12f);
-            m.SetFloat("_LampWash", 0.35f);
-            m.SetFloat("_EdgeDarken", 0.55f);
-            m.SetFloat("_PigmentVariation", 0.12f);
-            m.SetFloat("_Blooms", 0.12f);
-            m.SetFloat("_WetEdge", 0.15f);
+            m.SetFloat("_LampWash", 0.6f);
+            m.SetFloat("_EdgeDarken", 0.45f);
+            m.SetFloat("_PigmentVariation", 0.06f);
+            m.SetFloat("_Blooms", 0.05f);
+            m.SetFloat("_WetEdge", 0.12f);
             m.SetFloat("_PaperShow", 0.1f);
-            m.SetFloat("_Granulation", 0.5f);
-            m.SetFloat("_PaperGrain", 0.2f);
+            m.SetFloat("_Granulation", 0.3f);
+            m.SetFloat("_PaperGrain", 0.14f);
             m.SetFloat("_PaperScale", 22f);
             m.SetColor("_PaperColor", new Color(0.98f, 0.95f, 0.89f));
         }

@@ -58,6 +58,17 @@ namespace StoryInStock
         public bool CanGoLeft { get { return loop || CurrentView < ViewCount - 1; } }
         public bool CanGoRight { get { return loop || CurrentView > 0; } }
 
+        /// <summary>Short name of the view one step to the left (+1) or right (-1), for the arrow captions.</summary>
+        public string ViewName(int step)
+        {
+            if (views.Count == 0) return "";
+            var v = views[Wrap(CurrentView + step)];
+            var hv = v.GetComponent<HubView>();
+            if (hv != null) return hv.Label;
+            string n = v.name; int dash = n.IndexOf(" - ");
+            return dash >= 0 ? n.Substring(dash + 3) : n;
+        }
+
         int Wrap(int i) { return loop ? ((i % ViewCount) + ViewCount) % ViewCount : Mathf.Clamp(i, 0, ViewCount - 1); }
         float Limit(float p) { return loop ? p : Mathf.Clamp(p, 0f, ViewCount - 1); }
         public bool Moving { get { return dragging || Mathf.Abs(pos - target) > 0.02f; } }
@@ -157,16 +168,18 @@ namespace StoryInStock
             nextArrival = arriveEvery;
         }
 
+        /// <summary>A free standing spot, picked at random so customers also turn up at the ends of the counter.</summary>
         Transform FreeSpot()
         {
+            var free = new List<Transform>();
             foreach (var sp in spots)
             {
                 if (sp == null) continue;
                 bool taken = false;
                 foreach (var c in characters) if (c.UsedSpot == sp) { taken = true; break; }
-                if (!taken) return sp;
+                if (!taken) free.Add(sp);
             }
-            return null;
+            return free.Count > 0 ? free[Random.Range(0, free.Count)] : null;
         }
 
         void LateUpdate()
@@ -185,6 +198,13 @@ namespace StoryInStock
             var rig = cam.transform.parent != null ? cam.transform.parent : cam.transform;
             rig.position = Vector3.Lerp(views[a].position, views[b].position, t);
             rig.rotation = Quaternion.Slerp(views[a].rotation, views[b].rotation, t);
+            // each view may have its own zoom and framing
+            var va = views[a].GetComponent<HubView>(); var vb = views[b].GetComponent<HubView>();
+            if (va != null && vb != null)
+            {
+                cam.fieldOfView = Mathf.Lerp(va.fieldOfView, vb.fieldOfView, t);
+                cam.lensShift = new Vector2(0f, Mathf.Lerp(va.lensShiftY, vb.lensShiftY, t));
+            }
         }
 
         // ---------------------------------------------------------------- trying the scene by itself
