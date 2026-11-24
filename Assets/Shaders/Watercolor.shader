@@ -17,7 +17,7 @@ Shader "Story in Stock/Watercolor"
         _ShadowStrength ("Shadow Pigment Strength", Range(0,2)) = 1.5
         _LightWarmth ("Light Warmth", Color) = (1, 0.95, 0.86, 1)
         _WashSoftness ("Wash Softness", Range(0.01,1)) = 0.18
-        _WashThreshold ("Wash Threshold", Range(0,1)) = 0.5
+        _WashThreshold ("Wash Threshold", Range(0,1)) = 0.7
         _Glazes ("Second Glaze (layered light)", Range(0,1)) = 0.5
         _Bleed ("Edge Bleed (ragged washes)", Range(0,1)) = 0.65
         _BleedScale ("Bleed Size", Float) = 1.4
