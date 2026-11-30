@@ -8,7 +8,8 @@ namespace StoryInStock
     {
         Scene, Char, Badge, Line, Dir, Button, FadeOut, FadeIn, Wait, Cine, Video,
         Music, Sfx, Select, Choice, Goto, Dial, Restock, End, Task,
-        Photo, ShowPhoto, Unlock, If, Stage, Cinematic, Hub
+        Photo, ShowPhoto, Unlock, If, Stage, Cinematic, Hub,
+        Fish, Chop, Ivr, PhoneNote, Recall
     }
 
     /// <summary>One step of the story. The story is a flat list of these, played top to bottom.</summary>
@@ -60,6 +61,15 @@ namespace StoryInStock
                 case "B": return "Best Friend";
                 case "K": return "Miss Cathy";
                 case "A": return "Austin";
+                case "D": return "Driver";
+                case "U": return "Bully";
+                case "O": return "Officer";
+                case "S": return "Boss";
+                case "V": return "Automated Voice";
+                case "W": return "Woman";
+                case "R": return "Restaurant Worker";
+                case "M": return "Man";
+                case "X": return "Unknown Woman";
                 default: return code;
             }
         }
@@ -74,7 +84,13 @@ namespace StoryInStock
                 case "B": return UIKit.Hex("2E9E7E");
                 case "K": return UIKit.Hex("D9588F");
                 case "A": return UIKit.Hex("D99A1F");
-                default: return Color.black;
+                case "D": return UIKit.Hex("3E4A5C");
+                case "U": return UIKit.Hex("8C2F2F");
+                case "O": return UIKit.Hex("2F4F8C");
+                case "S": return UIKit.Hex("4A4A4A");
+                case "V": return UIKit.Hex("6B7B8C");
+                case "X": return UIKit.Hex("C77DA8");
+                default: return UIKit.Hex("6E6259");
             }
         }
     }
@@ -197,6 +213,31 @@ namespace StoryInStock
                         s.beats.Add(new Beat { kind = BK.Stage, key = cmd, text = rest });
                         break;
                     case "restock": s.beats.Add(new Beat { kind = BK.Restock, key = rest }); break;
+                    // @fish easy|medium        the fishing game (swing the phone to cast, pull back when it rumbles)
+                    case "fish": s.beats.Add(new Beat { kind = BK.Fish, key = rest.Length > 0 ? rest : "easy" }); break;
+                    // @chop 60                 the fish-cutting game, seconds (high score is saved)
+                    case "chop": s.beats.Add(new Beat { kind = BK.Chop, num = F(rest, 60f) }); break;
+                    // @phonenote text          a note shown next to the phone (the paper Uncle Chen gives you)
+                    case "phonenote": s.beats.Add(new Beat { kind = BK.PhoneNote, text = rest }); break;
+                    // @ivr Voice prompt | 1 Sales | 2 Transport* | ...    a phone menu, * marks the right answer
+                    // @ivr Voice prompt | #2048                           type a number on the keypad
+                    case "ivr":
+                    {
+                        var p = rest.Split('|');
+                        var opts = new List<string>();
+                        for (int i = 1; i < p.Length; i++) if (p[i].Trim().Length > 0) opts.Add(p[i].Trim());
+                        s.beats.Add(new Beat { kind = BK.Ivr, text = p[0].Trim(), options = opts.ToArray() });
+                        break;
+                    }
+                    // @recall 0912668520 | right_label | wrong1, wrong2, wrong3   dial a number from memory
+                    case "recall":
+                    {
+                        var p = rest.Split('|');
+                        var wrong = p.Length > 2 ? p[2].Split(',') : new string[0];
+                        for (int i = 0; i < wrong.Length; i++) wrong[i] = wrong[i].Trim();
+                        s.beats.Add(new Beat { kind = BK.Recall, key = p[0].Trim().Replace(" ", ""), labels = new[] { p.Length > 1 ? p[1].Trim() : "" }, options = wrong });
+                        break;
+                    }
                     case "end":
                     {
                         int i = rest.IndexOf(' ');

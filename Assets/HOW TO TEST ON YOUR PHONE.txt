@@ -1,0 +1,55 @@
+=====================================================================
+ STORY IN STOCK  -  HOW TO TEST ON YOUR PHONE
+=====================================================================
+Two ways. Way A is live (press Play, see it on the phone) and is the only one
+where the fishing and chopping MOTION works. Way B needs no cable.
+Every game also has big buttons, so everything can be played without motion.
+
+
+---------------------------------------------------------------------
+ A. UNITY REMOTE 5  (USB cable, live from the editor, with motion)
+---------------------------------------------------------------------
+ What the phone shows is streamed from your laptop; touches and phone
+ movement are sent back. (The phone does not buzz in this mode.)
+
+ One-time setup
+  1. Unity Hub > Installs > 6000.6.5f1 > (gear) Add modules:
+       Android phone:  tick "Android Build Support" (with OpenJDK and
+                       Android SDK & NDK Tools)
+       iPhone:         tick "iOS Build Support", and install Apple's
+                       iTunes / Apple Devices app on the laptop
+     Restart Unity afterwards.
+  2. On the phone, install "Unity Remote 5" (Play Store / App Store).
+  3. Android only: turn on Developer options > USB debugging
+     (Settings > About phone > tap "Build number" 7 times, then
+     Settings > System > Developer options > USB debugging).
+
+ Every time
+  1. Plug the phone into the laptop with USB (Android: allow "USB debugging"
+     on the phone when it asks).
+  2. Open Unity Remote 5 on the phone.
+  3. In Unity: Story in Stock > Phone > Use Unity Remote (Android, USB)
+     (or the iPhone one). This also sets the Game view to 1080 x 1920.
+  4. Press Play. The game appears on the phone after a few seconds.
+     If not: stop Play, unplug and plug the phone back in, press Play again.
+
+
+---------------------------------------------------------------------
+ B. THE PHONE'S WEB BROWSER  (Wi-Fi, no cable, no motion)
+---------------------------------------------------------------------
+  1. In Unity: Story in Stock > Phone > Build for the phone's web browser
+     (Wi-Fi). It takes a few minutes the first time. The build goes to the
+     Builds/WebGL folder next to Assets (not saved in git).
+  2. Double-click Tools/serve_phone.py (in the project folder). A window
+     shows an address like  http://192.168.1.23:8000
+     If Windows asks about the firewall, allow "Private networks".
+  3. On the phone, connected to the SAME Wi-Fi, open that address.
+  Phone browsers only allow motion sensors on secure (https) sites, so
+  in this mode use the CAST / PULL / CHOP buttons. Build again after changes.
+
+
+---------------------------------------------------------------------
+ C. ON THE LAPTOP ONLY
+---------------------------------------------------------------------
+ Story in Stock > Game View: Phone 1080 x 1920 (sharp), then Shift+Space
+ to make the Game view big. Click with the mouse instead of tapping.

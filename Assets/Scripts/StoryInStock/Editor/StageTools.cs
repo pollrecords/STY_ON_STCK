@@ -143,6 +143,31 @@ namespace StoryInStock.EditorTools
         }
 
         /// <summary>The box around everything actually drawn (so empty space around a character is ignored).</summary>
+        /// <summary>
+        /// The biggest stretch of drawn columns (or rows), allowing small gaps, so a lone speck far from the drawing
+        /// does not stretch the crop. Thin parts (a fishing rod) still count.
+        /// </summary>
+        static void MainSpan(int[] counts, int n, out int lo, out int hi)
+        {
+            int gap = Mathf.Max(8, n / 60);
+            lo = -1; hi = -1; int bestSum = 0;
+            int s0 = -1, last = -1, sum = 0;
+            for (int i = 0; i <= n; i++)
+            {
+                bool on = i < n && counts[i] >= 2;
+                if (on)
+                {
+                    if (s0 < 0 || i - last > gap)
+                    {
+                        if (s0 >= 0 && sum > bestSum) { bestSum = sum; lo = s0; hi = last; }
+                        s0 = i; sum = 0;
+                    }
+                    last = i; sum += counts[i];
+                }
+            }
+            if (s0 >= 0 && sum > bestSum) { lo = s0; hi = last; }
+        }
+
         static Rect AlphaBounds(string assetPath)
         {
             var full = new Rect(0, 0, 1, 1);
@@ -153,14 +178,15 @@ namespace StoryInStock.EditorTools
                 if (!t.LoadImage(bytes)) { Object.DestroyImmediate(t); return full; }
                 int w = t.width, h = t.height;
                 var px = t.GetPixels32();
-                int minX = w, minY = h, maxX = -1, maxY = -1;
+                // count clearly drawn pixels per column and row; faint specks and stray marks near the edges are ignored,
+                // so the crop hugs the character (a wide canvas with the figure in one part is framed on the figure)
+                var cols = new int[w]; var rows = new int[h];
                 for (int y = 0; y < h; y += 2)
                     for (int x = 0; x < w; x += 2)
-                        if (px[y * w + x].a > 12)
-                        {
-                            if (x < minX) minX = x; if (x > maxX) maxX = x;
-                            if (y < minY) minY = y; if (y > maxY) maxY = y;
-                        }
+                        if (px[y * w + x].a > 60) { cols[x]++; rows[y]++; }
+                int minX, maxX, minY, maxY;
+                MainSpan(cols, w, out minX, out maxX);
+                MainSpan(rows, h, out minY, out maxY);
                 Object.DestroyImmediate(t);
                 if (maxX < 0) return full;
                 float pad = 0.015f;
