@@ -29,6 +29,39 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 10771f842f44c974db399ecab29acf8a, type: 3}
   entries:
   - kind: bg
+    group: boat
+    layer: 00_sky
+    order: 0
+    texture: {fileID: 2800000, guid: 76dff201ba19d5b4fab8ac063a6ce188, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: boat
+    layer: 10_sea
+    order: 10
+    texture: {fileID: 2800000, guid: 5279b4a17cacb5c4694451e5b8124261, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: boat
+    layer: 40_boat
+    order: 40
+    texture: {fileID: 2800000, guid: e630aed582d377f44b30fc51eacae96a, type: 3}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
     group: store
     layer: 00_outside
     order: 0
@@ -101,9 +134,9 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 7a2b39e4d92c2f24e96f909e4e70bf12, type: 3}
     crop:
       serializedVersion: 2
-      x: 0
+      x: 0.094080016
       y: 0
-      width: 1
+      width: 0.40848362
       height: 1
   - kind: char
     group: cathy
@@ -114,7 +147,7 @@ MonoBehaviour:
       serializedVersion: 2
       x: 0
       y: 0
-      width: 1
+      width: 0.9577991
       height: 1
   - kind: char
     group: chen
@@ -125,7 +158,7 @@ MonoBehaviour:
       serializedVersion: 2
       x: 0
       y: 0
-      width: 1
+      width: 0.79847825
       height: 1
   - kind: char
     group: soldier
@@ -136,5 +169,5 @@ MonoBehaviour:
       serializedVersion: 2
       x: 0
       y: 0
-      width: 1
+      width: 0.7659391
       height: 1

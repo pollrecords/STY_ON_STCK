@@ -59,7 +59,7 @@ namespace StoryInStock
         public TextAsset scriptOverride;
         public bool voiceOver = true;
 
-        public enum Scr { Stock, Talk, Select, Dial, End, Cine, Photo, Hub }
+        public enum Scr { Stock, Talk, Select, Dial, End, Cine, Photo, Hub, Fish, Chop, Phone }
         enum Corner { Pause, Play, Back }
 
         // public surface used by the mini games
@@ -119,6 +119,9 @@ namespace StoryInStock
         GameObject pauseRoot, notesRoot, hud, cornerGo;
         Image cornerImg; GameObject cPause, cPlay, cBack;
         Button voBtn; Text voTxt, aTxt; int textLvl;
+        RawImage selPic; AspectRatioFitter selFit;
+        string storyFocus = "chen";   // who the current story is about (for the choice screen)
+        int lastChoiceAt = -1;        // the last choice, for "TRY THE OTHER CHOICE"
         /// <summary>How fast the story plays by itself, like a video: 1, 1.5 or 2 (the "1x" button).</summary>
         public static float PlaySpeed = 1f;
         Text speedTxt;
@@ -129,6 +132,11 @@ namespace StoryInStock
         // sub games + notes
         RestockGame restock;
         DialGame dial;
+        FishGame fishGame; ChopGame chopGame; PhoneGame phoneGame;
+        readonly Dictionary<string, int> recallTries = new Dictionary<string, int>();
+        /// <summary>Which of each customer's stories plays next (chen, chen2, chen3...).</summary>
+        static readonly Dictionary<string, int> chapterStep = new Dictionary<string, int>();
+        GameObject candyCard; RawImage candyPic; Text candyName; Coroutine candyCo;
         PhotoGame photo;
         GameObject photoBox;
         RawImage photoImg;
@@ -194,6 +202,9 @@ namespace StoryInStock
             dial = new DialGame(this, stage); screens[Scr.Dial] = dial.root;
             photo = new PhotoGame(this, stage); screens[Scr.Photo] = photo.root;
             restock = new RestockGame(this, stage, stageLib);
+            fishGame = new FishGame(this, stage); screens[Scr.Fish] = fishGame.root;
+            chopGame = new ChopGame(this, stage); screens[Scr.Chop] = chopGame.root;
+            phoneGame = new PhoneGame(this, stage); screens[Scr.Phone] = phoneGame.root;
             screens[Scr.Stock] = restock.root;
             restockIndex = restock.root.transform.GetSiblingIndex();
 
@@ -449,8 +460,12 @@ namespace StoryInStock
             UIKit.Place(tag.rectTransform, 360, 407, 360, 84);
             selTag = UIKit.Label(tag.transform, "T", "GAME", 50, Color.white); UIKit.Stretch(selTag.rectTransform);
 
-            var ch = UIKit.Node("Chen", root.transform); UIKit.Place(ch, 280, 530, 520, 1000);
-            var raw = ch.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
+            // the person the choice is about (whoever spoke last: Uncle Chen, Austin, Miss Cathy...)
+            var ch = UIKit.Node("Who", root.transform); UIKit.Place(ch, 280, 530, 520, 1000);
+            var picNode = UIKit.Node("Picture", ch); UIKit.Stretch(picNode);
+            var raw = picNode.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
+            selFit = picNode.gameObject.AddComponent<AspectRatioFitter>(); selFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            selPic = raw;
             raw.texture = uncleChen; raw.uvRect = uncleChenCrop; raw.enabled = uncleChen != null;
 
             for (int k = 0; k < 2; k++)
@@ -548,7 +563,7 @@ namespace StoryInStock
             hubRight.onClick.AddListener(delegate { if (hub != null) hub.GoTo(hub.CurrentView - 1); });
 
             // one plain sentence that says what to do (large, high contrast, for older players)
-            var help = UIKit.Box("Help", root.transform, new Color(1f, 0.97f, 0.9f, 0.94f));
+            var help = UIKit.Box("Help", root.transform, new Color(1f, 0.97f, 0.9f, 0.7f));
             UIKit.Place(help.rectTransform, 60, 1600, 960, 150); help.raycastTarget = false;
             var ht = UIKit.Label(help.transform, "T", "Tap <b>TALK</b> to speak with a customer.\nSlide left or right to look around.", 38, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
             UIKit.Stretch(ht.rectTransform);
@@ -556,7 +571,7 @@ namespace StoryInStock
 
         Button HubArrow(Transform parent, string name, string glyph, float x, out Text caption)
         {
-            var b = UIKit.Btn(parent, name, "", new Color(1f, 0.98f, 0.94f, 0.92f), UIKit.Ink, 10);
+            var b = UIKit.Btn(parent, name, "", new Color(1f, 0.98f, 0.94f, 0.6f), UIKit.Ink, 10);
             UIKit.Place(b.GetComponent<RectTransform>(), x, 820, 180, 230);
             var g = UIKit.Label(b.transform, "Glyph", glyph, 96, UIKit.Ink);
             UIKit.Place(g.rectTransform, 0, 10, 180, 130);
@@ -576,7 +591,7 @@ namespace StoryInStock
                 if (string.IsNullOrEmpty(c.hint)) continue;
                 var n = UIKit.Node("Hint " + c.hint, hubOver);
                 n.anchorMin = n.anchorMax = new Vector2(0f, 1f); n.pivot = new Vector2(0.5f, 0f); n.sizeDelta = new Vector2(10, 10);
-                var chip = UIKit.Box("Chip", n, new Color(1f, 0.98f, 0.93f, 0.95f)); chip.raycastTarget = false;
+                var chip = UIKit.Box("Chip", n, new Color(1f, 0.98f, 0.93f, 0.72f)); chip.raycastTarget = false;
                 At(chip.rectTransform, 0, 0, 220, 76);
                 var t = UIKit.Label(chip.transform, "T", c.hint, 36, UIKit.Ink); UIKit.Stretch(t.rectTransform);
                 t.resizeTextForBestFit = true; t.resizeTextMinSize = 24; t.resizeTextMaxSize = 36;
@@ -641,10 +656,74 @@ namespace StoryInStock
         void PickCharacter(HubCharacter who)
         {
             if (Paused || hubPick != null || !who.CanTalk || !who.Waiting) return;
-            if (!script.labels.ContainsKey(who.storyLabel)) { Toast("No @label " + who.storyLabel + " in the script for " + who.displayName + "."); return; }
-            who.done = true;
+            // a customer's stories play in order: "chen", then "chen2", "chen3"... (or a list: "chen, chen2")
+            var chapters = new List<string>();
+            foreach (var l in who.storyLabel.Split(',')) if (l.Trim().Length > 0) chapters.Add(l.Trim());
+            if (chapters.Count == 1)
+                for (int n = 2; script.labels.ContainsKey(chapters[0] + n); n++) chapters.Add(chapters[0] + n);
+            int step; chapterStep.TryGetValue(who.displayName, out step);
+            string label = chapters[Mathf.Min(step, chapters.Count - 1)];
+            if (!script.labels.ContainsKey(label)) { Toast("No @label " + label + " in the script for " + who.displayName + "."); return; }
+            chapterStep[who.displayName] = step + 1;
+            lastChoiceAt = -1;
+            who.done = step + 1 >= chapters.Count; // more chapters to come: they can be talked to again next time
             hub.picked = who;
-            hubPick = who.storyLabel;
+            hubPick = label;
+        }
+
+        static readonly string[] HappyLines =
+        {
+            "Oh, a candy! That made me happier.",
+            "For me? How sweet. That made me happier!",
+            "Thank you, dear. That made my day a little happier.",
+        };
+
+        /// <summary>The candy basket: a random candy (Assets/Resources/Candy) for a waiting customer, who is happier for it.</summary>
+        void GiveCandy()
+        {
+            var all = Resources.LoadAll<Texture2D>("Candy");
+            Tone(1046f, 1568f, 0.35f, 0.07f);
+            if (candyCard == null)
+            {
+                var veil = UIKit.Node("Candy", stage); UIKit.Stretch(veil);
+                candyCard = veil.gameObject;
+                var card = UIKit.Box("Card", veil, new Color(1f, 0.98f, 0.93f, 0.96f));
+                UIKit.Place(card.rectTransform, 240, 560, 600, 560); card.raycastTarget = false;
+                var pic = UIKit.Node("Pic", card.transform); UIKit.Place(pic, 100, 40, 400, 360);
+                candyPic = pic.gameObject.AddComponent<RawImage>(); candyPic.raycastTarget = false;
+                var fit = pic.gameObject.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                candyName = UIKit.Label(card.transform, "Name", "", 44, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
+                UIKit.Place(candyName.rectTransform, 20, 420, 560, 120);
+            }
+            var tex = all.Length > 0 ? all[Random.Range(0, all.Length)] : null;
+            candyPic.texture = tex; candyPic.enabled = tex != null;
+            if (tex != null) candyPic.GetComponent<AspectRatioFitter>().aspectRatio = tex.width / (float)tex.height;
+            // the nearest waiting customer on screen takes it
+            int who = -1;
+            for (int i = 0; i < hubTags.Count; i++)
+                if (hubTags[i].who != null && hubTags[i].who.Waiting && hubTags[i].root.gameObject.activeSelf) { who = i; break; }
+            string name = tex != null ? tex.name.Replace('_', ' ') : "a candy";
+            candyName.text = who >= 0 ? "You give " + hubTags[who].who.displayName + "\n" + name + "!" : "You take " + name + ".";
+            if (who >= 0)
+            {
+                talker = who; talkT = 0f; talkLen = 3.4f;
+                talkText = HappyLines[Random.Range(0, HappyLines.Length)];
+            }
+            else Toast("No one is waiting. The candy makes YOU a little happier.");
+            if (candyCo != null) StopCoroutine(candyCo);
+            candyCo = StartCoroutine(CandyPop());
+        }
+
+        IEnumerator CandyPop()
+        {
+            candyCard.SetActive(true); candyCard.transform.SetAsLastSibling();
+            for (float t = 0f; t < 2.4f; t += Time.unscaledDeltaTime)
+            {
+                float s = t < 0.25f ? Mathf.SmoothStep(0.6f, 1f, t / 0.25f) : 1f;
+                candyCard.transform.localScale = Vector3.one * s;
+                yield return null;
+            }
+            candyCard.SetActive(false);
         }
 
         void OnHubTap(Vector2 uv)
@@ -655,10 +734,7 @@ namespace StoryInStock
             if (c == null) return;
             switch (c.ActionAt(hit))
             {
-                case HubClickable.Action.Candy:
-                    Tone(1046f, 1568f, 0.35f, 0.07f);
-                    Toast("You offer a candy from the jar.");
-                    break;
+                case HubClickable.Action.Candy: GiveCandy(); break;
                 case HubClickable.Action.Book: OpenNotes(); break;
                 case HubClickable.Action.Shelves: OpenShelves(); break;
                 case HubClickable.Action.Story:
@@ -748,7 +824,7 @@ namespace StoryInStock
                 ((RectTransform)t.subBox.transform).anchoredPosition = new Vector2(Mathf.Clamp(x, 400f, 680f) - x, 230f);
                 bool can = t.who.CanTalk;
                 t.bubble.interactable = can;
-                t.bubble.GetComponent<Image>().color = can ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+                t.bubble.GetComponent<Image>().color = can ? new Color(1f, 0.8f, 0.52f, 0.85f) : new Color(1f, 1f, 1f, 0.4f);
                 t.bubbleTx.text = can ? BubbleWord(t.who) : "OK";
                 t.bubble.transform.localScale = can ? Vector3.one * pulse : Vector3.one;
             }
@@ -829,7 +905,7 @@ namespace StoryInStock
         void BuildHud()
         {
             var h = UIKit.Node("Hud", stage); UIKit.Stretch(h); hud = h.gameObject;
-            var a = UIKit.Btn(h, "TextSize", "A+", Color.white, UIKit.Ink, 62);
+            var a = UIKit.Btn(h, "TextSize", "A+", UIKit.Glass, UIKit.Ink, 62);
             UIKit.Place(a.GetComponent<RectTransform>(), 29, 51, 140, 140);
             aTxt = UIKit.LabelOf(a);
             Destroy(aTxt.GetComponent<ScaledText>()); // the button itself keeps its size
@@ -841,10 +917,10 @@ namespace StoryInStock
                 UIKit.ApplyScale(stage.root); // every text on screen: story, store, mini games, menus
                 StartCoroutine(ScrollEnd());
             });
-            voBtn = UIKit.Btn(h, "Voice", "VO", Color.white, UIKit.Ink, 52);
+            voBtn = UIKit.Btn(h, "Voice", "VO", UIKit.Glass, UIKit.Ink, 52);
             UIKit.Place(voBtn.GetComponent<RectTransform>(), 179, 51, 140, 140);
             voTxt = UIKit.LabelOf(voBtn);
-            var sp = UIKit.Btn(h, "Speed", "1x", Color.white, UIKit.Ink, 52);
+            var sp = UIKit.Btn(h, "Speed", "1x", UIKit.Glass, UIKit.Ink, 52);
             UIKit.Place(sp.GetComponent<RectTransform>(), 329, 51, 140, 140);
             speedTxt = UIKit.LabelOf(sp);
             Destroy(speedTxt.GetComponent<ScaledText>());
@@ -858,7 +934,7 @@ namespace StoryInStock
             Destroy(voTxt.GetComponent<ScaledText>());
             voBtn.onClick.AddListener(delegate { voiceOver = !voiceOver; if (!voiceOver) voice.Stop(); RefreshVoice(); });
 
-            var cb = UIKit.Btn(stage, "Corner", "", Color.white, Color.white, 10);
+            var cb = UIKit.Btn(stage, "Corner", "", UIKit.Glass, Color.white, 10);
             UIKit.Place(cb.GetComponent<RectTransform>(), 879, 51, 159, 159);
             cornerGo = cb.gameObject; cornerImg = cb.GetComponent<Image>();
             cPause = IconParent(cb.transform);
@@ -880,7 +956,7 @@ namespace StoryInStock
 
         void RefreshVoice()
         {
-            voBtn.GetComponent<Image>().color = voiceOver ? Color.white : UIKit.Smoke;
+            voBtn.GetComponent<Image>().color = voiceOver ? UIKit.Glass : UIKit.GlassSmoke;
             voTxt.color = voiceOver ? UIKit.Ink : Color.white;
         }
 
@@ -888,7 +964,7 @@ namespace StoryInStock
         {
             cornerMode = m;
             cPause.SetActive(m == Corner.Pause); cPlay.SetActive(m == Corner.Play); cBack.SetActive(m == Corner.Back);
-            cornerImg.color = m == Corner.Play ? UIKit.Smoke : Color.white;
+            cornerImg.color = m == Corner.Play ? UIKit.GlassSmoke : UIKit.Glass;
         }
 
         void BuildToast()
@@ -1261,6 +1337,7 @@ namespace StoryInStock
                 case BK.Line:
                 {
                     if (current != Scr.Talk) Show(Scr.Talk);
+                    if (FocusOf(b.who) != null) storyFocus = FocusOf(b.who);
                     AddLine(b);
                     var clip = voiceOver ? Resources.Load<AudioClip>("VO/" + b.id.ToString("000")) : null;
                     float auto = 1.7f + b.text.Length * 0.05f;
@@ -1336,6 +1413,36 @@ namespace StoryInStock
                     yield return DoChoice("WHAT DO YOU DO?", "CHOICE", b.options, false, b.labels);
                     break;
                 case BK.Goto: Goto(b.key); break;
+                case BK.Fish:
+                    Show(Scr.Fish);
+                    yield return fishGame.Run(b.key);
+                    break;
+                case BK.Chop:
+                    Show(Scr.Chop);
+                    yield return chopGame.Run(b.num);
+                    break;
+                case BK.PhoneNote: phoneGame.SetNote(b.text); break;
+                case BK.Ivr:
+                    Show(Scr.Phone);
+                    yield return phoneGame.Menu(b.text, b.options);
+                    break;
+                case BK.Recall:
+                {
+                    int tries; recallTries.TryGetValue(b.key, out tries);
+                    Show(Scr.Phone);
+                    yield return phoneGame.Recall(b.key, tries);
+                    if (phoneGame.Correct)
+                    {
+                        recallTries[b.key] = 0; phoneGame.SetNote("");
+                        if (b.labels.Length > 0 && b.labels[0].Length > 0) Goto(b.labels[0]);
+                    }
+                    else
+                    {
+                        recallTries[b.key] = tries + 1;
+                        if (b.options.Length > 0) Goto(b.options[Mathf.Min(tries, b.options.Length - 1)]);
+                    }
+                    break;
+                }
                 case BK.Stage:
                     if (stageView != null) stageView.Run(b.key, b.text);
                     else if (!stageWarned) { stageWarned = true; Toast("Stage not set up yet: run Story in Stock > Stage > 1. Set Up Stage.", 3.5f); }
@@ -1401,6 +1508,8 @@ namespace StoryInStock
         IEnumerator DoChoice(string title, string tag, string[] opts, bool effort, string[] labels)
         {
             selTitle.text = title; selTag.text = tag;
+            lastChoiceAt = beatIndex;
+            ShowChoiceFace();
             for (int k = 0; k < 2; k++)
             {
                 bool has = k < opts.Length;
@@ -1415,6 +1524,21 @@ namespace StoryInStock
             Goto(labels[Mathf.Min(picked, labels.Length - 1)]);
         }
 
+        static string FocusOf(string who)
+        {
+            switch (who) { case "C": return "chen"; case "A": return "austin"; case "K": return "cathy"; default: return null; }
+        }
+
+        void ShowChoiceFace()
+        {
+            Texture2D tex = null; Rect uv = new Rect(0, 0, 1, 1);
+            if (storyFocus == "chen" && uncleChen != null) { tex = uncleChen; uv = uncleChenCrop; }
+            else if (stageLib != null)
+                foreach (var e in stageLib.Group("char", storyFocus)) if (e.texture != null) { tex = e.texture; uv = e.crop; break; }
+            selPic.texture = tex; selPic.uvRect = uv; selPic.enabled = tex != null;
+            if (tex != null) selFit.aspectRatio = tex.width * uv.width / Mathf.Max(1f, tex.height * uv.height);
+        }
+
         IEnumerator DoEnd(Beat b)
         {
             endTag.text = "ENDING " + b.num;
@@ -1424,7 +1548,8 @@ namespace StoryInStock
             endPick = 0;
             Show(Scr.End);
             while (endPick == 0) yield return null;
-            if (endPick == 1)
+            if (endPick == 1 && lastChoiceAt >= 0) { jump = lastChoiceAt; ended = false; } // back to this story's last choice
+            else if (endPick == 1)
             {
                 Goto("effort");
                 if (jump < 0) SceneManager.LoadScene(gameObject.scene.name);

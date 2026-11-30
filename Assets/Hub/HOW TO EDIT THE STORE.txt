@@ -109,3 +109,17 @@ line brings the player back here.
                  pick a free spot at random. STORE > Max Customers = 3.
  Left wall view  VIEW 2 looks at the shelves a little from the side, so
                  they show their depth. Rotate/move it to change the angle.
+
+
+---------------------------------------------------------------------
+ 7. CANDY, CHAPTERS, NEW GAMES
+---------------------------------------------------------------------
+ Candy basket    tapping the candy gives a random candy from
+                 Assets/Resources/Candy (file name = candy name) to the
+                 customer on screen, who says it made them happier.
+ Chapters        talking to a customer again plays their next story:
+                 chen -> chen2 -> chen3 (any @label with a number after the
+                 customer's Story Label). See Resources/Story/chapter1.txt.
+ New games       @fish easy|medium, @chop 60, @ivr (phone menu),
+                 @recall (dial from memory). Code: FishGame.cs, ChopGame.cs,
+                 PhoneGame.cs. Phone testing: Assets/HOW TO TEST ON YOUR PHONE.txt

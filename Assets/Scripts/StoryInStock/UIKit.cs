@@ -54,6 +54,9 @@ namespace StoryInStock
         public static readonly Color Cream = Hex("FFF6E8");
         public static readonly Color Orange = Hex("F28A5B");
         public static readonly Color Blue = Hex("5C9AF0");
+        /// <summary>See-through white for buttons that sit over the picture (A+, VO, speed, pause, arrows).</summary>
+        public static readonly Color Glass = new Color(1f, 1f, 1f, 0.6f);
+        public static readonly Color GlassSmoke = new Color(0.6f, 0.53f, 0.59f, 0.6f);
 
         // ---------- generated sprites ----------
         static Sprite round, circle, tri, grad;
