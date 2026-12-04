@@ -4,7 +4,7 @@
 //             D Driver   U Bully   O Officer   S Boss   W Woman   R Restaurant Worker   M Man   X Unknown Woman   V Automated Voice
 //  "C: text" is a spoken line.  "(text)" is a stage direction.  "@command" runs an action.
 //  Commands:  @scene color Heading|TITLE   @char key   @badge TEXT   @button TEXT
-//             @cine key | caption | seconds   @cinematic key (plays scene Cine_key)   @video key   @music key|stop   @sfx key
+//             @cine key | caption | seconds   @cinematic key (plays scene Cine_key)   @video key   @music key 0.4|stop   @ambience key 0.4|stop   @sfx key
 //             @fadeout s   @fadein s   @wait s   @restock tutorial|free
 //             @select easyLabel | hardLabel   @choice TEXT=label | TEXT=label
 //             @label name   @goto name   @task done N|add text   @end N text
@@ -12,10 +12,14 @@
 //             @fish easy|medium (fishing)   @chop 60 (cutting the fish, seconds)
 //             @phonenote text (the note next to the phone, empty = hide)   @ivr Voice prompt | 1 Sales | 2 Transport* (* = right)   @ivr Prompt | #2048 (type it)
 //             @recall NUMBER | right_label | wrong1, wrong2, wrong3   (dial from memory; each wrong try plays the next wrong label)
+//             @prop phone|glasses|note|erhu|off   (a close-up of an object, pictures in Resources/Props)
+//  UNCLE CHEN POSES (@pose chen ...): default erhu money sorry thanks ask wait call message cry after surprise smile tired note
 //  STAGE (the moving picture above the subtitles):
 //    @shot background | who:slot who:slot | light | camera     one line sets the whole shot ("-" keeps, "none" empties)
 //    @bg name [secs]   @cast chen:right cathy:left   @enter chen right   @exit chen   @pose chen sad
 //    @light rainy|dusk|night|warm|sad|dark|flash|#RRGGBB 0.4 [secs]   @cam wide|medium|close|pushin|pullout|panleft|panright|shake|handheld [actor] [secs]
+//    @cam knees|torso|chest|face|eyes|hands chen     CUTS to that part of the person and stays there (add seconds to glide instead)
+//    @trans dip|white|wipe|blink     covers the picture; the lines right after it change the shot, then it opens by itself
 //    @fx rain|dust|off   @bars on|off   @tint 0.3|off   @auto on|off
 //  Missing art/audio/video shows a placeholder card, so you can test the flow before the assets exist.
 //  Put files here:  Resources/Cinematics (images, videos)  Resources/Audio  Resources/Characters  Resources/VO
@@ -68,35 +72,46 @@ P: I think it's time I open the door.
 // Each customer's stories play in order when you tap them in the store: chen, then chen2, then chen3.
 @label chen
 @scene salmon Chapter 1|UNCLE CHEN
-@shot store | none | rainy | wide
+@shot store | chen:center:erhu | rainy | hands chen
 @fx rain
 @bars on
-@enter chen right
-@cam medium chen 3
+@music erhu 0.5
+@ambience ambience 0.35
 (An old man with an erhu appears.)
+@cam torso chen
 P: Welcome to the store, let me know if you need any help.
 C: Oh! Finally, some good discounts on my snacks...
+@trans wipe
 @cast chen:right cathy:left
-@cam wide 1.5
+@cam wide 0
 (A woman who looks worried, holding a list, appears.)
+@cam torso cathy
 K: Do you have cat food?
 P: Yes, it's at the back. Let me know if--
+@cam wide 0
 @exit cathy
 K: Thanks...
+@trans dip
 @cast chen:center
-@cam close chen 3
+@pose chen default
+@cam torso chen
 (Uncle Chen comes to the counter with his favorite snack.)
 P: It would be 67 NTD, please.
+@pose chen money
+@cam hands chen
 C: 50... 55... 60... oh...
+@cam face chen
 P: Is everything okay?
+@pose chen sorry
 C: I'm so sorry, I don't have enough... I'll go put these back.
-@cam pushin chen 5
 @choice SAY NOTHING=say_nothing | HELP OUT=help_out
 
 @label say_nothing
 @light sad 0.5
 @fadeout 0.6
-@music erhu
+@pose chen erhu
+@music erhu 0.9
+@cam wide 0
 @wait 1.5
 @fadein 0.6
 @goto after_choice
@@ -104,11 +119,16 @@ C: I'm so sorry, I don't have enough... I'll go put these back.
 @label help_out
 @light warm 1
 @fx dust
+@cam torso chen
 P: It's okay, don't worry about it. It's just 7 NTD.
 @sfx cash
+@pose chen thanks
+@cam face chen
 C: Oh, you're so kind... no one ever does that for me.
 @fadeout 0.6
-@music erhu
+@pose chen erhu
+@music erhu 0.9
+@cam wide 0
 @wait 1.5
 @fadein 0.6
 
@@ -152,12 +172,15 @@ K: That's okay. Maybe next time.
 // ---------------------------------------------------------------- THE CALL
 @label call
 @scene salmon Chapter 1|UNCLE CHEN
-@shot store | chen:center | warm | medium 2
+@shot store | chen:center:ask | warm | torso chen
 @bars on
 C: Young man, do you have a moment? Could you help me call someone on this phone?
+@cam face chen
 C: It's my daughter. She moved to the U.S. ten years ago. She's always busy these days... just like I used to be back then.
+@cam eyes chen
 C: Even with these glasses, I can barely see the buttons clearly anymore.
 
+@pose chen wait
 @label effort
 @select attempt_path | best_path
 
@@ -169,38 +192,63 @@ P: Alright, let me give it a try.
 @round declined
 @enddial
 @scene blue Chapter 1|ATTEMPT
-@shot store | chen:center | sad | medium 2
+@shot store | chen:center:wait | sad | torso chen
 (The call is declined.)
 P: Ah... sorry. Maybe she's busy right now. But you can leave her a voice message. She can listen to it when she has time.
+@cam face chen
 C: A voice message...?
 P: Yeah. Here, just speak into the phone.
 @button HAND THE PHONE BACK
+@pose chen after
+@trans dip
+@cam hands chen
 (The player hands the phone back to Uncle Chen.)
+@cam face chen
 (Uncle Chen hesitates for a few seconds.)
 @badge RECORDING
-@cam pushin chen 14
+@pose chen message
+@music erhu 0.4
+@trans dip
+@cam torso chen
 C: Jieying...
 C: How have you been?
 C: I've finally retired. After all these years, I suddenly have more free time than I know what to do with.
+@cam face chen
 (He laughs softly, but his smile slowly fades.)
 C: And with all that time... I've been thinking about the past a lot.
 C: Back then, I was always working. Meetings, business trips, phone calls... I kept telling myself I was doing it all for our family.
+@pose chen cry
+@music epic 0.22
+@cam eyes chen
 C: But somewhere along the way... I forgot to be there for you.
 C: I'm sorry, Jieying. I should have listened to you more.
 C: But Dad really does miss you.
+@pose chen message
+@trans white
+@music erhu 0.4
+@cam torso chen
 C: If you ever want to come home... you can. This time, I won't be too busy.
+@trans dip
+@cam wide 0
 C: I'll be here. Waiting for you.
 [VOICE MESSAGE ENDS]
+@pose chen after
 @badge none
 @light warm 3
-@cam wide 3
+@pose chen smile
+@trans wipe
+@cam torso chen
 C: Thank you, young man. Truly... thank you.
 P: Don't worry about it. I hope she hears your message... and calls you back.
 P: Besides, kindness doesn't cost anything, right?
+@pose chen surprise
+@cam face chen
 (Uncle Chen looks at the player for a moment, surprised by the words.)
 C: ...You're right.
 C: You're absolutely right.
+@pose chen smile
 (He smiles.)
+@cam knees chen
 C: Have a good day, young man. And... thank you again.
 @task done 1
 P: Wow. That was... a good feeling...
@@ -223,67 +271,98 @@ P: One more time.
 (The player calls again.)
 @enddial
 @scene salmon Chapter 1|TRY YOUR BEST
-@shot store | chen:center | day | medium 2
+@shot store | chen:center:wait | day | torso chen
 @badge IN LINE
 J: Hello? Chen Jieying speaking.
 P: She answered.
+@pose chen call
+@trans dip
+@cam torso chen
 (The player hands him the phone.)
+@cam face chen
 C: Jieying...?
 (Silence on the other end.)
 J: ...Dad?
 C: Yes.
+@cam torso chen
 J: Dad?! Are you calling me from a smartphone?
 C: Ah... well...
 (He looks at the player.)
 C: A kind young man here helped me call you. Your old father still doesn't understand these things.
+@cam face chen
 C: Jieying... I'm sorry.
 J: Dad?
+@music erhu 0.4
 C: When you were growing up, I was always working. Every time you wanted to talk, I told you, “Later.” And somehow... “later” turned into ten years.
 (...)
 C: Money can take care of many things... But it can't replace the time I should have spent with my daughter.
+@pose chen cry
+@cam eyes chen
 (His voice shakes slightly.)
 C: I don't expect you to forgive me immediately.
 C: I just wanted you to know... Dad misses you.
 (...)
+@trans white
+@cam torso chen
 J: Dad... You don't have to apologize alone.
 J: I missed you too. I wanted to call you so many times.
 J: But every time I picked up my phone, I thought... you were busy with your work, and I'll call tomorrow.
 J: I guess we both kept waiting for “tomorrow.”
+@pose chen call
 C: Not anymore.
 J: ...What?
+@cam face chen
 C: I stepped down from my position last week.
 J: You retired?
 C: Finally.
 (He laughs.)
+@cam torso chen
 C: Don't worry about calling me, because your dad is going to learn how to call you himself.
 C: It might take me a while.
 C: So until then... if you're free sometimes...
 C: Call me.
 (Silence.)
+@music epic 0.2
+@cam face chen
 J: I bought a ticket.
 C: ...A ticket?
-@cam pushin chen 10
 J: I will arrive home next week.
+@cam torso chen
 C: Next week?! But what about your work? Your meetings? You don't have to come all this way just because--
+@cam face chen
 J: Dad.
 (He stops.)
 J: For ten years, we both kept saying we were too busy. I don't want another ten years to pass.
 (Uncle Chen says nothing.)
 J: I miss you, Dad.
+@pose chen cry
+@music epic 0.3
+@cam eyes chen
 (His eyes begin to water.)
 C: I miss you too.
 @light warm 3
 @fx dust
+@music erhu 0.4
+@cam torso chen
 J: I have to go. My meeting is about to start.
+@pose chen call
 C: Of course. Go, go. Don't let your father make you late.
 J: I'll call you again tonight.
 C: I'll be waiting.
 J: Bye, Dad.
+@cam face chen
 C: Goodbye, Jieying.
 [CALL ENDS]
+@pose chen after
 @badge none
+@trans dip
+@cam wide 0
 (...)
+@pose chen smile
+@cam face chen
 C: My daughter is finally coming home.
+@trans wipe
+@cam torso chen
 (He turns toward the player.)
 C: Young man... I don't even know how to thank you. Tell me what you want. Maybe tomorrow I can arrange--
 P: No need.
@@ -291,14 +370,19 @@ C: Hm?
 P: You don't owe me anything.
 C: But you helped me--
 P: Why should kindness need to be paid back?
+@pose chen surprise
+@cam face chen
 (Uncle Chen becomes silent.)
 P: Having money doesn't make someone a good person. It's what you choose to do for others that matters.
 (Uncle Chen looks at the player differently now, as if those words mean more to him than the player realizes.)
 C: ...
+@pose chen smile
 (A small smile appears on his face.)
+@cam eyes chen
 C: Interesting.
 C: Very interesting...
 (The player looks confused.)
+@cam torso chen
 P: What?
 C: Nothing. I just think...
 C: Meeting you today may have been more fortunate than I realized.
@@ -308,11 +392,10 @@ P: Wow. That was... a good feeling...
 
 // ---------------------------------------------------------------- FLASHBACK 1 (after either call)
 @label flashback1_a
-@fadeout 0.8
+@trans blink
 @scene plum Flashback|A FACE FROM BEFORE
-@shot - | none | memory | close
+@shot - | none | memory | close 0
 @tint 0.35
-@fadein 1
 (A woman the player can't quite name looks at the player happily.)
 X: Don't forget my number... We need to see each other again!
 P: I-- I will try my best!
@@ -324,11 +407,10 @@ P: I don't fully remember the number after all those years...
 @end 1 You helped him leave a voice message. Now Jieying has something to listen to when she has time.
 
 @label flashback1_b
-@fadeout 0.8
+@trans blink
 @scene plum Flashback|A FACE FROM BEFORE
-@shot - | none | memory | close
+@shot - | none | memory | close 0
 @tint 0.35
-@fadein 1
 (A woman the player can't quite name looks at the player happily.)
 X: Don't forget my number... We need to see each other again!
 P: I-- I will try my best!
@@ -502,23 +584,31 @@ A: Will do!
 // ---------------------------------------------------------------- CHAPTER 2 - UNCLE CHEN (a ride home)
 @label chen2
 @scene salmon Chapter 2|A RIDE HOME
-@shot store | chen:center | day | medium 2
+@music erhu 0.45
+@shot store | chen:center:default | day | torso chen
 @fx off
 @bars on
 C: Good afternoon, young man.
 C: If you're not busy... would you mind helping me with this smartphone again?
 P: Sure. What do you need?
 C: Nothing complicated. I just need to call a car to take me home.
+@pose chen tired
+@cam face chen
 (He pauses for a moment and lets out a quiet sigh.)
 C: My erhu was stolen not long ago. I spent nearly all my energy trying to get it back.
 @light sad 1.5
 (His expression drops for a second. He looks tired and disappointed, but quickly hides it behind a small smile.)
+@cam torso chen
 C: But... what's done is done. No point thinking about it now.
 @light day 1.5
+@pose chen note
+@trans dip
+@cam chest chen
 (Uncle Chen takes out his phone along with a small piece of paper.)
 C: Here.
 (He hands both to the player.)
 C: Try calling the number written on this paper.
+@cam face chen
 C: It might be a little troublesome, though.
 C: If you can't get through, don't worry about it. An ordinary taxi will be just fine.
 @choice TAXI (EASY)=chen2_taxi | PRIVATE DRIVER (HARD)=chen2_driver
@@ -530,19 +620,22 @@ C: If you can't get through, don't worry about it. An ordinary taxi will be just
 @round answered 3
 @enddial
 @scene salmon Chapter 2|A RIDE HOME
-@shot store | chen:center | day | medium 2
+@shot store | chen:center:default | day | torso chen
 (A few moments later, the taxi arrives.)
 C: Ah... there it is. Thank you once again.
 P: It's nothing.
 (As the player turns away, Uncle Chen gently grabs their hand.)
 P: Huh?
+@cam hands chen
 (Uncle Chen presses an NT$1,000 bill into the player's palm.)
 P: Wait--
+@cam face chen
 C: Keep it.
 P: Uncle Chen, I can't take this.
 C: Why not?
 P: I only helped you call a taxi.
 C: You helped me when you didn't have to.
+@cam torso chen
 (He closes the player's fingers around the money.)
 C: If someone shows you kindness, you should give something back. That's how the world works, isn't it?
 (The player looks down at the money.)
@@ -550,18 +643,23 @@ P: Maybe you're right. But...
 (The player gently places the money back into Uncle Chen's hand.)
 P: I've already gotten something from you.
 C: From me?
+@cam face chen
 P: Your music.
-@cam pushin chen 6
+@cam eyes chen
 (Uncle Chen's expression changes.)
 P: Listening to it... reminded me of someone who used to be very important to me.
 (The player's voice becomes quieter.)
 P: Someone I feel like I'm slowly forgetting.
 C: ...
 P: For a moment, I remembered them again. That's enough for me.
+@trans white
+@cam torso chen
 (Uncle Chen looks at the money in his hand, then at the player.)
 C: ...
 (He seems like he wants to say something, but stops himself. After a moment, he slowly nods.)
 C: I see... Then I won't force you.
+@trans dip
+@cam wide 0
 (He puts the money away and turns toward the taxi.)
 C: Take care of yourself, young man.
 P: You too, Uncle Chen.
@@ -581,7 +679,7 @@ P: You too, Uncle Chen.
 @ivr Please enter the extension number you wish to contact. | #2048
 @phonenote
 @scene salmon Chapter 2|A RIDE HOME
-@shot store | chen:center | day | medium 2
+@shot store | chen:center:default | day | torso chen
 @badge IN LINE
 (The phone rings. Click.)
 D: Hello?
@@ -600,21 +698,28 @@ P: They said they'll be here soon.
 C: Did they?
 (He gives a small smile.)
 C: You're much better with these things than I am.
+@trans wipe
+@cam wide 0
 [A SHORT WHILE LATER]
 (A dark car pulls up nearby.)
 P: That's... your ride?
 C: Looks like it.
 (The driver steps out and opens the rear door.)
+@cam torso chen
 D: Sir.
+@cam eyes chen
 (Uncle Chen gives him a subtle look.)
+@cam torso chen
 C: Thank you once again, young man.
 P: It's nothing.
 (Just as before, Uncle Chen gently grabs the player's hand. He presses an NT$1,000 bill into the player's palm.)
+@cam face chen
 C: Keep it.
 P: Uncle Chen-- I can't take this.
 C: Why not?
 P: All I did was help you make a phone call.
 C: You spent your time helping an old man you barely know.
+@cam torso chen
 (He closes the player's fingers around the bill.)
 C: Kindness deserves something in return. That's how things work, isn't it?
 (The player stares at the money for a moment.)
@@ -623,13 +728,17 @@ C: Then keep it.
 P: But I already received something from you.
 C: Oh?
 (The player places the money back into Uncle Chen's hand.)
+@cam face chen
 P: Your music.
 (Uncle Chen becomes quiet.)
 P: When listening to it... it reminded me of someone. Someone who meant a lot to me.
 (The player looks away.)
+@cam eyes chen
 P: But lately... I'm starting to forget things about them. Their face, their voice. Even the little memories I thought I'd never lose.
 (Uncle Chen watches silently.)
 P: But your erhu brought some of those memories back. Even if it was only for a moment. So really... I think we're even.
+@trans white
+@cam torso chen
 (The player gives a small smile.)
 C: ...
 (Uncle Chen looks at the bill in his hand. For once, he doesn't immediately argue.)
@@ -641,7 +750,8 @@ C: Take care, young man.
 P: You too.
 (The driver opens the door for him. Uncle Chen gets inside.)
 [CAR DOOR CLOSES]
-@cam pushin chen 8
+@trans dip
+@cam face chen
 D: Sir... That young man is rather strange.
 (Uncle Chen looks out the window at the player. Then he quietly chuckles.)
 C: He certainly is.
@@ -650,6 +760,7 @@ C: No. Leave him be.
 (He watches the player grow smaller through the window.)
 C: It's been a long time since I've met someone who could refuse money that easily.
 (A small smile appears on his face.)
+@cam eyes chen
 C: Interesting young man...
 [CAR DRIVES AWAY]
 @end 2 You got through to his private driver, and gave the money back. Uncle Chen is more than he seems.
@@ -657,7 +768,7 @@ C: Interesting young man...
 // ---------------------------------------------------------------- CHAPTER 3 - UNCLE CHEN (the erhu)
 @label chen3
 @scene plum Chapter 3|THE ERHU
-@shot store | none | warm | wide
+@shot store | none | warm | wide 0
 @music erhu
 @bars on
 (The player is inside the shop. Outside, Uncle Chen is playing his erhu. The melody is soft and familiar.)
@@ -665,39 +776,50 @@ C: Interesting young man...
 @tint 0.3
 (As the tune continues, memories of his late wife slowly return. Her smile. Her voice. The way she used to look at him.)
 (Each time Uncle Chen plays this song, those memories seem a little clearer.)
+@trans blink
 (The player closes his eyes for a moment.)
 @tint off
 @music stop
 @cam shake
 (Then the music suddenly stops. A loud argument can be heard outside.)
 U: Hey! Let go!
+@music epic 0.22
 C: That's enough.
 (The player opens his eyes.)
 @button GO OUTSIDE AND CHECK
-@shot store | chen:right | tense | medium 2
+@shot store | chen:right:erhu | tense | wide 0
+@cam wide 0
 (A guy is standing in front of Uncle Chen. Uncle Chen is holding his erhu tightly.)
+@cam torso chen
 U: Still carrying that old thing around?
 (The bully laughs.)
 U: Seriously, old man, who even plays this anymore?
 C: Whether people still play it or not is none of your concern.
 U: What did you say?
 (The bully reaches for the erhu.)
+@cam hands chen
 C: Don't touch it.
 U: Come on. Let me see it.
 (He grabs the erhu.)
+@cam face chen
 C: Let go.
 (They struggle over the instrument.)
+@cam eyes chen
 C: Just because you think you're stronger than someone doesn't give you the right to bully them.
 U: Hah? You've got a big mouth for a poor old man.
+@music epic 0.32
+@cam torso chen
 (He violently pulls the erhu from Uncle Chen's hands. Uncle Chen loses his balance and falls.)
 C: Hey--!
 U: You care about this piece of junk that much?
+@cam face chen
 (He raises the erhu.)
 U: Fine. This time, let's make sure you can't play it ever again.
 @cam shake
 @light flash 0.3
 (The bully slams the erhu against the ground.)
 [CRACK!]
+@pose chen default
 @choice CALL THE POLICE=chen3_police | CALL HIS DRIVER=chen3_driver | CALL JIEYING=chen3_daughter
 
 // ---- route 1: the police
@@ -708,7 +830,7 @@ U: Fine. This time, let's make sure you can't play it ever again.
 @round answered 3
 @enddial
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide
+@shot store | chen:right | dusk | wide 0
 @sfx siren
 (Police sirens. The bully freezes. A police car stops nearby, and two officers step out.)
 O: Police! Put that down!
@@ -724,13 +846,18 @@ O: Attempted bribery, on top of assault and property damage.
 U: Get off me! Do you know who I am?!
 O: You can explain that at the station.
 @button HELP UNCLE CHEN STAND
+@music erhu 0.35
+@trans dip
+@cam torso chen
 P: Uncle Chen! Are you alright?
 C: I'm alright.
+@cam face chen
 (He looks toward the shattered erhu. For a brief moment, sadness crosses his face.)
 C: ...
 (Then he takes a quiet breath.)
 C: Good things happen. Bad things happen. That's life.
 P: But your erhu...
+@cam torso chen
 C: I've been fortunate in many ways throughout my life. We can't expect trouble to never find us.
 (The player looks toward the bully.)
 P: Wait... was he the one who stole your erhu last time?
@@ -740,7 +867,9 @@ C: And what would you have done?
 P: I don't know, but--
 C: Exactly.
 (He gives the player a small smile.)
+@cam face chen
 C: Sometimes helping doesn't mean fighting someone yourself. You called the police. That was the right choice.
+@cam torso chen
 (Uncle Chen takes a folded piece of paper out of his pocket.)
 C: Young man. Would you mind giving this to the officer for me? Just something that will make the rest of this... easier to handle.
 P: Uh... alright.
@@ -754,12 +883,15 @@ O: You really picked the wrong person to mess with today.
 U: What are you talking about? Wait! What does that mean?!
 O: Get him in the car.
 U: Hey! Tell me what that paper says! HEY!
+@trans dip
+@cam torso chen
 (The door slams shut. Uncle Chen carefully picks up the remains of his erhu.)
 P: Uncle Chen...
 C: Don't worry. I need to deal with this matter for a while.
 C: I'll see you again, young man.
 P: Take care.
 C: You too.
+@cam wide 0
 (Uncle Chen walks toward the police officers, carrying the broken erhu in his arms.)
 @end 1 You called the police. Uncle Chen is safe, and a folded paper changed the officer's face.
 
@@ -799,7 +931,7 @@ P: Come on... Think.
 
 @label chen3_driver_ok
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | medium 2
+@shot store | chen:right | dusk | wide 0
 P: That should be it!
 (Ring... Ring...)
 D: Hello?
@@ -810,6 +942,9 @@ P: Uncle Chen is in trouble!
 D: Where are you?
 P: Outside my shop. Hurry!
 D: Stay with him. I'm coming.
+@trans wipe
+@music epic 0.32
+@cam wide 0
 [A MOMENT LATER]
 (A black car suddenly stops outside. The door opens, and a large, muscular man steps out: the driver.)
 (He immediately walks toward the bully. The bully raises the erhu again, and the driver catches his wrist before he can bring it down.)
@@ -823,20 +958,26 @@ D: Sir. Please wait in the car. I'll have a little... conversation with this gen
 U: Get your hands off me! DON'T YOU DARE TOUCH ME!
 (They disappear around the corner.)
 @button HELP UNCLE CHEN TO THE CAR
+@music erhu 0.35
+@trans dip
+@cam torso chen
 P: Uncle Chen, are you okay?
 C: I'm fine.
 P: That guy... He's the one who stole your erhu before, isn't he?
 P: Why didn't you tell me? I could've helped you!
 C: You just did.
 (Uncle Chen smiles.)
+@cam face chen
 C: Look at you. You only called my driver once before... and somehow you still remembered his number.
 P: But your erhu...
+@cam eyes chen
 (He looks back at his damaged erhu.)
 C: Good things happen, so do bad things.
 C: That's life.
 (He gently runs his fingers over the damaged instrument.)
 C: I've been lucky enough to experience many good things in my lifetime.
 C: So when trouble comes... there's no point pretending life has treated me unfairly.
+@cam torso chen
 P: You're really calm about this.
 C: At my age? Getting angry takes too much energy.
 (He smiles.)
@@ -854,15 +995,18 @@ P: Jieying... maybe she can help.
 @round answered 3
 @enddial
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide
+@shot store | chen:right | dusk | wide 0
+@music epic 0.32
 (One black car suddenly turns onto the street. Then another, and another. Six black cars surround the area.)
 P: ...What?
 (The doors open. Several men in black suits step out.)
 U: What the hell is this?!
 (The center car door opens.)
 J: Dad!
+@cam face chen
 C: Jieying?
 (Two men immediately grab the bully.)
+@cam wide 0
 U: Hey! Get off me! Do you idiots know who I am?! I've got more money than all of you combined!
 S: ENOUGH!
 (A sharply dressed man steps forward. The bully's face instantly turns pale.)
@@ -873,25 +1017,34 @@ S: Do you even know who this man is?
 U: Him? He's just some poor old man--
 S: Watch your mouth!
 (The street goes silent.)
+@cam torso chen
 S: That's Chairman Chen. The founder and CEO of our company.
 U: T-This old man... is Chairman Chen?!
-@cam pushin chen 6
+@trans white
+@cam knees chen
 (The driver helps him put a suit jacket on. Uncle Chen straightens his posture. Suddenly, the harmless old man the player knew seems completely different.)
 U: Chairman Chen! I-I didn't know! If I'd known who you were, I never would've done this!
+@cam face chen
 C: That's exactly the problem.
 C: You thought I was poor. You thought I couldn't fight back. So you believed you could treat me however you wanted.
 U: I can explain--
 C: No need.
 (Uncle Chen glances toward the player.)
+@cam eyes chen
 C: A friend once told me something.
 C: “Having money doesn't make someone a good person. It's what you choose to do for others that matters.”
 (The player recognizes his own words.)
 U: Chairman Chen, please! Give me another chance!
 C: You already had one.
 (He looks at the damaged erhu.)
+@cam face chen
 C: You're fired. And you'll be hearing from my lawyer.
 U: Chairman Chen, wait! PLEASE! IT WAS A MISTAKE!
+@trans dip
+@music erhu 0.4
+@cam wide 0
 (The men drag him away. A car door slams shut, and the silence returns.)
+@cam torso chen
 P: So... you're actually a CEO.
 C: Apparently, my secret didn't last very long.
 J: Dad.
@@ -904,8 +1057,10 @@ P: Probably would've been more nervous.
 (Uncle Chen laughs.)
 C: Then I'm glad I didn't tell you. When we first met, you knew nothing about me.
 C: You helped me call my daughter. You helped me get home. You refused my money.
+@cam face chen
 C: And today, you helped me again, not because of my name or my money. You simply wanted to help.
 C: All I want to say is thank you.
+@cam knees chen
 (He bows politely.)
 P: Uncle Chen, you really don't need to--
 (Every man behind him bows as well.)
@@ -913,6 +1068,8 @@ C: From now on, I hope you'll still treat me the same way, as Uncle Chen.
 (He smiles and turns toward the car.)
 C: Until we meet again, young man.
 P: See you, Uncle Chen.
+@trans dip
+@cam wide 0
 (The cars drive away.)
 @light warm 3
 @tint 0.3

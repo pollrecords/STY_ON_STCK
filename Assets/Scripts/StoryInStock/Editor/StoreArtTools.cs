@@ -208,6 +208,9 @@ namespace StoryInStock.EditorTools
                     rects[dst] = Crop(Path.Combine(Source, c[0]), dst, 0, int.MaxValue, 12);
                     Directory.CreateDirectory("Assets/Stage/Characters");
                     string stage = "Assets/Stage/Characters/" + c[1] + ".png";
+                    // a character with a folder of poses (Characters/chen/...) does not need the single picture
+                    string poses = "Assets/Stage/Characters/" + c[1];
+                    if (Directory.Exists(poses) && Directory.GetFiles(poses, "*.png").Length > 0) continue;
                     if (!File.Exists(stage) || File.GetLastWriteTimeUtc(dst) > File.GetLastWriteTimeUtc(stage)) File.Copy(dst, stage, true);
                 }
                 // story backgrounds: the counter view without the desk, every layer on the same canvas so they line up

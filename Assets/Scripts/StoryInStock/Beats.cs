@@ -9,7 +9,7 @@ namespace StoryInStock
         Scene, Char, Badge, Line, Dir, Button, FadeOut, FadeIn, Wait, Cine, Video,
         Music, Sfx, Select, Choice, Goto, Dial, Restock, End, Task,
         Photo, ShowPhoto, Unlock, If, Stage, Cinematic, Hub,
-        Fish, Chop, Ivr, PhoneNote, Recall
+        Fish, Chop, Ivr, PhoneNote, Recall, Ambience, Prop, Trans
     }
 
     /// <summary>One step of the story. The story is a flat list of these, played top to bottom.</summary>
@@ -175,6 +175,9 @@ namespace StoryInStock
                     case "hub": s.beats.Add(new Beat { kind = BK.Hub, key = rest.Length > 0 ? rest : "store" }); break; // the store: wait for the player to pick a customer
                     case "cinematic": s.beats.Add(new Beat { kind = BK.Cinematic, key = rest }); break; // plays the scene Cine_<key>
                     case "music": s.beats.Add(new Beat { kind = BK.Music, key = rest }); break;
+                    case "trans": s.beats.Add(new Beat { kind = BK.Trans, key = rest }); break;       // @trans dip|white|wipe|blink, then change the shot
+                    case "ambience": s.beats.Add(new Beat { kind = BK.Ambience, key = rest }); break; // @ambience name 0.4 | stop
+                    case "prop": s.beats.Add(new Beat { kind = BK.Prop, key = rest }); break;         // @prop phone | off (a close-up of an object, Resources/Props)
                     case "sfx": s.beats.Add(new Beat { kind = BK.Sfx, key = rest }); break;
                     case "select":
                     {
