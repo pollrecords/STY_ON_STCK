@@ -33,6 +33,23 @@ Every game also has big buttons, so everything can be played without motion.
   4. Press Play. The game appears on the phone after a few seconds.
      If not: stop Play, unplug and plug the phone back in, press Play again.
 
+ Why touch did not work before (fixed):  in Unity 6.6 the part of the editor
+ that receives Unity Remote messages moved, and the Input System package
+ still looks in the old place, so touches were silently dropped.
+ Assets/Scripts/StoryInStock/Editor/RemoteTouchFix.cs reconnects it every
+ time Unity loads. When a newer Input System package fixes this, the fix
+ switches itself off.
+
+ The picture shows on the phone but tapping does nothing?
+  - Story in Stock > Phone > Fix touch input from the phone (once). It makes
+    touches count even when the Game view is not the focused window (Unity
+    drops them otherwise). The game also does this by itself when it starts.
+  - Stop Play and press Play again after changing it.
+  - Tap inside the game picture on the phone, not on the black bars.
+  - Still nothing: Window > Analysis > Input Debugger while playing; tap the
+    phone and watch "Touchscreen" - if nothing moves there, unplug, reopen
+    Unity Remote 5, plug in, and press Play again.
+
 
 ---------------------------------------------------------------------
  B. THE PHONE'S WEB BROWSER  (Wi-Fi, no cable, no motion)
@@ -53,3 +70,30 @@ Every game also has big buttons, so everything can be played without motion.
 ---------------------------------------------------------------------
  Story in Stock > Game View: Phone 1080 x 1920 (sharp), then Shift+Space
  to make the Game view big. Click with the mouse instead of tapping.
+
+
+---------------------------------------------------------------------
+ D. THE MOTION GAMES  (and how to tune them)
+---------------------------------------------------------------------
+ FISHING  (Assets/Scripts/StoryInStock/FishGame.cs, numbers at the top)
+   Cast: hold the phone and stretch the arm out long and slowly - the green
+   THROW meter fills - or throw quickly. Both cast.
+   A few small nibble ticks, then a strong rumble: the fish is hooked.
+   Pull the arm back towards you (or tap PULL). A strong rumble: caught.
+     StretchEasy / StretchMedium   how far the arm must travel (metres, about)
+     PullStretch                   how far to pull back
+     QuickThrow                    how hard a quick throw must be
+   Phones estimate distance roughly; if casting feels too hard or too easy
+   on your phone, change StretchEasy (smaller = easier).
+ SLICING  (ChopGame.cs) - made to be played without looking at the screen
+   A voice explains it and the player tries it once before the clock starts.
+   Swing the hand down = a cut, lift it back up = ready for the next one.
+   Thud + short tick = cut. Rising note = hand is up. Long rumble = fish ready.
+   Whoever stops is told what to do ("Lift up", "Chop down").
+   TAP INSTEAD (top of the screen), or no motion felt: tap anywhere to cut.
+   Numbers:  ChopGame.MinGap / RemindAfter
+             SliceMotion.ChopAngle (35 = how far the hand swings, smaller =
+             easier), LiftAngle, SlowestStroke   (in Motion.cs)
+   The voice clips are in Resources/Audio/Guide (computer voice for now):
+   record your own with the same file names to replace them.
+ Rumbles only happen on a real phone build (Unity Remote cannot buzz).

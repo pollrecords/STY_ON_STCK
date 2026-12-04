@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace StoryInStock.EditorTools
 {
@@ -26,9 +27,35 @@ namespace StoryInStock.EditorTools
             EditorSettings.unityRemoteCompression = "JPEG";
             EditorSettings.unityRemoteResolution = "Normal";
             EditorSettings.unityRemoteJoystickSource = "Remote";
+            SaveTouchSettings();
             Debug.Log("[StoryInStock] Unity Remote set to '" + device + "'. Plug the phone in with USB, open the Unity Remote 5 app, then press Play. " +
                       "Guide: Assets/HOW TO TEST ON YOUR PHONE.txt");
             PhoneView.Set();
+        }
+
+        /// <summary>
+        /// Touches from the phone count even when the Game view does not have keyboard focus (otherwise Unity drops them),
+        /// saved in the project's Input System settings (Assets/Settings/InputSystem.inputsettings.asset).
+        /// </summary>
+        [MenuItem("Story in Stock/Phone/Fix touch input from the phone")]
+        public static void SaveTouchSettings()
+        {
+            var s = InputSystem.settings;
+            string path = AssetDatabase.GetAssetPath(s);
+            if (string.IsNullOrEmpty(path))
+            {
+                path = "Assets/Settings/InputSystem.inputsettings.asset";
+                var existing = AssetDatabase.LoadAssetAtPath<InputSettings>(path);
+                if (existing != null) s = existing;
+                else { s = ScriptableObject.CreateInstance<InputSettings>(); AssetDatabase.CreateAsset(s, path); }
+                InputSystem.settings = s;
+                EditorBuildSettings.AddConfigObject("com.unity.input.settings", s, true);
+            }
+            s.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            s.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            EditorUtility.SetDirty(s);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[StoryInStock] Touch from the phone now always reaches the game (" + path + ").");
         }
 
         [MenuItem("Story in Stock/Phone/Build for the phone's web browser (Wi-Fi)")]
