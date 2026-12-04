@@ -19,6 +19,7 @@ namespace StoryInStock
             public string layer;     // file name of this layer, e.g. "10_face@sad"
             public int order;        // leading number of the file name: 00 is far away, 99 is close
             public Texture2D texture;
+            public float headX = 0.5f; // where the head is across the cropped picture (close shots centre on it)
             public Rect crop = new Rect(0, 0, 1, 1); // the part of the image that actually has drawing in it
         }
 

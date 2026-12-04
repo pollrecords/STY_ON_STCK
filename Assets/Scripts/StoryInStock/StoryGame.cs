@@ -93,9 +93,9 @@ namespace StoryInStock
         string accentName = "salmon";
         // select
         Text selTitle, selTag;
-        readonly Text[] selLabel = new Text[2];
-        readonly Text[] selBadge = new Text[2];
-        readonly Image[] selBadgeImg = new Image[2];
+        readonly Text[] selLabel = new Text[3];
+        readonly Text[] selBadge = new Text[3];
+        readonly Image[] selBadgeImg = new Image[3];
         int picked;
         // end
         Text endTx, endTag, endAgain, endRestart;
@@ -128,7 +128,14 @@ namespace StoryInStock
         Corner cornerMode = Corner.Pause;
         int restockIndex;
         // audio
-        AudioSource sfx, voice, music;
+        AudioSource sfx, voice, guide;
+        MusicBox tunes;
+        [Header("Home page music (the store screen). Files in Assets/Resources/Audio")]
+        public string homeMusic = "erhu";
+        [Range(0f, 1f)] public float homeMusicVolume = 0.4f;
+        public string homeAmbience = "ambience";
+        [Range(0f, 1f)] public float homeAmbienceVolume = 0.5f;
+        RawImage propImg; AspectRatioFitter propFit; float propT;
         // sub games + notes
         RestockGame restock;
         DialGame dial;
@@ -151,6 +158,7 @@ namespace StoryInStock
         void Awake()
         {
             Instance = this;
+            PhoneInput.Prepare();
             stageLib = Resources.Load<StageLibrary>("StageLibrary");
             if (font != null) UIKit.BodyFont = font;
             var src = scriptOverride != null ? scriptOverride : Resources.Load<TextAsset>("Story/chapter1");
@@ -159,7 +167,8 @@ namespace StoryInStock
 
             sfx = gameObject.AddComponent<AudioSource>();
             voice = gameObject.AddComponent<AudioSource>();
-            music = gameObject.AddComponent<AudioSource>(); music.loop = true; music.volume = 0.6f;
+            guide = gameObject.AddComponent<AudioSource>();
+            tunes = gameObject.AddComponent<MusicBox>(); tunes.voices = new[] { voice, guide };
 
             tasks.Add(new Task { t = "Restock the shelves" });
             tasks.Add(new Task { t = "Help the customer at the counter" });
@@ -247,6 +256,13 @@ namespace StoryInStock
                 stageView = StageView.Build(art, stageLib, UIKit.Salmon);
                 artBg.gameObject.SetActive(false); artTint.gameObject.SetActive(false); chn.gameObject.SetActive(false);
             }
+            // a close-up card for @prop (the phone, the glasses...)
+            var pc = UIKit.Box("Prop", art, new Color(1f, 0.97f, 0.9f, 0.92f)); UIKit.Place(pc.rectTransform, 40, 1030, 300, 300); pc.raycastTarget = false;
+            var pin0 = UIKit.Node("Inside", pc.transform); UIKit.Stretch(pin0); pin0.offsetMin = new Vector2(28, 28); pin0.offsetMax = new Vector2(-28, -28);
+            var pp = UIKit.Node("Picture", pin0); UIKit.Stretch(pp);
+            propImg = pp.gameObject.AddComponent<RawImage>(); propImg.raycastTarget = false;
+            propFit = pp.gameObject.AddComponent<AspectRatioFitter>(); propFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            pc.gameObject.SetActive(false);
             var pbn = UIKit.Node("PhotoBox", art); UIKit.Place(pbn, 100, 380, 880, 900);
             photoBox = pbn.gameObject;
             var pin = UIKit.Node("Photo", pbn); UIKit.Stretch(pin);
@@ -350,13 +366,38 @@ namespace StoryInStock
             UIKit.Place(tapHint.rectTransform, 0, 1840, 1080, 50);
 
             titleCard = UIKit.Label(root, "Title", "", 64, Color.white, FontStyle.Bold);
-            UIKit.Place(titleCard.rectTransform, 60, 250, 960, 200);
+            UIKit.Place(titleCard.rectTransform, 60, 1130, 960, 200); // over the chest, never over a face
             var to = titleCard.gameObject.AddComponent<Outline>(); to.effectColor = new Color(0.05f, 0.03f, 0.07f, 0.8f); to.effectDistance = new Vector2(3, -3);
             titleCard.color = new Color(1, 1, 1, 0);
 
             subButtons = UIKit.Node("Buttons", root); UIKit.Place(subButtons, 140, 1180, 800, 140);
             ClearSubtitle();
         }
+
+        static string SoundArgs(string s, float def, out float volume)
+        {
+            var t = s.Trim().Split(' ');
+            if (t.Length < 2 || !float.TryParse(t[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out volume)) volume = def;
+            return t[0];
+        }
+
+        /// <summary>A close-up of an object from the scene (Resources/Props), floating beside the character. "off" puts it away.</summary>
+        void ShowProp(string key)
+        {
+            var tex = key == "off" || key == "" ? null : Resources.Load<Texture2D>("Props/" + key);
+            if (tex != null) { propImg.texture = tex; propFit.aspectRatio = tex.width / (float)tex.height; propT = 0f; }
+            propImg.transform.parent.parent.gameObject.SetActive(tex != null);
+        }
+
+        /// <summary>Says a spoken instruction (Resources/Audio/Guide). Returns its length; 0 when the VO button is off.</summary>
+        public float Guide(string key)
+        {
+            var clip = voiceOver ? Resources.Load<AudioClip>("Audio/Guide/" + key) : null;
+            if (clip == null) return 0f;
+            guide.Stop(); guide.clip = clip; guide.Play();
+            return clip.length;
+        }
+        public void StopGuide() { guide.Stop(); }
 
         void ClearSubtitle()
         {
@@ -468,7 +509,7 @@ namespace StoryInStock
             selPic = raw;
             raw.texture = uncleChen; raw.uvRect = uncleChenCrop; raw.enabled = uncleChen != null;
 
-            for (int k = 0; k < 2; k++)
+            for (int k = 0; k < 3; k++)
             {
                 int idx = k;
                 bool hard = k == 1;
@@ -768,6 +809,8 @@ namespace StoryInStock
             }
             SceneManager.SetActiveScene(hub.gameObject.scene); // the store's own ambient light
             hub.Show(hubRT);
+            var homeSong = Resources.Load<AudioClip>("Audio/" + homeMusic); if (homeSong != null) tunes.Play(homeSong, homeMusicVolume, true); // Uncle Chen, playing outside
+            var homeAir = Resources.Load<AudioClip>("Audio/" + homeAmbience); if (homeAir != null) tunes.Ambience(homeAir, homeAmbienceVolume);
             hubImg.texture = hubRT;
             Show(Scr.Hub);
             hubPick = null; talker = -1; talkT = 0f;
@@ -779,7 +822,7 @@ namespace StoryInStock
                 yield return null;
             }
             foreach (var t in hubTags) t.subBox.SetActive(false);
-            voice.Stop();
+            voice.Stop(); tunes.StopMusic(); tunes.StopAmbience();
             yield return Fade(1f, 0.4f);
             hub.Hide();
             SceneManager.SetActiveScene(gameObject.scene);
@@ -909,6 +952,7 @@ namespace StoryInStock
             UIKit.Place(a.GetComponent<RectTransform>(), 29, 51, 140, 140);
             aTxt = UIKit.LabelOf(a);
             Destroy(aTxt.GetComponent<ScaledText>()); // the button itself keeps its size
+            aTxt.resizeTextForBestFit = true; aTxt.resizeTextMinSize = 30; aTxt.resizeTextMaxSize = 62; // "A+++" fits on one line
             a.onClick.AddListener(delegate
             {
                 textLvl = (textLvl + 1) % 3;
@@ -1052,6 +1096,13 @@ namespace StoryInStock
         // ======================================================== pause / aux
         void Update()
         {
+            if (propImg != null && propImg.isActiveAndEnabled)
+            {
+                propT += Time.unscaledDeltaTime;
+                var card = propImg.transform.parent.parent;
+                card.localScale = Vector3.one * Mathf.SmoothStep(0.6f, 1f, propT / 0.3f);
+                card.localEulerAngles = new Vector3(0f, 0f, Mathf.Sin(propT * 1.6f) * 2.5f);
+            }
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null) return;
             if (kb.escapeKey.wasPressedThisFrame) OnCorner();
@@ -1113,7 +1164,7 @@ namespace StoryInStock
             if (!script.labels.TryGetValue(label, out idx)) { Toast("No label '" + label + "' in the script."); return; }
             StopAllCoroutines();
             if (photo != null) photo.Abort();
-            voice.Stop(); capReset();
+            voice.Stop(); guide.Stop(); tunes.StopMusic(); tunes.StopAmbience(); ShowProp("off"); capReset();
             Paused = false; pauseRoot.SetActive(false); SetCorner(Corner.Pause);
             var fc = fade.color; fc.a = 0; fade.color = fc;
             if (vp != null) vp.Stop();
@@ -1305,6 +1356,7 @@ namespace StoryInStock
             {
                 case BK.Scene:
                 {
+                    ShowProp("off");
                     // "goes to black to change image": fade out, swap, fade in (only when coming from another screen)
                     bool swap = current != Scr.Talk;
                     if (swap && fade.color.a < 0.99f) yield return Fade(1f, 0.4f);
@@ -1393,12 +1445,26 @@ namespace StoryInStock
                     break;
                 case BK.Music:
                 {
-                    if (b.key == "stop") { music.Stop(); break; }
-                    var clip = Resources.Load<AudioClip>("Audio/" + b.key);
-                    if (clip == null) { Toast("Music: " + b.key + " (add Resources/Audio/" + b.key + ")"); break; }
-                    music.clip = clip; music.Play();
+                    float vol; string song = SoundArgs(b.key, 0.4f, out vol); // "erhu 0.3"
+                    if (song == "stop") { tunes.StopMusic(); break; }
+                    var clip = Resources.Load<AudioClip>("Audio/" + song);
+                    if (clip == null) { Toast("Music: " + song + " (add Resources/Audio/" + song + ")"); break; }
+                    tunes.Play(clip, vol);
                     break;
                 }
+                case BK.Ambience:
+                {
+                    float vol; string air = SoundArgs(b.key, 0.4f, out vol);
+                    if (air == "stop") { tunes.StopAmbience(); break; }
+                    var clip = Resources.Load<AudioClip>("Audio/" + air);
+                    if (clip != null) tunes.Ambience(clip, vol); else Toast("Ambience: " + air + " (add Resources/Audio/" + air + ")");
+                    break;
+                }
+                case BK.Prop: ShowProp(b.key); break;
+                case BK.Trans:
+                    ClearSubtitle();
+                    if (stageView != null && current == Scr.Talk) yield return stageView.Cover(b.key);
+                    break;
                 case BK.Sfx:
                 {
                     var clip = Resources.Load<AudioClip>("Audio/" + b.key);
@@ -1510,12 +1576,15 @@ namespace StoryInStock
             selTitle.text = title; selTag.text = tag;
             lastChoiceAt = beatIndex;
             ShowChoiceFace();
-            for (int k = 0; k < 2; k++)
+            for (int k = 0; k < 3; k++)
             {
                 bool has = k < opts.Length;
                 selLabel[k].transform.parent.gameObject.SetActive(has);
                 if (!has) continue;
                 selLabel[k].text = opts[k];
+                // two choices sit side by side, three are stacked
+                var cb = (RectTransform)selLabel[k].transform.parent;
+                if (opts.Length > 2) UIKit.Place(cb, 42, 1340 + k * 178, 996, 160); else UIKit.Place(cb, 42 + k * 528, 1599, 470, 196);
                 selBadgeImg[k].gameObject.SetActive(effort);
             }
             picked = -1;
@@ -1531,8 +1600,9 @@ namespace StoryInStock
 
         void ShowChoiceFace()
         {
-            Texture2D tex = null; Rect uv = new Rect(0, 0, 1, 1);
-            if (storyFocus == "chen" && uncleChen != null) { tex = uncleChen; uv = uncleChenCrop; }
+            Texture tex = null; Rect uv = new Rect(0, 0, 1, 1);
+            if (stageView != null && stageView.Picture(storyFocus, out tex, out uv)) { } // just as they look in the scene
+            else if (storyFocus == "chen" && uncleChen != null) { tex = uncleChen; uv = uncleChenCrop; }
             else if (stageLib != null)
                 foreach (var e in stageLib.Group("char", storyFocus)) if (e.texture != null) { tex = e.texture; uv = e.crop; break; }
             selPic.texture = tex; selPic.uvRect = uv; selPic.enabled = tex != null;

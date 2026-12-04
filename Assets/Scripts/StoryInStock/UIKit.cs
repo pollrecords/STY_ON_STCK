@@ -3,12 +3,16 @@ using UnityEngine.UI;
 
 namespace StoryInStock
 {
-    /// <summary>Every Text made by UIKit follows the "A+" text-size button (remove this component to keep one fixed).</summary>
+    /// <summary>
+    /// Every Text made by UIKit follows the "A+" text-size button (remove this component to keep one fixed).
+    /// A text grows to the size A+ asks for, but never past its own box: if it would not fit, it shrinks just enough
+    /// to fit (it never spills over other things). Lines in the scrolling story log simply grow, their rows get taller.
+    /// </summary>
     public class ScaledText : MonoBehaviour
     {
         public Text text;
         public int baseSize;
-        int baseMin, baseMax; bool recorded;
+        int baseMin, baseMax; bool baseBest, inLayout, recorded;
 
         // best-fit sizes are set by the caller after the label is made, so they are read here, one frame later
         void Start() { Apply(); }
@@ -16,14 +20,22 @@ namespace StoryInStock
         public void Apply()
         {
             if (text == null) return;
-            if (!recorded) { baseMin = text.resizeTextMinSize; baseMax = text.resizeTextMaxSize; recorded = true; }
-            float k = UIKit.TextScale;
-            text.fontSize = Mathf.RoundToInt(baseSize * k);
-            if (text.resizeTextForBestFit)
+            if (!recorded)
             {
-                text.resizeTextMinSize = Mathf.RoundToInt(baseMin * k);
-                text.resizeTextMaxSize = Mathf.RoundToInt(baseMax * k);
+                baseBest = text.resizeTextForBestFit; baseMin = text.resizeTextMinSize; baseMax = text.resizeTextMaxSize;
+                inLayout = GetComponentInParent<LayoutGroup>() != null;
+                recorded = true;
             }
+            float k = UIKit.TextScale;
+            int size = Mathf.RoundToInt((baseBest ? baseMax : baseSize) * k);
+            text.fontSize = size;
+            if (inLayout) return;
+            int floor = baseBest ? baseMin : Mathf.Max(18, Mathf.RoundToInt(baseSize * 0.6f));
+            text.resizeTextForBestFit = true;
+            text.resizeTextMaxSize = size;
+            text.resizeTextMinSize = Mathf.Min(size, floor);
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
         }
     }
 

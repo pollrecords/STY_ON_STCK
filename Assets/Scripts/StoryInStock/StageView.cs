@@ -20,7 +20,7 @@ namespace StoryInStock
         public static StageView Current;
 
         public static readonly string[] LightNames = { "day", "rainy", "dusk", "night", "warm", "cold", "sad", "memory", "tense", "dark", "spot", "off", "flash" };
-        public static readonly string[] CamNames = { "wide", "medium", "close", "pushin", "pullout", "panleft", "panright", "panup", "pandown", "shake", "handheld", "auto", "reset" };
+        public static readonly string[] CamNames = { "wide", "medium", "close", "knees", "torso", "chest", "face", "eyes", "hands", "pushin", "pullout", "panleft", "panright", "panup", "pandown", "shake", "handheld", "auto", "reset" };
         public static readonly string[] SlotNames = { "farleft", "left", "center", "right", "farright" };
         public static readonly string[] FxNames = { "off", "rain", "dust" };
 
@@ -35,6 +35,10 @@ namespace StoryInStock
             public List<string> variants = new List<string>();
             public float x, tx, a, ta = 1f, dim = 1f, tdim = 1f, mouthT;
             public bool leaving, talking, mouthOpen, flip;
+            public float headX = 0.5f;
+            public string shown = "";                       // the pose on screen (a new one melts in)
+            public float pop;                               // a small "alive" bounce when the pose changes
+            public List<float> fade = new List<float>();    // each picture: 1 = shown, going to 0 = melting away
         }
 
         class BgSet
@@ -51,6 +55,7 @@ namespace StoryInStock
         StageLibrary lib;
         RectTransform root, world, bgRoot, castRoot, fxRoot;
         Image accent, vigImg, lightImg, flashImg, barTop, barBot;
+        Image cover, lidTop, lidBot; string coverKind = ""; float coverK; int coverDir, coverHold; // transitions (@trans)
         Color accentColor = new Color(0.949f, 0.568f, 0.494f);
         float tintAmt = 0.62f;
 
@@ -113,6 +118,8 @@ namespace StoryInStock
             UIKit.Stretch(lightImg.rectTransform); lightImg.raycastTarget = false;
             flashImg = UIKit.Box("Flash", root, new Color(1, 1, 1, 0), false);
             UIKit.Stretch(flashImg.rectTransform); flashImg.raycastTarget = false;
+            cover = UIKit.Box("Transition", root, Color.clear, false); UIKit.Stretch(cover.rectTransform); cover.raycastTarget = false;
+            lidTop = Lid("LidTop", 1f); lidBot = Lid("LidBottom", 0f);
 
             barTop = UIKit.Box("BarTop", root, Color.black, false); barTop.raycastTarget = false;
             var bt = barTop.rectTransform; bt.anchorMin = new Vector2(0, 1); bt.anchorMax = new Vector2(1, 1); bt.pivot = new Vector2(0.5f, 1f);
@@ -138,7 +145,7 @@ namespace StoryInStock
                 {
                     float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    byte a = (byte)(Mathf.SmoothStep(0.55f, 1.25f, d) * 255f);
+                    byte a = (byte)(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.25f, d)) * 255f);
                     px[y * n + x] = new Color32(255, 255, 255, a);
                 }
             tex.SetPixels32(px); tex.Apply();
@@ -200,8 +207,44 @@ namespace StoryInStock
             foreach (var a in actors) { a.talking = false; a.tdim = 1f; RefreshLayers(a); }
         }
 
+        Image Lid(string name, float edge)
+        {
+            var i = UIKit.Box(name, root, new Color(0.05f, 0.04f, 0.06f, 1f), false); i.raycastTarget = false;
+            var r = i.rectTransform; r.anchorMin = new Vector2(0f, edge); r.anchorMax = new Vector2(1f, edge); r.pivot = new Vector2(0.5f, edge); r.sizeDelta = Vector2.zero;
+            return i;
+        }
+
+        /// <summary>
+        /// A transition: covers the picture, and uncovers it by itself after the commands that follow have changed the shot.
+        /// dip = through black, white = a soft bright wash (a memory, a warm thought), wipe = a sheet of paper sweeps across
+        /// (time passes), blink = eyes closing and opening.
+        /// </summary>
+        public System.Collections.IEnumerator Cover(string kind)
+        {
+            coverKind = kind.Length > 0 ? kind : "dip"; coverK = 0f; coverDir = 1;
+            while (coverDir == 1) yield return null;
+        }
+
+        void UpdateCover(float dt)
+        {
+            if (coverDir == 0) return;
+            float speed = (coverKind == "wipe" ? 2.6f : coverKind == "white" ? 2f : 3.2f) * StoryGame.PlaySpeed;
+            if (coverDir == 1 && (coverK += dt * speed) >= 1f) { coverK = 1f; coverDir = -1; coverHold = 4; }
+            else if (coverDir == -1 && coverHold > 0) coverHold--;                       // the new shot settles while covered
+            else if (coverDir == -1 && (coverK -= dt * speed * 0.8f) <= 0f) { coverK = 0f; coverDir = 0; }
+            float k = Mathf.SmoothStep(0f, 1f, coverK);
+            bool lids = coverKind == "blink", wipe = coverKind == "wipe";
+            cover.color = lids ? Color.clear : wipe ? new Color(0.94f, 0.9f, 0.83f, coverK > 0f ? 1f : 0f)
+                : coverKind == "white" ? new Color(1f, 0.97f, 0.9f, k) : new Color(0.03f, 0.02f, 0.04f, k);
+            // the sheet comes in from the left and leaves to the right
+            cover.rectTransform.anchorMin = new Vector2(wipe && coverDir == -1 ? 1f - k : 0f, 0f);
+            cover.rectTransform.anchorMax = new Vector2(wipe && coverDir == 1 ? k : 1f, 1f);
+            lidTop.rectTransform.sizeDelta = lidBot.rectTransform.sizeDelta = new Vector2(0f, lids ? k * H * 0.505f : 0f);
+        }
+
         public void ResetAll()
         {
+            coverDir = 0; coverK = 0f; cover.color = Color.clear; lidTop.rectTransform.sizeDelta = lidBot.rectTransform.sizeDelta = Vector2.zero;
             for (int i = actors.Count - 1; i >= 0; i--) Destroy(actors[i].rt.gameObject);
             actors.Clear();
             SetBg(defaultBg, 0f);
@@ -451,6 +494,7 @@ namespace StoryInStock
                 w = h * ((e0.texture.width * c.width) / (e0.texture.height * c.height));
             }
             rt.sizeDelta = new Vector2(w, h);
+            foreach (var e in list) if (e == list[0] || e.layer.EndsWith("@default")) a.headX = e.headX;
             if (list.Count == 0)
             {
                 var card = UIKit.Box("Placeholder", rt, new Color(1, 1, 1, 0.88f)); UIKit.Stretch(card.rectTransform); card.raycastTarget = false;
@@ -462,7 +506,8 @@ namespace StoryInStock
                 var node = UIKit.Node(e.layer, rt); UIKit.Stretch(node);
                 var ri = node.gameObject.AddComponent<RawImage>();
                 ri.texture = e.texture; ri.uvRect = e.crop; ri.raycastTarget = false;
-                a.imgs.Add(ri);
+                a.imgs.Add(ri); a.fade.Add(1f);
+                ri.canvasRenderer.cullTransparentMesh = true;
                 string b, v; ParseLayer(e.layer, out b, out v);
                 a.bases.Add(b); a.variants.Add(v);
             }
@@ -492,6 +537,8 @@ namespace StoryInStock
             string want = a.pose;
             if (b == "mouth" && a.talking && HasVariant(a, b, "open") && HasVariant(a, b, "closed"))
                 want = a.mouthOpen ? "open" : "closed";
+            // a pose with a second picture "pose_open" moves its mouth while talking (call / call_open)
+            if (a.talking && a.mouthOpen && HasVariant(a, b, want + "_open")) return want + "_open";
             if (want.Length > 0 && HasVariant(a, b, want)) return want;
             if (HasVariant(a, b, "default")) return "default";
             for (int i = 0; i < a.bases.Count; i++) if (a.bases[i] == b && a.variants[i].Length > 0) return a.variants[i];
@@ -500,11 +547,29 @@ namespace StoryInStock
 
         void RefreshLayers(Actor a)
         {
+            // characters drawn as whole pictures (one per pose): the old pose melts into the new one
+            bool whole = a.imgs.Count > 1 && a.bases.TrueForAll(x => x == a.bases[0]);
+            bool newPose = whole && a.shown != a.pose;
+            if (newPose && a.a > 0.5f) a.pop = 1f;
             for (int i = 0; i < a.imgs.Count; i++)
             {
                 bool on = a.variants[i].Length == 0 || a.variants[i] == Choose(a, a.bases[i]);
-                a.imgs[i].enabled = on;
+                if (on) { a.fade[i] = 1f; a.imgs[i].enabled = true; }
+                else if (newPose && a.imgs[i].enabled && a.a > 0.5f) { a.fade[i] = 0.999f; a.imgs[i].transform.SetAsLastSibling(); }
+                else if (a.fade[i] >= 1f || a.fade[i] <= 0f) { a.imgs[i].enabled = false; a.fade[i] = 0f; }
             }
+            a.shown = a.pose;
+        }
+
+        /// <summary>The picture of a character as they look right now (for the choice screen).</summary>
+        public bool Picture(string key, out Texture tex, out Rect uv)
+        {
+            tex = null; uv = new Rect(0, 0, 1, 1);
+            var a = Find(key);
+            if (a != null)
+                for (int i = 0; i < a.imgs.Count; i++)
+                    if (a.imgs[i].enabled && a.fade[i] >= 1f) { tex = a.imgs[i].texture; uv = a.imgs[i].uvRect; return true; }
+            return false;
         }
 
         // ------------------------------------------------------------------ light
@@ -582,6 +647,34 @@ namespace StoryInStock
             ctT = 0f; ctDur = secs; ctOn = true;
         }
 
+        /// <summary>
+        /// Frames a person by their body and stays there. No seconds = a cut. 'part' = which part of the body (0 = top of the
+        /// head, 1 = feet) sits at 'at' (0 = top of the screen, 1 = bottom), so faces stay clear of the buttons and subtitles.
+        /// </summary>
+        void Frame(string key, float z, float part, float at, float secs)
+        {
+            Actor a = key.Length > 0 ? Find(StageLibrary.Norm(key)) : null;
+            if (a == null && lastSpeaker != null) a = Find(lastSpeaker);
+            if (a == null) foreach (var x in actors) if (!x.leaving) { a = x; break; }
+            if (a == null) { CamTo(1f, 0f, 0f, 0f); return; }
+            float px = a.tx + (a.headX - 0.5f) * a.rt.sizeDelta.x * (a.flip ? -1f : 1f);
+            float py = lib.footY + a.rt.sizeDelta.y * (1f - part) - H * 0.5f;
+            float room = Mathf.Max(0.01f, z - 1f) * 0.5f;
+            float nx = Mathf.Clamp(px * z / (room * W), -1f, 1f), ny = Mathf.Clamp((py * z - H * (0.5f - at)) / (room * H), -1f, 1f);
+            CamTo(z, nx, ny, Mathf.Max(0f, secs));
+            if (secs <= 0.01f) SnapActors();
+        }
+
+        /// <summary>On a cut everyone is already in place: no sliding in, no half-melted pose.</summary>
+        void SnapActors()
+        {
+            foreach (var a in actors)
+            {
+                a.x = a.tx; a.a = a.ta; a.pop = 0f; a.dim = a.tdim;
+                for (int i = 0; i < a.imgs.Count; i++) if (a.fade[i] < 1f) { a.fade[i] = 0f; a.imgs[i].enabled = false; }
+            }
+        }
+
         void CamCmd(string args)
         {
             // @cam close [actor] [seconds]
@@ -610,7 +703,14 @@ namespace StoryInStock
             switch (preset)
             {
                 case "wide":
-                case "reset": CamTo(1f, 0f, 0f, secs < 0 ? 1.2f : secs); break;
+                case "reset": CamTo(1f, 0f, 0f, secs < 0 ? 1.2f : secs); if (secs == 0f) SnapActors(); break;
+                // held framings (a cut unless you give seconds): see Frame
+                case "knees": Frame(focus, 1.45f, 0f, 0.14f, secs); break;
+                case "torso": Frame(focus, 1.95f, 0f, 0.13f, secs); break;
+                case "chest": Frame(focus, 2.5f, 0f, 0.14f, secs); break;
+                case "face": Frame(focus, 3.1f, 0.065f, 0.31f, secs); break;
+                case "eyes": Frame(focus, 4f, 0.065f, 0.36f, secs); break;
+                case "hands": Frame(focus, 2.7f, 0.36f, 0.42f, secs); break;
                 case "medium": CamTo(1.15f, fxv, 0.2f, secs < 0 ? 1.2f : secs); break;
                 case "close": CamTo(1.4f, fxv, 0.55f, secs < 0 ? 1.2f : secs); break;
                 case "pushin": CamTo(Mathf.Min(zoom + 0.2f, 1.6f), focus.Length > 0 ? fxv : fx, Mathf.Max(fy, 0.25f), secs < 0 ? 6f : secs); break;
@@ -723,6 +823,7 @@ namespace StoryInStock
                 if (ctT >= 1f) ctOn = false;
             }
             ApplyCamera(dt);
+            UpdateCover(dt);
 
             if (ltOn)
             {
@@ -771,13 +872,25 @@ namespace StoryInStock
                 float breathe = 1f + Mathf.Sin(time * 1.7f + i) * 0.008f;
                 float sway = Mathf.Sin(time * 0.7f + i * 1.9f) * 0.9f + Mathf.Sin(time * 1.8f + i) * 0.25f;
                 float shift = Mathf.Sin(time * 0.45f + i * 2.3f) * 6f;
-                float lean = a.talking ? 1.012f : 1f;
+                float calm = 1f / (zoom * zoom); // close up, the same sway would swing the face around: hold still like an actor
+                bob *= calm; sway *= calm; shift *= calm;
+                float lean = a.talking ? 1f + 0.012f * calm : 1f;
                 a.rt.anchoredPosition = new Vector2(a.x + shift, lib.footY + bob - (1f - a.a) * 30f);
-                a.rt.localEulerAngles = new Vector3(0f, 0f, sway + (a.talking ? Mathf.Sin(time * 3.1f) * 0.6f : 0f));
+                a.rt.localEulerAngles = new Vector3(0f, 0f, sway + (a.talking ? Mathf.Sin(time * 3.1f) * 0.6f * calm : 0f));
+                a.pop = Mathf.MoveTowards(a.pop, 0f, dt * 2.5f);
+                lean += Mathf.Sin(a.pop * Mathf.PI) * 0.018f;
                 a.rt.localScale = new Vector3((a.flip ? -1f : 1f) * lean, breathe * lean, 1f);
                 a.cg.alpha = a.a;
                 var col = new Color(a.dim, a.dim, a.dim, 1f);
-                for (int k = 0; k < a.imgs.Count; k++) a.imgs[k].color = col;
+                for (int k = 0; k < a.imgs.Count; k++)
+                {
+                    if (a.fade[k] < 1f && a.fade[k] > 0f)
+                    {
+                        a.fade[k] = Mathf.Max(0f, a.fade[k] - dt * 3.5f);
+                        if (a.fade[k] <= 0f) a.imgs[k].enabled = false;
+                    }
+                    col.a = a.fade[k]; a.imgs[k].color = col;
+                }
             }
 
             UpdateFx(dt);

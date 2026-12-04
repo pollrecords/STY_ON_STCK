@@ -123,3 +123,35 @@ line brings the player back here.
  New games       @fish easy|medium, @chop 60, @ivr (phone menu),
                  @recall (dial from memory). Code: FishGame.cs, ChopGame.cs,
                  PhoneGame.cs. Phone testing: Assets/HOW TO TEST ON YOUR PHONE.txt
+
+
+---------------------------------------------------------------------
+ 8. MUSIC, AND UNCLE CHEN'S POSES
+---------------------------------------------------------------------
+ Home page (store) music:  StoryInStock scene > StoryInStock > Home Music /
+   Home Ambience and their volumes. Files: Assets/Resources/Audio
+     erhu.mp3 = Erhu Solo (calm)    epic.mp3 = Epic music 1 (intense moments)
+     ambience.wav = Ambiance 1
+   On the store screen the erhu sounds muffled, as if played outside; it opens
+   up when the player starts Uncle Chen's story.
+ In the story:  @music erhu 0.5     @ambience ambience 0.35     @music stop
+   Music melts from one song to the next and steps back while someone speaks.
+ Poses:  @pose chen money   (list at the top of Resources/Story/chapter1.txt)
+   Pictures: Assets/Stage/Characters/chen/10_body@NAME.png - all the same size.
+   NAME and NAME_open = the mouth moves while he talks.
+ Close-up of an object:  @prop phone ... @prop off   (Resources/Props)
+
+
+---------------------------------------------------------------------
+ 9. CAMERA SHOTS IN THE STORY
+---------------------------------------------------------------------
+ @cam torso chen   cuts to him from the waist up and STAYS there.
+   Also: knees, chest, face, eyes, hands. Whole picture: @cam wide 0
+   Add seconds to glide instead of cutting: @cam face chen 4
+ Transitions: put one BEFORE the lines that change the shot:
+   @trans dip      through black (a new moment)
+   @trans white    soft bright wash (a warm thought, a memory)
+   @trans wipe     a sheet of paper sweeps across (time passes, someone arrives)
+   @trans blink    eyes close and open (flashbacks)
+ A full-screen picture (for example the player's hands giving the phone):
+   put it in Resources/Cinematics and write  @cine hands_phone | | 2.5

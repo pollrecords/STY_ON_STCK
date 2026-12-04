@@ -30,7 +30,8 @@ namespace StoryInStock.EditorTools
             // the painted store (Story in Stock > Store > Build Store From Art) makes a layered Backgrounds/store folder; the old sketch is only a stand-in
             if (!AssetDatabase.IsValidFolder(Root + "/Backgrounds/store"))
                 CopyIfMissing("Assets/backgrounds/storePOV.png", Root + "/Backgrounds/store.png");
-            CopyIfMissing("Assets/characters/ERHU_filled.png", Root + "/Characters/chen.png");
+            if (!Directory.Exists(Root + "/Characters/chen") || Directory.GetFiles(Root + "/Characters/chen", "*.png").Length == 0) // Chen has a folder of poses
+                CopyIfMissing("Assets/characters/ERHU_filled.png", Root + "/Characters/chen.png");
 
             string guide = Path.Combine(Application.dataPath, "Stage/HOW TO DIRECT.txt");
             if (!File.Exists(guide)) File.WriteAllText(guide, GuideStub);
@@ -114,6 +115,7 @@ namespace StoryInStock.EditorTools
                 if (kind == "char")
                 {
                     Rect r = AlphaBounds(path);
+                    e.headX = foundHeadX; // across the whole picture, made relative to the crop below
                     Rect u;
                     if (unionCrop.TryGetValue(group, out u)) r = Union(u, r);
                     unionCrop[group] = r;
@@ -122,7 +124,11 @@ namespace StoryInStock.EditorTools
 
             foreach (var e in made)
             {
-                if (kind == "char" && unionCrop.ContainsKey(e.group)) e.crop = unionCrop[e.group];
+                if (kind == "char" && unionCrop.ContainsKey(e.group))
+                {
+                    e.crop = unionCrop[e.group];
+                    e.headX = Mathf.Clamp01((e.headX - e.crop.x) / Mathf.Max(0.01f, e.crop.width));
+                }
                 lib.entries.Add(e);
             }
         }
@@ -168,8 +174,11 @@ namespace StoryInStock.EditorTools
             if (s0 >= 0 && sum > bestSum) { lo = s0; hi = last; }
         }
 
+        static float foundHeadX = 0.5f;
+
         static Rect AlphaBounds(string assetPath)
         {
+            foundHeadX = 0.5f;
             var full = new Rect(0, 0, 1, 1);
             try
             {
@@ -187,6 +196,11 @@ namespace StoryInStock.EditorTools
                 int minX, maxX, minY, maxY;
                 MainSpan(cols, w, out minX, out maxX);
                 MainSpan(rows, h, out minY, out maxY);
+                // the head: the middle of what is drawn in the top eighth of the figure
+                var xs = new List<int>();
+                for (int y = maxY; maxX >= 0 && y > maxY - (maxY - minY) / 8; y -= 4)
+                    for (int x = minX; x <= maxX; x += 4) if (px[y * w + x].a > 60) xs.Add(x);
+                if (xs.Count > 0) { xs.Sort(); foundHeadX = xs[xs.Count / 2] / (float)w; }
                 Object.DestroyImmediate(t);
                 if (maxX < 0) return full;
                 float pad = 0.015f;

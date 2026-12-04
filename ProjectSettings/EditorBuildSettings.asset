@@ -25,4 +25,5 @@ EditorBuildSettings:
     guid: d1afae0dd51231a47b80bd9655a5a8a1
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
+    com.unity.input.settings: {fileID: 11400000, guid: 269b29cf1fe2ed441a7571307190e6ec, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
