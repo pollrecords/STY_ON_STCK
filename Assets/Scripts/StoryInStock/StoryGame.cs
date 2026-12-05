@@ -59,7 +59,7 @@ namespace StoryInStock
         public TextAsset scriptOverride;
         public bool voiceOver = true;
 
-        public enum Scr { Stock, Talk, Select, Dial, End, Cine, Photo, Hub, Fish, Chop, Phone }
+        public enum Scr { Stock, Talk, Select, Dial, End, Cine, Photo, Hub, Fish, Chop, Phone, Walk }
         enum Corner { Pause, Play, Back }
 
         // public surface used by the mini games
@@ -117,8 +117,12 @@ namespace StoryInStock
         // overlays
         Image fade; Text toast; Image toastBg;
         GameObject pauseRoot, notesRoot, hud, cornerGo;
+        // the design's bars and buttons (UI.pdf): black bars, cream buttons with icons (Resources/UI)
+        RawImage pauseShot, voIcon; RenderTexture pauseBlur;
+        Image selBg, selShelf; readonly Image[] selSlot = new Image[3]; readonly RectTransform[] selCard = new RectTransform[3];
+        static readonly Color Cream = new Color(0.91f, 0.9f, 0.88f, 1f), Brown = new Color(0.37f, 0.22f, 0.16f, 1f), SelectBg = new Color(0.79f, 0.73f, 0.64f, 1f);
         Image cornerImg; GameObject cPause, cPlay, cBack;
-        Button voBtn; Text voTxt, aTxt; int textLvl;
+        Button voBtn; Text aTxt; int textLvl;
         RawImage selPic; AspectRatioFitter selFit;
         string storyFocus = "chen";   // who the current story is about (for the choice screen)
         int lastChoiceAt = -1;        // the last choice, for "TRY THE OTHER CHOICE"
@@ -139,7 +143,7 @@ namespace StoryInStock
         // sub games + notes
         RestockGame restock;
         DialGame dial;
-        FishGame fishGame; ChopGame chopGame; PhoneGame phoneGame;
+        FishGame fishGame; ChopGame chopGame; PhoneGame phoneGame; WalkGame walkGame;
         readonly Dictionary<string, int> recallTries = new Dictionary<string, int>();
         /// <summary>Which of each customer's stories plays next (chen, chen2, chen3...).</summary>
         static readonly Dictionary<string, int> chapterStep = new Dictionary<string, int>();
@@ -169,6 +173,7 @@ namespace StoryInStock
             voice = gameObject.AddComponent<AudioSource>();
             guide = gameObject.AddComponent<AudioSource>();
             tunes = gameObject.AddComponent<MusicBox>(); tunes.voices = new[] { voice, guide };
+            Motion.OnBuzz = Rumble;   // every rumble is also heard and seen (Unity Remote and some phones cannot vibrate)
 
             tasks.Add(new Task { t = "Restock the shelves" });
             tasks.Add(new Task { t = "Help the customer at the counter" });
@@ -179,6 +184,36 @@ namespace StoryInStock
         void OnDestroy()
         {
             if (photo != null) photo.Abort();
+            if (Motion.OnBuzz == (System.Action<long>)Rumble) Motion.OnBuzz = null;
+        }
+
+        // ---------- the rumble you can hear and see ----------
+        float rumbleT, rumbleAmp;
+
+        /// <summary>A low buzzing sound and a small shake of the whole screen, as long as the vibration.</summary>
+        public void Rumble(long ms)
+        {
+            if (sfx == null) return;
+            float dur = Mathf.Clamp(ms / 1000f, 0.04f, 0.7f);
+            bool big = ms >= 150;
+            const int rate = 44100;
+            int n = Mathf.CeilToInt(rate * dur);
+            var data = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float env = Mathf.Min(1f, i / (rate * 0.006f)) * Mathf.Clamp01((n - i) / (rate * 0.03f));
+                float w = 2f * Mathf.PI * t;
+                // a phone-motor buzz: a low hum with its overtones (so small speakers can play it), pulsing
+                float v = Mathf.Sin(w * 110f) * 0.5f + Mathf.Sin(w * 220f) * 0.3f + Mathf.Sin(w * 330f) * 0.2f;
+                v *= 0.75f + 0.25f * Mathf.Sin(w * 28f);
+                data[i] = v * env;
+            }
+            var clip = AudioClip.Create("rumble", n, 1, rate, false);
+            clip.SetData(data, 0);
+            sfx.PlayOneShot(clip, big ? 0.55f : 0.35f);
+            Destroy(clip, dur + 1f);
+            rumbleT = Mathf.Max(rumbleT, dur); rumbleAmp = Mathf.Max(rumbleT > dur ? rumbleAmp : 0f, big ? 14f : 5f);
         }
 
         void Start()
@@ -212,6 +247,7 @@ namespace StoryInStock
             photo = new PhotoGame(this, stage); screens[Scr.Photo] = photo.root;
             restock = new RestockGame(this, stage, stageLib);
             fishGame = new FishGame(this, stage); screens[Scr.Fish] = fishGame.root;
+            walkGame = new WalkGame(this, stage); screens[Scr.Walk] = walkGame.root;
             chopGame = new ChopGame(this, stage); screens[Scr.Chop] = chopGame.root;
             phoneGame = new PhoneGame(this, stage); screens[Scr.Phone] = phoneGame.root;
             screens[Scr.Stock] = restock.root;
@@ -492,48 +528,54 @@ namespace StoryInStock
         // ---------- select / choice screen ----------
         void BuildSelect()
         {
-            var root = UIKit.Box("Select", stage, UIKit.Sun, false);
+            selBg = UIKit.Box("Select", stage, SelectBg, false);
+            var root = selBg;
             UIKit.Stretch(root.rectTransform);
             screens[Scr.Select] = root.gameObject;
-            selTitle = UIKit.Label(root.transform, "Title", "SELECT EFFORT", 88, UIKit.Ink);
-            UIKit.Place(selTitle.rectTransform, 0, 262, 1080, 120);
-            var tag = UIKit.Box("Tag", root.transform, UIKit.Plum);
-            UIKit.Place(tag.rectTransform, 360, 407, 360, 84);
-            selTag = UIKit.Label(tag.transform, "T", "GAME", 50, Color.white); UIKit.Stretch(selTag.rectTransform);
+            var hb = UIKit.Box("Hint", root.transform, new Color(1f, 0.98f, 0.94f, 0.75f)); UIKit.Place(hb.rectTransform, 70, 175, 940, 140); hb.raycastTarget = false;
+            selTitle = UIKit.Label(hb.transform, "T", "", 44, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
+            UIKit.Stretch(selTitle.rectTransform); selTitle.rectTransform.offsetMin = new Vector2(20, 6); selTitle.rectTransform.offsetMax = new Vector2(-20, -6);
+            selTag = UIKit.Label(root.transform, "Tag", "", 10, Color.clear); selTag.gameObject.SetActive(false);
 
-            // the person the choice is about (whoever spoke last: Uncle Chen, Austin, Miss Cathy...)
-            var ch = UIKit.Node("Who", root.transform); UIKit.Place(ch, 280, 530, 520, 1000);
+            // the person the choice is about, just as they look in the scene
+            var ch = UIKit.Node("Who", root.transform); UIKit.Place(ch, 240, 330, 600, 640);
             var picNode = UIKit.Node("Picture", ch); UIKit.Stretch(picNode);
             var raw = picNode.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
             selFit = picNode.gameObject.AddComponent<AspectRatioFitter>(); selFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             selPic = raw;
             raw.texture = uncleChen; raw.uvRect = uncleChenCrop; raw.enabled = uncleChen != null;
 
+            // the shelf: a brown cabinet with a compartment for each answer
+            selShelf = UIKit.Box("Shelf", root.transform, Brown, false); UIKit.Place(selShelf.rectTransform, 0, 930, 1080, 990); selShelf.raycastTarget = false;
+            var handle = UIKit.Box("Handle", selShelf.transform, UIKit.Hex("D9CFC2")); UIKit.Place(handle.rectTransform, 470, 22, 140, 22); handle.raycastTarget = false;
             for (int k = 0; k < 3; k++)
             {
                 int idx = k;
+                selSlot[k] = UIKit.Box("Slot" + k, root.transform, UIKit.Hex("120D0B"), false); selSlot[k].raycastTarget = false;
                 bool hard = k == 1;
-                var b = UIKit.Btn(root.transform, "Choice" + k, " ", hard ? UIKit.Plum : Color.white, hard ? Color.white : UIKit.Ink, 56);
-                UIKit.Place(b.GetComponent<RectTransform>(), 42 + k * 528, 1599, 470, 196);
+                var b = UIKit.Btn(root.transform, "Choice" + k, " ", hard ? UIKit.Hex("5949C8") : Color.white, hard ? Color.white : UIKit.Ink, 80);
+                b.GetComponent<Image>().sprite = UIKit.Round();
                 if (!hard)
                 {
-                    var ol = UIKit.Box("Outline", b.transform, UIKit.Plum);
+                    var ol = UIKit.Box("Outline", b.transform, UIKit.Hex("5949C8"));
                     UIKit.Stretch(ol.rectTransform); ol.raycastTarget = false;
                     var inner = UIKit.Box("Inner", b.transform, Color.white);
                     inner.raycastTarget = false;
                     inner.rectTransform.anchorMin = Vector2.zero; inner.rectTransform.anchorMax = Vector2.one;
-                    inner.rectTransform.offsetMin = new Vector2(5, 5); inner.rectTransform.offsetMax = new Vector2(-5, -5);
+                    inner.rectTransform.offsetMin = new Vector2(6, 6); inner.rectTransform.offsetMax = new Vector2(-6, -6);
                     ol.transform.SetAsFirstSibling(); inner.transform.SetSiblingIndex(1);
                 }
                 var lt = UIKit.LabelOf(b);
-                lt.alignment = TextAnchor.MiddleLeft; lt.color = hard ? Color.white : UIKit.Ink; lt.fontSize = 56;
-                lt.rectTransform.offsetMin = new Vector2(34, 10); lt.rectTransform.offsetMax = new Vector2(-20, -10);
+                lt.alignment = TextAnchor.MiddleLeft; lt.color = hard ? Color.white : UIKit.Ink; lt.fontSize = 80; lt.fontStyle = FontStyle.Bold;
+                lt.rectTransform.offsetMin = new Vector2(40, 14); lt.rectTransform.offsetMax = new Vector2(-30, -14);
+                lt.resizeTextForBestFit = true; lt.resizeTextMinSize = 40; lt.resizeTextMaxSize = 80;
                 selLabel[k] = lt;
-                var bdg = UIKit.Box("Badge", b.transform, hard ? UIKit.Orange : UIKit.Blue);
-                UIKit.Place(bdg.rectTransform, hard ? 300 : 310, -30, 140, 56); bdg.raycastTarget = false;
-                var bt = UIKit.Label(bdg.transform, "T", hard ? "HARD" : "EASY", 34, hard ? UIKit.Ink : Color.white); UIKit.Stretch(bt.rectTransform);
+                var bdg = UIKit.Box("Badge", b.transform, hard ? UIKit.Orange : UIKit.Blue); bdg.raycastTarget = false;
+                var bt = UIKit.Label(bdg.transform, "T", hard ? "HARD" : "EASY", 44, hard ? UIKit.Ink : Color.white); UIKit.Stretch(bt.rectTransform);
                 selBadge[k] = bt; selBadgeImg[k] = bdg;
                 b.onClick.AddListener(delegate { picked = idx; });
+                selCard[k] = b.GetComponent<RectTransform>();
+                b.gameObject.AddComponent<CanvasGroup>();
             }
         }
 
@@ -606,19 +648,19 @@ namespace StoryInStock
             // one plain sentence that says what to do (large, high contrast, for older players)
             var help = UIKit.Box("Help", root.transform, new Color(1f, 0.97f, 0.9f, 0.7f));
             UIKit.Place(help.rectTransform, 60, 1600, 960, 150); help.raycastTarget = false;
-            var ht = UIKit.Label(help.transform, "T", "Tap <b>TALK</b> to speak with a customer.\nSlide left or right to look around.", 38, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
+            var ht = UIKit.Label(help.transform, "T", "Tap the <b>speech bubble</b> to talk to a customer.\nSlide left or right to look around.", 38, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
             UIKit.Stretch(ht.rectTransform);
         }
 
         Button HubArrow(Transform parent, string name, string glyph, float x, out Text caption)
         {
-            var b = UIKit.Btn(parent, name, "", new Color(1f, 0.98f, 0.94f, 0.6f), UIKit.Ink, 10);
-            UIKit.Place(b.GetComponent<RectTransform>(), x, 820, 180, 230);
-            var g = UIKit.Label(b.transform, "Glyph", glyph, 96, UIKit.Ink);
-            UIKit.Place(g.rectTransform, 0, 10, 180, 130);
-            caption = UIKit.Label(b.transform, "Caption", "", 34, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
-            UIKit.Place(caption.rectTransform, 6, 140, 168, 80);
-            caption.resizeTextForBestFit = true; caption.resizeTextMinSize = 24; caption.resizeTextMaxSize = 34;
+            // a dark triangle, as in the design; the tap area is bigger than the triangle
+            var b = UIKit.Btn(parent, name, "", new Color(0f, 0f, 0f, 0f), UIKit.Ink, 10);
+            UIKit.Place(b.GetComponent<RectTransform>(), x < 540 ? 0 : 1080 - 170, 740, 170, 440);
+            var tri = UIKit.Node("Arrow", b.transform); tri.anchorMin = tri.anchorMax = tri.pivot = new Vector2(0.5f, 0.5f);
+            tri.sizeDelta = new Vector2(82f, 300f); tri.localScale = new Vector3(glyph == "<" ? -1f : 1f, 1f, 1f); // the triangle points right
+            var ti = tri.gameObject.AddComponent<Image>(); ti.sprite = UIKit.Tri(); ti.color = UIKit.Hex("3B342C"); ti.raycastTarget = false;
+            caption = UIKit.Label(b.transform, "Caption", "", 30, UIKit.Ink); caption.gameObject.SetActive(false);
             return b;
         }
 
@@ -671,13 +713,12 @@ namespace StoryInStock
                 tag.sub.resizeTextForBestFit = true; tag.sub.resizeTextMinSize = 30; tag.sub.resizeTextMaxSize = 44;
                 tag.subBox.SetActive(false);
 
-                // the speech bubble you tap to start this person's story
-                var b = UIKit.Btn(n, "Bubble", BubbleWord(who), UIKit.Sun, UIKit.Ink, 54);
-                At(b.GetComponent<RectTransform>(), 0, 20, 250, 120);
-                var tail = UIKit.Box("Tail", b.transform, UIKit.Sun, false);
-                At(tail.rectTransform, 0, -18, 36, 36); tail.rectTransform.localRotation = Quaternion.Euler(0, 0, 45); tail.raycastTarget = false;
-                tail.transform.SetAsFirstSibling();
-                tag.bubble = b; tag.bubbleTx = UIKit.LabelOf(b);
+                // the "..." speech bubble you tap to start this person's story (UI/bubble)
+                var bn = UIKit.Node("Bubble", n); At(bn, 60, 10, 210, 189);
+                var bimg = bn.gameObject.AddComponent<RawImage>(); bimg.texture = Resources.Load<Texture2D>("UI/bubble");
+                var b = bn.gameObject.AddComponent<Button>(); b.targetGraphic = bimg; b.transition = Selectable.Transition.None;
+                var hidden = UIKit.Label(bn, "Label", "", 10, Color.clear); hidden.gameObject.SetActive(false);
+                tag.bubble = b; tag.bubbleTx = hidden;
                 var w = who;
                 b.onClick.AddListener(delegate { PickCharacter(w); });
                 var nameChip = UIKit.Box("NameChip", n, new Color(0.22f, 0.17f, 0.22f, 0.88f)); nameChip.raycastTarget = false;
@@ -749,6 +790,12 @@ namespace StoryInStock
             {
                 talker = who; talkT = 0f; talkLen = 3.4f;
                 talkText = HappyLines[Random.Range(0, HappyLines.Length)];
+            }
+            else if (current != Scr.Hub && !string.IsNullOrEmpty(storyFocus))
+            {
+                string who2 = Speakers.Name(storyFocus == "chen" ? "C" : storyFocus == "austin" ? "A" : storyFocus == "cathy" ? "L" : storyFocus == "snow" ? "N" : "");
+                candyName.text = "You give " + who2 + "\n" + name + "!";
+                Toast(who2 + ": " + HappyLines[Random.Range(0, HappyLines.Length)], 3f);
             }
             else Toast("No one is waiting. The candy makes YOU a little happier.");
             if (candyCo != null) StopCoroutine(candyCo);
@@ -867,7 +914,7 @@ namespace StoryInStock
                 ((RectTransform)t.subBox.transform).anchoredPosition = new Vector2(Mathf.Clamp(x, 400f, 680f) - x, 230f);
                 bool can = t.who.CanTalk;
                 t.bubble.interactable = can;
-                t.bubble.GetComponent<Image>().color = can ? new Color(1f, 0.8f, 0.52f, 0.85f) : new Color(1f, 1f, 1f, 0.4f);
+                t.bubble.targetGraphic.color = can ? Color.white : new Color(1f, 1f, 1f, 0.35f);
                 t.bubbleTx.text = can ? BubbleWord(t.who) : "OK";
                 t.bubble.transform.localScale = can ? Vector3.one * pulse : Vector3.one;
             }
@@ -902,37 +949,61 @@ namespace StoryInStock
         // ---------- pause menu ----------
         void BuildPause()
         {
-            var root = UIKit.Box("Pause", stage, new Color(0.1f, 0.06f, 0.06f, 0.55f), false);
+            var root = UIKit.Box("Pause", stage, new Color(0f, 0f, 0f, 0.01f), false);
             UIKit.Stretch(root.rectTransform);
             pauseRoot = root.gameObject;
-            var t = UIKit.Label(root.transform, "Title", "PAUSE", 104, Hex("FDE9E4"));
-            UIKit.Place(t.rectTransform, 0, 80, 1080, 150);
+            var sn = UIKit.Node("Blur", root.transform); UIKit.Stretch(sn);
+            pauseShot = sn.gameObject.AddComponent<RawImage>(); pauseShot.raycastTarget = false;
+            var veil = UIKit.Box("Veil", root.transform, new Color(0.79f, 0.73f, 0.64f, 0.35f), false); UIKit.Stretch(veil.rectTransform); veil.raycastTarget = false;
+            var t = UIKit.Label(root.transform, "Title", "PAUSE", 130, UIKit.Hex("EDE6DC"));
+            UIKit.Place(t.rectTransform, 0, 350, 1080, 160);
+            var sh = t.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0.3f, 0.2f, 0.15f, 0.35f); sh.effectDistance = new Vector2(4, -4);
+            var panel = UIKit.Box("Panel", root.transform, Brown, false); UIKit.Place(panel.rectTransform, 124, 555, 832, 806); panel.raycastTarget = false;
+            PauseButton(root.transform, "PLAY", "icon_play", Color.white, 604, Resume);
+            PauseButton(root.transform, "CANDY", "icon_candy", UIKit.Hex("B8744C"), 855, delegate { Resume(); GiveCandy(); });
+            PauseButton(root.transform, "EXIT", "icon_exit", UIKit.Hex("E23A4C"), 1106, ExitGame);
+        }
 
-            var shelf = MakeTile(root.transform, 169, "SHELVES");
-            // candy: circle + two wings
-            var c = UIKit.Dot("Candy", shelf.transform, Color.black); UIKit.Place(c.rectTransform, 86, 112, 132, 132); c.raycastTarget = false;
-            var w1 = UIKit.Node("W1", shelf.transform); UIKit.Place(w1, 18, 125, 80, 96);
-            var wi1 = w1.gameObject.AddComponent<Image>(); wi1.sprite = UIKit.Tri(); wi1.color = Color.black; wi1.raycastTarget = false;
-            var w2 = UIKit.Node("W2", shelf.transform); UIKit.Place(w2, 205, 125, 80, 96); w2.localScale = new Vector3(-1, 1, 1);
-            w2.anchoredPosition = new Vector2(285, -125);
-            var wi2 = w2.gameObject.AddComponent<Image>(); wi2.sprite = UIKit.Tri(); wi2.color = Color.black; wi2.raycastTarget = false;
-            shelf.onClick.AddListener(delegate { OpenShelves(); });
+        void PauseButton(Transform parent, string word, string icon, Color col, float y, UnityEngine.Events.UnityAction act)
+        {
+            var b = UIKit.Btn(parent, word, "", col, UIKit.Ink, 10);
+            UIKit.Place(b.GetComponent<RectTransform>(), 168, y, 745, 209);
+            b.GetComponent<Image>().sprite = null;
+            var ic = Icon(b.transform, icon, 0); UIKit.Place((RectTransform)ic.transform.parent, 70, 40, 150, 130);
+            var l = UIKit.Label(b.transform, "Label", word, 104, Color.black, FontStyle.Bold);
+            UIKit.Place(l.rectTransform, 230, 0, 500, 209);
+            b.onClick.AddListener(act);
+        }
 
-            var notes = MakeTile(root.transform, 558, "NOTES");
-            var pg = UIKit.Box("Page", notes.transform, Color.black); UIKit.Place(pg.rectTransform, 80, 58, 143, 188); pg.raycastTarget = false;
-            var l1 = UIKit.Box("L1", notes.transform, Color.white); UIKit.Place(l1.rectTransform, 102, 102, 99, 15); l1.raycastTarget = false;
-            var l2 = UIKit.Box("L2", notes.transform, Color.white); UIKit.Place(l2.rectTransform, 102, 134, 99, 15); l2.raycastTarget = false;
-            notes.onClick.AddListener(delegate { OpenNotes(); });
+        /// <summary>EXIT: back to the store from a story; from the store, close the game.</summary>
+        void ExitGame()
+        {
+            Resume();
+            if (current != Scr.Hub && script.labels.ContainsKey("store")) { JumpTo("store"); return; }
+#if UNITY_EDITOR
+            Toast("EXIT closes the game on a phone.");
+#else
+            Application.Quit();
+#endif
+        }
 
-            var s1 = UIKit.Btn(root.transform, "SkipIntro", "SKIP INTRO", new Color(1, 1, 1, 0.18f), Color.white, 34);
-            UIKit.Place(s1.GetComponent<RectTransform>(), 90, 1480, 280, 90);
-            s1.onClick.AddListener(delegate { JumpTo("chapter1"); });
-            var s2 = UIKit.Btn(root.transform, "SkipCall", "SKIP TO CALL", new Color(1, 1, 1, 0.18f), Color.white, 34);
-            UIKit.Place(s2.GetComponent<RectTransform>(), 400, 1480, 280, 90);
-            s2.onClick.AddListener(delegate { JumpTo("call"); });
-            var s3 = UIKit.Btn(root.transform, "Restart", "RESTART", new Color(1, 1, 1, 0.18f), Color.white, 34);
-            UIKit.Place(s3.GetComponent<RectTransform>(), 710, 1480, 280, 90);
-            s3.onClick.AddListener(delegate { SceneManager.LoadScene(gameObject.scene.name); });
+        /// <summary>The game as it is now, softly blurred, behind the pause menu.</summary>
+        IEnumerator PauseSnapshot()
+        {
+            yield return new WaitForEndOfFrame();
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            int w = Mathf.Max(8, shot.width / 10), h = Mathf.Max(8, shot.height / 10);
+            var a = RenderTexture.GetTemporary(w * 2, h * 2); var b = RenderTexture.GetTemporary(w, h);
+            if (pauseBlur == null || pauseBlur.width != w * 2) { if (pauseBlur != null) pauseBlur.Release(); pauseBlur = new RenderTexture(w * 2, h * 2, 0); }
+            Graphics.Blit(shot, a); Graphics.Blit(a, b); Graphics.Blit(b, pauseBlur); // down, further down, back up: a soft blur
+            RenderTexture.ReleaseTemporary(a); RenderTexture.ReleaseTemporary(b);
+            Destroy(shot);
+            // only the part of the screen that is the game (the phone may be wider than the picture)
+            var c = new Vector3[4]; stage.GetWorldCorners(c);
+            pauseShot.texture = pauseBlur;
+            pauseShot.uvRect = new Rect(c[0].x / Screen.width, c[0].y / Screen.height, (c[2].x - c[0].x) / Screen.width, (c[2].y - c[0].y) / Screen.height);
+            pauseRoot.SetActive(true); pauseRoot.transform.SetAsLastSibling();
+            toastBg.transform.SetAsLastSibling();
         }
 
         Button MakeTile(Transform parent, float x, string label)
@@ -961,12 +1032,15 @@ namespace StoryInStock
                 UIKit.ApplyScale(stage.root); // every text on screen: story, store, mini games, menus
                 StartCoroutine(ScrollEnd());
             });
-            voBtn = UIKit.Btn(h, "Voice", "VO", UIKit.Glass, UIKit.Ink, 52);
+            voBtn = UIKit.Btn(h, "Voice", "", UIKit.Glass, UIKit.Ink, 10);
             UIKit.Place(voBtn.GetComponent<RectTransform>(), 179, 51, 140, 140);
-            voTxt = UIKit.LabelOf(voBtn);
-            var sp = UIKit.Btn(h, "Speed", "1x", UIKit.Glass, UIKit.Ink, 52);
+            voIcon = Icon(voBtn.transform, "icon_sound_on", 30);
+            voBtn.onClick.AddListener(delegate { voiceOver = !voiceOver; if (!voiceOver) { voice.Stop(); guide.Stop(); } RefreshVoice(); Toast(voiceOver ? "Voice on" : "Voice off", 1.2f); });
+            var sp = UIKit.Btn(h, "Speed", "", UIKit.Glass, UIKit.Ink, 10);
             UIKit.Place(sp.GetComponent<RectTransform>(), 329, 51, 140, 140);
-            speedTxt = UIKit.LabelOf(sp);
+            Icon(sp.transform, "icon_speed", 34).rectTransform.parent.GetComponent<RectTransform>().offsetMax = new Vector2(-34, -22);
+            speedTxt = UIKit.Label(sp.transform, "Badge", "1x", 34, UIKit.Ink, FontStyle.Bold, TextAnchor.LowerCenter);
+            UIKit.Place(speedTxt.rectTransform, 0, 88, 140, 48);
             Destroy(speedTxt.GetComponent<ScaledText>());
             sp.onClick.AddListener(delegate
             {
@@ -975,21 +1049,27 @@ namespace StoryInStock
                 if (voice != null) voice.pitch = PlaySpeed;
                 if (vp != null) vp.playbackSpeed = PlaySpeed;
             });
-            Destroy(voTxt.GetComponent<ScaledText>());
-            voBtn.onClick.AddListener(delegate { voiceOver = !voiceOver; if (!voiceOver) voice.Stop(); RefreshVoice(); });
 
             var cb = UIKit.Btn(stage, "Corner", "", UIKit.Glass, Color.white, 10);
             UIKit.Place(cb.GetComponent<RectTransform>(), 879, 51, 159, 159);
             cornerGo = cb.gameObject; cornerImg = cb.GetComponent<Image>();
-            cPause = IconParent(cb.transform);
-            var b1 = UIKit.Box("B1", cPause.transform, UIKit.Smoke); UIKit.Place(b1.rectTransform, 46, 36, 22, 87); b1.raycastTarget = false;
-            var b2 = UIKit.Box("B2", cPause.transform, UIKit.Smoke); UIKit.Place(b2.rectTransform, 91, 36, 22, 87); b2.raycastTarget = false;
-            cPlay = IconParent(cb.transform);
-            var tri = UIKit.Node("Tri", cPlay.transform); UIKit.Place(tri, 52, 36, 66, 87);
-            var ti = tri.gameObject.AddComponent<Image>(); ti.sprite = UIKit.Tri(); ti.color = Color.white; ti.raycastTarget = false;
-            cBack = IconParent(cb.transform);
-            var bt = UIKit.Label(cBack.transform, "T", "<", 110, Color.black); UIKit.Stretch(bt.rectTransform);
+            cPause = Icon(cb.transform, "icon_pause", 40).transform.parent.gameObject;
+            cPlay = Icon(cb.transform, "icon_play", 40).transform.parent.gameObject;
+            cBack = Icon(cb.transform, "icon_exit", 38).transform.parent.gameObject;
             cb.onClick.AddListener(OnCorner);
+        }
+
+        /// <summary>An icon from Resources/UI, kept in proportion inside its parent.</summary>
+        RawImage Icon(Transform parent, string name, float pad)
+        {
+            var n = UIKit.Node("Icon", parent); UIKit.Stretch(n); n.offsetMin = new Vector2(pad, pad); n.offsetMax = new Vector2(-pad, -pad);
+            var inner = UIKit.Node("Picture", n); UIKit.Stretch(inner);
+            var ri = inner.gameObject.AddComponent<RawImage>(); ri.raycastTarget = false;
+            var tex = Resources.Load<Texture2D>("UI/" + name);
+            ri.texture = tex;
+            if (tex != null) { var fit = inner.gameObject.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent; fit.aspectRatio = tex.width / (float)tex.height; }
+            n.name = "Icon"; inner.name = "Picture";
+            return ri;
         }
 
         GameObject IconParent(Transform p)
@@ -1000,21 +1080,20 @@ namespace StoryInStock
 
         void RefreshVoice()
         {
-            voBtn.GetComponent<Image>().color = voiceOver ? UIKit.Glass : UIKit.GlassSmoke;
-            voTxt.color = voiceOver ? UIKit.Ink : Color.white;
+            voIcon.texture = Resources.Load<Texture2D>(voiceOver ? "UI/icon_sound_on" : "UI/icon_sound_off");
         }
 
         void SetCorner(Corner m)
         {
             cornerMode = m;
             cPause.SetActive(m == Corner.Pause); cPlay.SetActive(m == Corner.Play); cBack.SetActive(m == Corner.Back);
-            cornerImg.color = m == Corner.Play ? UIKit.GlassSmoke : UIKit.Glass;
+            cornerImg.color = UIKit.Glass;
         }
 
         void BuildToast()
         {
             toastBg = UIKit.Box("Toast", stage, new Color(0, 0, 0, 0.8f));
-            UIKit.Place(toastBg.rectTransform, 60, 1770, 960, 80); toastBg.raycastTarget = false;
+            UIKit.Place(toastBg.rectTransform, 60, 1640, 960, 80); toastBg.raycastTarget = false;
             toast = UIKit.Label(toastBg.transform, "T", "", 30, Color.white); UIKit.Stretch(toast.rectTransform);
             toastBg.gameObject.SetActive(false);
         }
@@ -1094,6 +1173,18 @@ namespace StoryInStock
         }
 
         // ======================================================== pause / aux
+        void LateUpdate()
+        {
+            if (stage == null) return;
+            if (rumbleT > 0f)
+            {
+                rumbleT -= Time.unscaledDeltaTime;
+                float a = rumbleT > 0f ? rumbleAmp : 0f;
+                stage.anchoredPosition = new Vector2(Mathf.Sin(Time.unscaledTime * 75f) * a, Mathf.Sin(Time.unscaledTime * 61f) * a * 0.4f);
+            }
+            else if (stage.anchoredPosition != Vector2.zero) stage.anchoredPosition = Vector2.zero;
+        }
+
         void Update()
         {
             if (propImg != null && propImg.isActiveAndEnabled)
@@ -1127,14 +1218,15 @@ namespace StoryInStock
         {
             if (Paused) return;
             Paused = true; voice.Pause();
-            pauseRoot.SetActive(true); SetCorner(Corner.Play);
+            SetCorner(Corner.Play); cornerGo.SetActive(false);
+            StartCoroutine(PauseSnapshot());
         }
 
         void Resume()
         {
             if (!Paused) return;
             Paused = false; voice.UnPause();
-            pauseRoot.SetActive(false); SetCorner(Corner.Pause);
+            pauseRoot.SetActive(false); cornerGo.SetActive(true); SetCorner(Corner.Pause);
         }
 
         void OpenNotes()
@@ -1164,8 +1256,8 @@ namespace StoryInStock
             if (!script.labels.TryGetValue(label, out idx)) { Toast("No label '" + label + "' in the script."); return; }
             StopAllCoroutines();
             if (photo != null) photo.Abort();
-            voice.Stop(); guide.Stop(); tunes.StopMusic(); tunes.StopAmbience(); ShowProp("off"); capReset();
-            Paused = false; pauseRoot.SetActive(false); SetCorner(Corner.Pause);
+            voice.Stop(); guide.Stop(); tunes.StopMusic(); tunes.StopAmbience(); tunes.Hush = 1f; ShowProp("off"); capReset();
+            Paused = false; pauseRoot.SetActive(false); cornerGo.SetActive(true); SetCorner(Corner.Pause);
             var fc = fade.color; fc.a = 0; fade.color = fc;
             if (vp != null) vp.Stop();
             CloseCinematics();
@@ -1194,11 +1286,16 @@ namespace StoryInStock
 
         /// <summary>Jump the story to a @label (for editor tools and testing, e.g. "store").</summary>
         public void Jump(string label) { JumpTo(label); }
+        /// <summary>For testing in the editor: shows the walk game and starts it.</summary>
+        public WalkGame TestWalk(string mode) { StopAllCoroutines(); Show(Scr.Walk); StartCoroutine(walkGame.Run(mode)); return walkGame; }
 
         /// <summary>Used by the Stage Director window: make sure the picture area is on screen.</summary>
         public void ShowTalkForPreview() { if (current != Scr.Talk) Show(Scr.Talk); }
 
         // ======================================================== helpers for mini games
+        /// <summary>Plays a sound made by a mini game.</summary>
+        public void PlaySound(AudioClip clip, float volume) { if (sfx != null && clip != null) sfx.PlayOneShot(clip, volume); }
+
         public IEnumerator Wait(float s)
         {
             while (s > 0f) { if (!Paused) s -= Time.unscaledDeltaTime; yield return null; }
@@ -1473,7 +1570,7 @@ namespace StoryInStock
                     break;
                 }
                 case BK.Select:
-                    yield return DoChoice("SELECT EFFORT", "GAME", new[] { "ATTEMPT", "TRY YOUR BEST" }, true, b.labels);
+                    yield return DoChoice("SELECT EFFORT", "GAME", b.options != null && b.options.Length >= 2 ? b.options : new[] { "Attempt", "Try\nYour Best" }, true, b.labels);
                     break;
                 case BK.Choice:
                     yield return DoChoice("WHAT DO YOU DO?", "CHOICE", b.options, false, b.labels);
@@ -1481,16 +1578,30 @@ namespace StoryInStock
                 case BK.Goto: Goto(b.key); break;
                 case BK.Fish:
                     Show(Scr.Fish);
+                    tunes.Hush = 0.55f;                     // the music stays, softly, so the bite can be heard
                     yield return fishGame.Run(b.key);
+                    tunes.Hush = 1f;
                     break;
                 case BK.Chop:
                     Show(Scr.Chop);
+                    tunes.Hush = 0.25f;                     // quiet, so the knock (the beat) is clear
                     yield return chopGame.Run(b.num);
+                    tunes.Hush = 1f;
                     break;
                 case BK.PhoneNote: phoneGame.SetNote(b.text); break;
                 case BK.Ivr:
                     Show(Scr.Phone);
                     yield return phoneGame.Menu(b.text, b.options);
+                    break;
+                case BK.Walk:
+                    Show(Scr.Walk);
+                    tunes.Hush = 0.6f;                      // softer, so the meows and footsteps are heard
+                    yield return walkGame.Run(b.key);
+                    tunes.Hush = 1f;
+                    break;
+                case BK.Memorize:
+                    Show(Scr.Phone);
+                    yield return phoneGame.Memorize(b.key, b.num);
                     break;
                 case BK.Recall:
                 {
@@ -1573,29 +1684,67 @@ namespace StoryInStock
 
         IEnumerator DoChoice(string title, string tag, string[] opts, bool effort, string[] labels)
         {
-            selTitle.text = title; selTag.text = tag;
+            selTag.text = tag;
+            string helping = storyFocus == "chen" ? " to help Uncle Chen call his daughter" : storyFocus == "cathy" || storyFocus == "snow" ? " to take Snow home" : "";
+            selTitle.text = effort ? "Select your <b>EFFORT</b>" + helping : "What do you do?";
             lastChoiceAt = beatIndex;
             ShowChoiceFace();
+            selBg.color = SelectBg;
+            int n = Mathf.Min(3, opts.Length);
+            float top = 990f, gap = 26f, h = (1880f - top - gap * (n - 1)) / n;
+            var home = new Vector2[3];
             for (int k = 0; k < 3; k++)
             {
-                bool has = k < opts.Length;
-                selLabel[k].transform.parent.gameObject.SetActive(has);
+                bool has = k < n;
+                selSlot[k].gameObject.SetActive(has); selCard[k].gameObject.SetActive(has);
                 if (!has) continue;
+                float y = top + k * (h + gap);
+                UIKit.Place(selSlot[k].rectTransform, 40, y, 1000, h);
+                // like stock on a shelf: the cards sit to one side, then the other
+                float w = 760f, x = k % 2 == 0 ? 80f : 1000f - 760f - 40f;
+                UIKit.Place(selCard[k], x, y + 22f, w, h - 44f);
+                selCard[k].pivot = new Vector2(0.5f, 0.5f); selCard[k].anchoredPosition += new Vector2(w * 0.5f, -(h - 44f) * 0.5f);
+                home[k] = selCard[k].anchoredPosition;
+                selCard[k].localScale = Vector3.one; selCard[k].GetComponent<CanvasGroup>().alpha = 1f;
                 selLabel[k].text = opts[k];
-                // two choices sit side by side, three are stacked
-                var cb = (RectTransform)selLabel[k].transform.parent;
-                if (opts.Length > 2) UIKit.Place(cb, 42, 1340 + k * 178, 996, 160); else UIKit.Place(cb, 42 + k * 528, 1599, 470, 196);
                 selBadgeImg[k].gameObject.SetActive(effort);
+                UIKit.Place(selBadgeImg[k].rectTransform, w - 260f, effort && k == 1 ? 26f : h - 44f - 110f, 220f, 84f);
+                selCard[k].anchoredPosition = home[k] + Vector2.down * 1100f;
             }
             picked = -1;
             Show(Scr.Select);
+            // the stock slides up from the bottom, one after the other
+            for (float t = 0f; t < 1.2f && picked < 0; t += Time.unscaledDeltaTime)
+            {
+                for (int k = 0; k < n; k++)
+                {
+                    float e = Mathf.Clamp01((t - k * 0.14f) / 0.55f); e = 1f - (1f - e) * (1f - e) * (1f - e);
+                    selCard[k].anchoredPosition = home[k] + Vector2.down * (1100f * (1f - e));
+                }
+                yield return null;
+            }
+            for (int k = 0; k < n; k++) selCard[k].anchoredPosition = home[k];
             while (picked < 0) yield return null;
+            // the chosen one pops out of the shelf; the screen takes its colour
+            Tone(660f, 990f, 0.15f, 0.05f);
+            Color[] tints = { UIKit.Hex("8BA6CC"), UIKit.Hex("E3A07A"), UIKit.Hex("9CC79A") };
+            var mid = new Vector2(540f, selCard[picked].anchoredPosition.y);
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.45f)
+            {
+                float e = Mathf.SmoothStep(0f, 1f, t);
+                selBg.color = Color.Lerp(SelectBg, tints[picked], e);
+                selCard[picked].localScale = Vector3.one * (1f + 0.16f * e);
+                selCard[picked].anchoredPosition = Vector2.Lerp(home[picked], mid, e);
+                for (int k = 0; k < n; k++) if (k != picked) selCard[k].GetComponent<CanvasGroup>().alpha = 1f - 0.7f * e;
+                yield return null;
+            }
+            yield return Wait(0.35f);
             Goto(labels[Mathf.Min(picked, labels.Length - 1)]);
         }
 
         static string FocusOf(string who)
         {
-            switch (who) { case "C": return "chen"; case "A": return "austin"; case "K": return "cathy"; default: return null; }
+            switch (who) { case "C": return "chen"; case "A": return "austin"; case "K": case "L": return "cathy"; case "N": return "snow"; default: return null; }
         }
 
         void ShowChoiceFace()

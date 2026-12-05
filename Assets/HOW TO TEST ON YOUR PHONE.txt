@@ -1,8 +1,10 @@
 =====================================================================
  STORY IN STOCK  -  HOW TO TEST ON YOUR PHONE
 =====================================================================
-Two ways. Way A is live (press Play, see it on the phone) and is the only one
-where the fishing and chopping MOTION works. Way B needs no cable.
+Way A is live (press Play, see it on the phone) with motion, but the SOUND
+plays on the laptop and the phone cannot buzz. Way E installs the real game
+on an Android phone: music, voices and rumble all on the phone.
+Way B needs no cable.
 Every game also has big buttons, so everything can be played without motion.
 
 
@@ -10,7 +12,9 @@ Every game also has big buttons, so everything can be played without motion.
  A. UNITY REMOTE 5  (USB cable, live from the editor, with motion)
 ---------------------------------------------------------------------
  What the phone shows is streamed from your laptop; touches and phone
- movement are sent back. (The phone does not buzz in this mode.)
+ movement are sent back. The phone does not buzz and the music plays on the
+ LAPTOP in this mode - so every rumble is also a buzzing sound and a small
+ shake of the picture. For sound on the phone, use E.
 
  One-time setup
   1. Unity Hub > Installs > 6000.6.5f1 > (gear) Add modules:
@@ -73,27 +77,69 @@ Every game also has big buttons, so everything can be played without motion.
 
 
 ---------------------------------------------------------------------
+ E. INSTALL ON AN ANDROID PHONE  (USB, the real game: sound + rumble)
+---------------------------------------------------------------------
+  1. Same one-time setup as A (Android Build Support, USB debugging).
+  2. Plug the phone in, allow USB debugging on the phone.
+  3. Story in Stock > Phone > Install on Android phone (USB, with sound and
+     rumble). The first build takes several minutes. The game installs and
+     opens on the phone by itself; it stays installed like any app.
+     The file is also saved to Builds/Android/StoryInStock.apk (not in git)
+     to send to other Android phones.
+  Turn the phone's media volume up (the music uses media volume).
+  NO MUSIC ON THE PHONE? With Unity Remote (A) the phone only shows the
+  picture: all sound comes out of the laptop. Install with E to hear it
+  on the phone.
+
+
+---------------------------------------------------------------------
  D. THE MOTION GAMES  (and how to tune them)
 ---------------------------------------------------------------------
  FISHING  (Assets/Scripts/StoryInStock/FishGame.cs, numbers at the top)
-   Cast: hold the phone and stretch the arm out long and slowly - the green
-   THROW meter fills - or throw quickly. Both cast.
-   A few small nibble ticks, then a strong rumble: the fish is hooked.
-   Pull the arm back towards you (or tap PULL). A strong rumble: caught.
-     StretchEasy / StretchMedium   how far the arm must travel (metres, about)
-     PullStretch                   how far to pull back
+   - a test of REFLEXES. Uses the phone's sensors in all three directions
+     (x, y, z) with the phone's own gravity / orientation sensors, so turning
+     the phone is not mistaken for moving it.
+   Hold still a moment, then cast: stretch the arm out (any direction) - the
+   green THROW meter shows how far the hand got - or throw quickly.
+   Wait, holding still: small ticks are only nibbles. Pulling on a nibble
+   = "Too soon!" (counted), and the wait starts again.
+   The BIG rumble (and a "Pull!" voice): pull the arm back towards you
+   (the opposite way to the cast) or lift the rod (tip the phone back), or
+   tap PULL. Nothing pulls by itself any more.
+   Results: the reaction time for each fish (seconds from the rumble to the
+   pull), the last and quickest ever, early pulls and fish that got away.
+     StretchEasy / StretchMedium   how far the arm must reach (metres)
+     PullStretch / PullSpeed       how far / how fast the pull back
+     PullTilt                      degrees the phone tips back to lift the rod
      QuickThrow                    how hard a quick throw must be
-   Phones estimate distance roughly; if casting feels too hard or too easy
-   on your phone, change StretchEasy (smaller = easier).
  SLICING  (ChopGame.cs) - made to be played without looking at the screen
    A voice explains it and the player tries it once before the clock starts.
    Swing the hand down = a cut, lift it back up = ready for the next one.
    Thud + short tick = cut. Rising note = hand is up. Long rumble = fish ready.
    Whoever stops is told what to do ("Lift up", "Chop down").
+   RHYTHM: a wooden KNOCK (with a small buzz and the cue box pulsing) sets
+   the pace. Chop on each knock: PERFECT / GOOD / OFF THE BEAT shows big.
+   Three good chops in a row: the pace gets faster ("Faster!"); missing two
+   knocks: it slows down. Results: % of chops on the beat, timing (ms from
+   the knock), fastest pace (chops a minute), even cuts, compared with last
+   time.  Numbers: ChopGame.StartBeat / FastestBeat / SlowestBeat (seconds
+   between knocks).
+   Cuts are felt both by the hand turning AND by the hand dropping (all
+   three directions): SliceMotion.DropSpeed / RiseSpeed in Motion.cs.
    TAP INSTEAD (top of the screen), or no motion felt: tap anywhere to cut.
    Numbers:  ChopGame.MinGap / RemindAfter
              SliceMotion.ChopAngle (35 = how far the hand swings, smaller =
              easier), LiftAngle, SlowestStroke   (in Motion.cs)
+ WALKING SNOW HOME  (WalkGame.cs, numbers at the top) - Cathy's story
+   Hold the phone and walk on the spot: each bounce of the hand = one step
+   = 10 m (the big number counts down to Snow's home). At a corner a voice
+   says "Turn left/right": turn your whole body until the arrow points up
+   (or tap TURN). Stairs on the hard way: lift the knees higher.
+   Drag MAP up from the bottom to see the route. Snow meows now and then.
+     StepStrength / StairStrength   how hard a bounce counts as a step
+     StepGap                        shortest time between two steps (s)
+     MetresPerStep / TurnNeeded     metres a step, degrees of a turn
    The voice clips are in Resources/Audio/Guide (computer voice for now):
    record your own with the same file names to replace them.
- Rumbles only happen on a real phone build (Unity Remote cannot buzz).
+ Real rumbles only happen on a real phone build (E). With Unity Remote each
+ rumble is a buzzing sound + a small shake of the picture instead.

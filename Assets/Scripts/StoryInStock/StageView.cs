@@ -159,7 +159,8 @@ namespace StoryInStock
             switch (speakerCode)
             {
                 case "C": return "chen";
-                case "K": return "cathy";
+                case "K": case "L": return "cathy";
+                case "N": return "snow";
                 case "B": return "friend";
                 case "A": return "austin";
                 case "J": return "jieying";

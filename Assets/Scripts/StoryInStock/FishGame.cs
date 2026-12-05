@@ -16,11 +16,11 @@ namespace StoryInStock
     public class FishGame
     {
         // how far the arm must travel to cast and to pull (metres, estimated by the phone), and how hard a quick throw is
-        public static float StretchEasy = 0.45f, StretchMedium = 0.7f, PullStretch = 0.25f, QuickThrow = 13f;
+        public static float StretchEasy = 0.35f, StretchMedium = 0.55f, PullStretch = 0.25f, QuickThrow = 13f;
 
         public readonly GameObject root;
         readonly StoryGame host;
-        readonly Text info, count, actionTx, meterTx;
+        readonly Text info, count, actionTx, meterTx, catchTx;
         readonly Button action;
         readonly Image actionBg, meterFill;
         readonly GameObject meter;
@@ -96,9 +96,9 @@ namespace StoryInStock
             UIKit.Place(card.rectTransform, 140, 560, 800, 620);
             catchCard = card.rectTransform;
             var ct = UIKit.Label(card.transform, "T", "YOU CAUGHT A FISH!", 56, UIKit.Ink);
-            UIKit.Place(ct.rectTransform, 20, 40, 760, 90);
+            UIKit.Place(ct.rectTransform, 20, 30, 760, 300); ct.alignment = TextAnchor.UpperCenter; catchTx = ct;
             var fish = DrawFish(card.transform, 520, 240, UIKit.Hex("6FA3B8"));
-            fish.anchoredPosition = new Vector2(0, -60);
+            fish.anchoredPosition = new Vector2(0, -150); fish.localScale = Vector3.one * 0.75f;
             catchCard.gameObject.SetActive(false);
             root.SetActive(false);
         }
@@ -145,13 +145,48 @@ namespace StoryInStock
             yield return host.Wait(seconds);
         }
 
+        /// <summary>Waits until the phone is held still for a moment, so the last move does not count as the next one.</summary>
+        IEnumerator Settle(string text)
+        {
+            float calm = 0f, t = 0f;
+            bool told = false;
+            while (calm < 0.5f && t < 4f)
+            {
+                if (!host.Paused)
+                {
+                    float dt = Time.unscaledDeltaTime; t += dt;
+                    bool moving = Motion.LinearAcceleration.magnitude > 0.9f || Motion.AngularVelocity.magnitude > 1.2f;
+                    calm = moving ? 0f : calm + dt;
+                    if (moving && !told && t > 0.6f) { told = true; info.text = text; }
+                }
+                yield return null;
+            }
+            arm.Reset();
+        }
+
+        /// <summary>The pull: the hand moves back, opposite the cast (any axis), or the rod is lifted (the phone tips back).</summary>
+        bool Pulled(Vector3 castDir, Vector3 downAtBite)
+        {
+            float back = castDir.sqrMagnitude > 0.01f ? arm.Along(-castDir) : arm.Offset.magnitude;
+            float backSpeed = castDir.sqrMagnitude > 0.01f ? Vector3.Dot(arm.Velocity, -castDir.normalized) : arm.Speed;
+            float tilt = Vector3.Angle(Motion.Down, downAtBite);
+            return back >= PullStretch || backSpeed >= PullSpeed || tilt >= PullTilt;
+        }
+
+        /// <summary>How quickly the player answered each bite (seconds), for the results.</summary>
+        public static float PullSpeed = 0.9f, PullTilt = 30f;
+        readonly System.Collections.Generic.List<float> reactions = new System.Collections.Generic.List<float>();
+
         public IEnumerator Run(string mode)
         {
             bool medium = mode == "medium" || mode == "hard";
-            int need = medium ? 2 : 1, caught = 0;
+            int need = medium ? 2 : 1, caught = 0, early = 0, missed = 0;
             float stretch = medium ? StretchMedium : StretchEasy;
             float pullTime = medium ? 2.2f : 4f;
             Motion.Begin();
+            reactions.Clear();
+            // the sensors may need a moment to send their first values after they are switched on
+            for (float w = 0f; w < 0.8f && !Motion.Available; w += Time.unscaledDeltaTime) yield return null;
             root.SetActive(true); catchCard.gameObject.SetActive(false);
             var rest = new Vector2(540f, 1180f);
             Rod(0f);
@@ -159,9 +194,11 @@ namespace StoryInStock
             {
                 count.text = "Fish caught: " + caught + " of " + need;
                 Float(rest);
+                bool motion = Motion.Available;
+                SetAction("...", false, UIKit.Sun);
+                if (motion) yield return Settle("Hold the phone still for a moment...");
 
                 // 1. CAST: stretch the arm out long and slowly (or throw quickly)
-                bool motion = Motion.Available;
                 info.text = motion
                     ? "Hold the phone and stretch your arm out, long and slow, like throwing a line.\nA quick throw works too."
                     : "Tap CAST to throw your line.";
@@ -169,22 +206,27 @@ namespace StoryInStock
                 meter.SetActive(motion); meterFill.fillAmount = 0f; meterTx.text = "STRETCH OUT";
                 arm.Reset(); pressed = false;
                 float power = 0.6f, still = 0f;
+                Vector3 castDir = Vector3.zero, peakVel = Vector3.zero;
+                float reach = 0f;
                 while (true)
                 {
                     if (!host.Paused)
                     {
                         float dt = Time.unscaledDeltaTime;
                         arm.Tick(dt);
-                        float fill = Mathf.Clamp01(arm.Travel / stretch);
+                        if (arm.Speed > peakVel.magnitude) peakVel = arm.Velocity;
+                        // how far the hand went out (straight-line distance, in any direction), not how much it wobbled
+                        reach = Mathf.Max(reach, arm.Offset.magnitude);   // the furthest the hand got
+                        float fill = Mathf.Clamp01(reach / stretch);
                         meterFill.fillAmount = Mathf.Lerp(meterFill.fillAmount, fill, dt * 10f);
                         Rod(-fill * 35f);
                         // a stretch that stops half way slowly runs out, so start again calmly
                         still = arm.Speed < 0.05f ? still + dt : 0f;
-                        if (still > 1.2f && fill < 1f) arm.Reset();
+                        if (still > 1.2f && fill < 1f) { arm.Reset(); peakVel = Vector3.zero; reach = 0f; }
                         if (fill > 0.15f && fill < 1f) meterTx.text = "KEEP GOING...";
                         if (pressed) { power = 0.6f; break; }
-                        if (fill >= 1f) { power = 1f; break; }
-                        if (arm.Peak >= QuickThrow) { power = 0.9f; break; }
+                        if (fill >= 1f) { power = 1f; castDir = arm.Offset; break; }
+                        if (arm.Peak >= QuickThrow) { power = 0.9f; castDir = arm.Offset.sqrMagnitude > 0.0004f ? arm.Offset : peakVel; break; }
                     }
                     yield return null;
                 }
@@ -201,36 +243,55 @@ namespace StoryInStock
                 Rod(10f); Float(spot);
                 meter.SetActive(false);
 
-                // 2. WAIT: a few nibbles, then the bite
-                info.text = "Hold still and wait...\nYou will feel the phone rumble.";
-                SetAction("WAIT...", false, UIKit.Sun);
-                float wait = Random.Range(3f, 6f);
-                int nibbles = Random.Range(1, 3);
-                for (float t = 0f; t < wait; t += host.Paused ? 0f : Time.unscaledDeltaTime)
+                // 2. WAIT: keep the line still. Nibbles first (small ticks): pulling on a nibble scares the fish away.
+                if (motion) yield return Settle("Now hold still... the fish are shy.");
+                bool hooked = false;
+                while (!hooked)
                 {
-                    float bob = Mathf.Sin(t * 2.2f) * 8f;
-                    // a nibble: a tiny dip and tick before the real bite
-                    if (nibbles > 0 && t > wait * (0.35f + 0.25f * (2 - nibbles)))
+                    info.text = "<i>You: Feels odd...</i>\nHold still and wait. Small ticks are only nibbles. Pull on the BIG rumble.";
+                    SetAction("WAIT...", false, UIKit.Sun);
+                    float wait = Random.Range(3f, 6.5f);
+                    int nibbles = Random.Range(1, 3);
+                    bool scared = false;
+                    Vector3 down0 = Motion.Down;
+                    arm.Reset();
+                    for (float t = 0f; t < wait && !scared; t += host.Paused ? 0f : Time.unscaledDeltaTime)
                     {
-                        nibbles--; Motion.Buzz(false); host.Tone(300f, 280f, 0.05f, 0.03f);
-                        for (float n = 0f; n < 0.25f; n += Time.unscaledDeltaTime) { Float(spot + new Vector2(0, 14f)); yield return null; }
+                        if (!host.Paused) arm.Tick(Time.unscaledDeltaTime);
+                        down0 = Vector3.Slerp(down0, Motion.Down, Time.unscaledDeltaTime * 1.5f); // a slow droop of the arm is not a pull
+                        float bob = Mathf.Sin(t * 2.2f) * 8f;
+                        if (nibbles > 0 && t > wait * (0.35f + 0.25f * (2 - nibbles)))
+                        {
+                            nibbles--; Motion.Buzz(false); host.Tone(300f, 280f, 0.05f, 0.03f);
+                            for (float n = 0f; n < 0.25f; n += Time.unscaledDeltaTime) { Float(spot + new Vector2(0, 14f)); yield return null; }
+                        }
+                        // pulled too soon (a false start)
+                        if (motion && t > 0.6f && Pulled(castDir, down0)) scared = true;
+                        Float(spot + new Vector2(0, bob)); yield return null;
                     }
-                    Float(spot + new Vector2(0, bob)); yield return null;
+                    if (!scared) { hooked = true; break; }
+                    early++;
+                    host.Tone(420f, 0f, 0.12f, 0.04f); host.Guide("early");
+                    yield return Message("Too soon! That was only a nibble.\nWait for the BIG rumble. Hold still...", 2.2f);
+                    yield return Settle("Hold still...");
                 }
 
-                // 3. THE BITE: strong rumble, pull the arm back in time
+                // 3. THE BITE: a strong rumble. Pull back (opposite the throw) or lift the rod, as quickly as you can.
+                Vector3 downAtBite = Motion.Down;
+                arm.Reset();
                 Motion.Buzz(true); host.Tone(180f, 140f, 0.35f, 0.08f);
                 host.StartCoroutine(host.Shake(sea));
-                info.text = motion ? "It's hooked! Pull your arm back towards you.\nOr tap PULL!" : "It's hooked! Tap PULL!";
+                host.Guide("pull");
+                info.text = "<i>Austin: Yes mate! It's hooked, pull back and the fish will come at ya!</i>\n" + (motion ? "Pull your arm back towards you, or tap PULL!" : "Tap PULL!");
                 SetAction("PULL!", true, UIKit.Leaf);
-                arm.Reset(); pressed = false;
-                bool pulled = false;
+                pressed = false;
+                bool pulled = false; float reaction = 0f;
                 for (float t = 0f; t < pullTime; t += host.Paused ? 0f : Time.unscaledDeltaTime)
                 {
                     if (!host.Paused)
                     {
                         arm.Tick(Time.unscaledDeltaTime);
-                        if (pressed || arm.Travel >= PullStretch || arm.Peak >= QuickThrow * 0.8f) { pulled = true; break; }
+                        if (pressed || (Motion.Available && Pulled(castDir, downAtBite))) { pulled = true; reaction = t; break; }
                     }
                     Float(spot + new Vector2(Mathf.Sin(t * 30f) * 6f, 26f + Mathf.Sin(t * 9f) * 10f));
                     Rod(10f + Mathf.Sin(t * 25f) * 4f);
@@ -239,27 +300,51 @@ namespace StoryInStock
                 }
                 if (!pulled)
                 {
+                    missed++;
                     SetAction("...", false, UIKit.Sun);
                     host.Tone(300f, 200f, 0.3f, 0.05f);
                     yield return Message("It got away! Don't worry, try again.", 2f);
                     continue;
                 }
+                reactions.Add(reaction);
 
-                // 4. THE CATCH
+                // 4. THE CATCH (the rod comes back on its own only after a real pull)
                 for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime * 1.6f)
                 {
                     Rod(Mathf.Lerp(10f, -30f, t)); Float(Vector2.Lerp(spot, rest, t)); yield return null;
                 }
                 caught++;
+                info.text = "Got it! Well pulled.";
                 Motion.Buzz(true); host.Tone(660f, 990f, 0.3f, 0.07f);
                 count.text = "Fish caught: " + caught + " of " + need;
+                catchTx.text = "YOU CAUGHT A FISH!\n<size=40>You pulled in " + reaction.ToString("0.00") + " s - " + Rating(reaction) + "</size>";
                 catchCard.gameObject.SetActive(true);
                 SetAction("...", false, UIKit.Sun);
-                yield return host.Wait(2.4f);
+                yield return host.Wait(2.6f);
                 catchCard.gameObject.SetActive(false);
                 Rod(0f);
             }
+
+            // results: how quick the reflexes were
+            float avg = 0f, best = 99f;
+            foreach (var r in reactions) { avg += r; best = Mathf.Min(best, r); }
+            avg /= Mathf.Max(1, reactions.Count);
+            float ever = PlayerPrefs.GetFloat("fish_best", 0f), lastAvg = PlayerPrefs.GetFloat("fish_last", 0f);
+            catchTx.text = "WELL FISHED!\n<size=40>Reaction: <b>" + avg.ToString("0.00") + " s</b> (" + Rating(avg) + ")" +
+                           (lastAvg > 0f ? "\nLast time: " + lastAvg.ToString("0.00") + " s" : "") +
+                           (ever <= 0f || best < ever ? "\nYour quickest ever!" : "\nQuickest ever: " + ever.ToString("0.00") + " s") +
+                           "\nPulled too soon: " + early + "   Got away: " + missed + "</size>";
+            if (ever <= 0f || best < ever) PlayerPrefs.SetFloat("fish_best", best);
+            PlayerPrefs.SetFloat("fish_last", avg); PlayerPrefs.Save();
+            catchCard.gameObject.SetActive(true);
+            yield return host.Wait(4.5f);
+            catchCard.gameObject.SetActive(false);
             root.SetActive(false);
+        }
+
+        static string Rating(float s)
+        {
+            return s < 0.6f ? "lightning quick!" : s < 1f ? "quick!" : s < 1.6f ? "good" : "steady";
         }
     }
 }

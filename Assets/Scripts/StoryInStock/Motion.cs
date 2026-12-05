@@ -31,6 +31,7 @@ namespace StoryInStock
             if (Accelerometer.current != null && !Accelerometer.current.enabled) InputSystem.EnableDevice(Accelerometer.current);
             if (UnityEngine.InputSystem.Gyroscope.current != null && !UnityEngine.InputSystem.Gyroscope.current.enabled) InputSystem.EnableDevice(UnityEngine.InputSystem.Gyroscope.current);
             if (GravitySensor.current != null && !GravitySensor.current.enabled) InputSystem.EnableDevice(GravitySensor.current);
+            if (AttitudeSensor.current != null && !AttitudeSensor.current.enabled) InputSystem.EnableDevice(AttitudeSensor.current);
 #endif
             hasGravity = false; hasLast = false; energy = 0f; linear = Vector3.zero;
         }
@@ -113,7 +114,16 @@ namespace StoryInStock
             gravity = Vector3.Lerp(gravity, a, k);
             // some phones report g (gravity = 1), others m/s2 (gravity = 9.8)
             unit = gravity.magnitude > 3f ? 1f : G;
-            linear = (a - gravity) * unit;
+            // the phone's own gravity sensor knows down exactly, so even a slow, long movement of the arm is kept
+            // (the smoothed estimate alone slowly takes in a slow movement, as if it were the phone tilting)
+            var g = gravity;
+            if (Time.unscaledTime - sensorAt < 0.5f && sensor.sqrMagnitude > 0.0001f)
+            {
+                var dir = sensor.normalized;
+                if (Vector3.Dot(dir, gravity) < 0f) dir = -dir;   // some phones report it the other way round
+                g = dir * gravity.magnitude;
+            }
+            linear = (a - g) * unit;
         }
 
         /// <summary>Which way is down, as a unit vector in phone space (x = right, y = up the screen, z = out of the screen).</summary>
@@ -149,12 +159,37 @@ namespace StoryInStock
             return true;
         }
 
+        /// <summary>
+        /// The phone's movement in the ROOM (x = sideways, y = up, z = forward), in m/s2: the phone's own turning is taken
+        /// out with its orientation sensor, so tilting the phone while moving it does not look like moving it the other way.
+        /// Without that sensor, the phone's own axes are used.
+        /// </summary>
+        public static Vector3 WorldAcceleration
+        {
+            get
+            {
+                var a = LinearAcceleration;
+#if ENABLE_INPUT_SYSTEM
+                if (AttitudeSensor.current != null && AttitudeSensor.current.enabled)
+                {
+                    var q = AttitudeSensor.current.attitude.ReadValue();
+                    if (Mathf.Abs(q.x) + Mathf.Abs(q.y) + Mathf.Abs(q.z) > 0.0001f) return q * a;
+                }
+#endif
+                return a;
+            }
+        }
+
+        /// <summary>Called on every buzz (milliseconds): the game also plays a rumble sound, so it is felt with Unity Remote too.</summary>
+        public static System.Action<long> OnBuzz;
+
         /// <summary>A short tick (strong = false) or a long rumble (strong = true). The editor and Unity Remote cannot buzz.</summary>
         public static void Buzz(bool strong = true) { Buzz(strong ? 450 : 40); }
 
         /// <summary>Buzz for this many milliseconds (Android); iPhone only knows one buzz.</summary>
         public static void Buzz(long ms)
         {
+            if (OnBuzz != null) OnBuzz(ms);
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
@@ -186,21 +221,31 @@ namespace StoryInStock
         readonly System.Collections.Generic.List<Vector3> path = new System.Collections.Generic.List<Vector3>();
         readonly System.Collections.Generic.List<float> times = new System.Collections.Generic.List<float>();
         Vector3 axis, start; bool hasAxis; float deepest;
+        float vDown, vSide;  // the hand's speed straight down and sideways (m/s), for a chop without turning the wrist
+        /// <summary>How fast the hand must drop straight down for a cut (m/s), and come back up for the next one.</summary>
+        public static float DropSpeed = 0.7f, RiseSpeed = 0.35f;
         /// <summary>True after a cut, until the hand is lifted again.</summary>
         public bool IsDown { get; private set; }
         /// <summary>Was the last cut in the same direction as the ones before (an even cut)?</summary>
         public bool Straight { get; private set; }
 
         /// <summary>Start fresh. keepGrip = the phone is still held the same way (after the lesson).</summary>
-        public void Reset(bool keepGrip = false) { path.Clear(); times.Clear(); IsDown = false; hasAxis &= keepGrip; }
+        public void Reset(bool keepGrip = false) { path.Clear(); times.Clear(); IsDown = false; hasAxis &= keepGrip; vDown = vSide = 0f; }
 
         /// <summary>Call once a frame: 1 = a cut just happened, 2 = the hand was just lifted, 0 = nothing.</summary>
         public int Tick()
         {
             var g = Motion.Down;
-            float now = Time.unscaledTime;
+            float now = Time.unscaledTime, dt = Time.unscaledDeltaTime;
+            // all three axes: the movement split into "down along gravity" and "sideways"
+            var a = Motion.LinearAcceleration;
+            float aDown = Vector3.Dot(a, g);
+            float settle = Mathf.Exp(-dt * 3f);
+            vDown = vDown * settle + aDown * dt;
+            vSide = vSide * settle + (a - g * aDown).magnitude * dt;
             if (IsDown)
             {
+                if (vDown < -RiseSpeed) { IsDown = false; path.Clear(); times.Clear(); return 2; } // lifted straight up
                 float angle = Vector3.Angle(start, g);
                 if (angle > deepest) { deepest = angle; return 0; }
                 if (deepest - angle < LiftAngle) return 0;
@@ -215,6 +260,12 @@ namespace StoryInStock
                 if (angle < most) continue;
                 if (hasAxis && Vector3.Dot(Vector3.Cross(path[i], g), axis) < 0f) continue; // that was the way up
                 most = angle; far = i;
+            }
+            if (far < 0 && vDown > DropSpeed)
+            {
+                // a straight drop of the hand (no wrist turn): a cut too; even when it went mostly straight down
+                start = g; IsDown = true; deepest = 0f; Straight = vSide < vDown * 0.6f;
+                return 1;
             }
             if (far < 0)
             {
@@ -231,28 +282,37 @@ namespace StoryInStock
     }
 
     /// <summary>
-    /// Follows how far the phone (the player's hand) travels, from the accelerometer: for "stretch your arm out slowly".
-    /// It is an estimate (phones cannot measure distance exactly), so the targets in the games are kept generous.
+    /// Follows the hand in three dimensions (x, y and z, in the room): where it is compared to the start (Offset),
+    /// how far it has travelled (Travel) and how hard it moved (Peak). Phones cannot measure distance exactly, so the
+    /// estimate settles back by itself when the hand stops; the games ask for generous distances.
     /// </summary>
     public class ArmMotion
     {
-        Vector3 velocity;
-        /// <summary>Metres the hand has moved since Reset (about).</summary>
+        Vector3 velocity, offset;
+        /// <summary>Metres the hand has moved since Reset (along its path).</summary>
         public float Travel { get; private set; }
+        /// <summary>Where the hand is now compared to Reset, in metres (x, y, z in the room).</summary>
+        public Vector3 Offset { get { return offset; } }
         /// <summary>The strongest push since Reset, in metres per second squared (a quick throw is about 12+).</summary>
         public float Peak { get; private set; }
+        public Vector3 Velocity { get { return velocity; } }
         public float Speed { get { return velocity.magnitude; } }
 
-        public void Reset() { velocity = Vector3.zero; Travel = 0f; Peak = 0f; }
+        public void Reset() { velocity = Vector3.zero; offset = Vector3.zero; Travel = 0f; Peak = 0f; }
 
         public void Tick(float dt)
         {
-            var a = Motion.LinearAcceleration;
+            var a = Motion.WorldAcceleration;
             if (a.magnitude < 0.35f) a = Vector3.zero;          // ignore the hand's small shakes
             velocity += a * dt;
-            velocity *= Mathf.Exp(-dt * 1.1f);                  // let it settle when the arm stops (no slow drift)
+            velocity *= Mathf.Exp(-dt * 0.6f);                  // let it settle when the arm stops (no slow drift)
+            offset += velocity * dt;
+            offset *= Mathf.Exp(-dt * 0.25f);
             Travel += velocity.magnitude * dt;
             Peak = Mathf.Max(Peak, a.magnitude);
         }
+
+        /// <summary>How far the hand has moved along a direction since Reset (negative = the other way).</summary>
+        public float Along(Vector3 dir) { return dir.sqrMagnitude > 0f ? Vector3.Dot(offset, dir.normalized) : 0f; }
     }
 }
