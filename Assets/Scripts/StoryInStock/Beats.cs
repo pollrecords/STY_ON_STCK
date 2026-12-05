@@ -9,7 +9,7 @@ namespace StoryInStock
         Scene, Char, Badge, Line, Dir, Button, FadeOut, FadeIn, Wait, Cine, Video,
         Music, Sfx, Select, Choice, Goto, Dial, Restock, End, Task,
         Photo, ShowPhoto, Unlock, If, Stage, Cinematic, Hub,
-        Fish, Chop, Ivr, PhoneNote, Recall, Ambience, Prop, Trans
+        Fish, Chop, Ivr, PhoneNote, Recall, Ambience, Prop, Trans, Memorize, Walk
     }
 
     /// <summary>One step of the story. The story is a flat list of these, played top to bottom.</summary>
@@ -60,6 +60,8 @@ namespace StoryInStock
                 case "J": return "Jieying";
                 case "B": return "Best Friend";
                 case "K": return "Miss Cathy";
+                case "L": return "Cat Lady";
+                case "N": return "Snow";
                 case "A": return "Austin";
                 case "D": return "Driver";
                 case "U": return "Bully";
@@ -82,7 +84,8 @@ namespace StoryInStock
                 case "P": return UIKit.Hex("9B6FD6");
                 case "J": return UIKit.Hex("4B4BE8");
                 case "B": return UIKit.Hex("2E9E7E");
-                case "K": return UIKit.Hex("D9588F");
+                case "K": case "L": return UIKit.Hex("D9588F");
+                case "N": return UIKit.Hex("C98B2E");
                 case "A": return UIKit.Hex("D99A1F");
                 case "D": return UIKit.Hex("3E4A5C");
                 case "U": return UIKit.Hex("8C2F2F");
@@ -181,8 +184,9 @@ namespace StoryInStock
                     case "sfx": s.beats.Add(new Beat { kind = BK.Sfx, key = rest }); break;
                     case "select":
                     {
-                        var p = rest.Split('|'); // easy label | hard label
-                        s.beats.Add(new Beat { kind = BK.Select, labels = new[] { p[0].Trim(), p.Length > 1 ? p[1].Trim() : p[0].Trim() } });
+                        var p = rest.Split('|'); // easy label | hard label [| easy card words | hard card words]  (\n = new line)
+                        s.beats.Add(new Beat { kind = BK.Select, labels = new[] { p[0].Trim(), p.Length > 1 ? p[1].Trim() : p[0].Trim() },
+                                               options = p.Length > 3 ? new[] { p[2].Trim().Replace("\n", "\n"), p[3].Trim().Replace("\n", "\n") } : null });
                         break;
                     }
                     case "choice":
@@ -217,6 +221,8 @@ namespace StoryInStock
                         break;
                     case "restock": s.beats.Add(new Beat { kind = BK.Restock, key = rest }); break;
                     // @fish easy|medium        the fishing game (swing the phone to cast, pull back when it rumbles)
+                    // @walk easy|hard        taking Snow home: walk on the spot, turn at the corners (WalkGame.cs)
+                    case "walk": s.beats.Add(new Beat { kind = BK.Walk, key = rest.Length > 0 ? rest : "easy" }); break;
                     case "fish": s.beats.Add(new Beat { kind = BK.Fish, key = rest.Length > 0 ? rest : "easy" }); break;
                     // @chop 60                 the fish-cutting game, seconds (high score is saved)
                     case "chop": s.beats.Add(new Beat { kind = BK.Chop, num = F(rest, 60f) }); break;
@@ -239,6 +245,14 @@ namespace StoryInStock
                         var wrong = p.Length > 2 ? p[2].Split(',') : new string[0];
                         for (int i = 0; i < wrong.Length; i++) wrong[i] = wrong[i].Trim();
                         s.beats.Add(new Beat { kind = BK.Recall, key = p[0].Trim().Replace(" ", ""), labels = new[] { p.Length > 1 ? p[1].Trim() : "" }, options = wrong });
+                        break;
+                    }
+                    // @memorize 0912668520 | 6   show a number for a few seconds, then type it back from memory
+                    case "memorize":
+                    {
+                        var p = rest.Split('|');
+                        float secs; if (p.Length < 2 || !float.TryParse(p[1].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out secs)) secs = 6f;
+                        s.beats.Add(new Beat { kind = BK.Memorize, key = p[0].Trim().Replace(" ", ""), num = secs });
                         break;
                     }
                     case "end":

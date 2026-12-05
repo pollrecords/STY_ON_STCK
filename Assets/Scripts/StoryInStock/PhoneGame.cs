@@ -173,20 +173,93 @@ namespace StoryInStock
         /// </summary>
         public bool Correct { get; private set; }
 
+        /// <summary>The digits the player already got right for each number (they stay remembered).</summary>
+        static readonly Dictionary<string, bool[]> known = new Dictionary<string, bool[]>();
+
+        /// <summary>Right digits in green, wrong ones in red, missing ones as a red line.</summary>
+        static string Marked(string want, string got, out int right)
+        {
+            right = 0;
+            var sb = new StringBuilder();
+            for (int i = 0; i < want.Length; i++)
+            {
+                if (i > 0 && (i == 4 || i == 7)) sb.Append(' ');
+                bool ok = i < got.Length && got[i] == want[i];
+                if (ok) right++;
+                char c = i < got.Length ? got[i] : '_';
+                sb.Append(ok ? "<color=#3E8E4E>" : "<color=#C8323C>").Append(c).Append("</color>");
+            }
+            return sb.ToString();
+        }
+
+        void Remember(string number, string typed)
+        {
+            bool[] k;
+            if (!known.TryGetValue(number, out k)) known[number] = k = new bool[number.Length];
+            for (int i = 0; i < number.Length && i < typed.Length; i++) if (typed[i] == number[i]) k[i] = true;
+        }
+
+        IEnumerator TypeNumber()
+        {
+            typed = ""; typedTx.text = ""; call = false;
+            while (!call || typed.Length < 3) { if (call) call = false; yield return null; }
+        }
+
+        /// <summary>
+        /// A memory moment (@memorize): the number is shown for a few seconds, then hidden; the player types it back.
+        /// Each digit is marked right or wrong, and the score is kept (best and last).
+        /// </summary>
+        public IEnumerator Memorize(string number, float seconds)
+        {
+            root.SetActive(true);
+            ClearOptions(); optionsBox.SetActive(false); keypad.SetActive(false);
+            voice.text = "Remember this number:";
+            typedTx.text = Spaced(number); hintTx.text = "";
+            host.Guide("memorize");
+            for (float t = seconds; t > 0f; t -= host.Paused ? 0f : Time.unscaledDeltaTime)
+            {
+                hintTx.text = "It hides in " + Mathf.CeilToInt(t) + "...";
+                yield return null;
+            }
+            typedTx.text = "";
+            voice.text = "Now type it from memory.";
+            hintTx.text = "Type the whole number, then press CALL";
+            keypad.SetActive(true);
+            host.Guide("typeback");
+            yield return TypeNumber();
+            int right;
+            voice.text = "You typed:\n<size=64><b>" + Marked(number, typed, out right) + "</b></size>\nThe number:  <b>" + Spaced(number) + "</b>";
+            int best = PlayerPrefs.GetInt("memory_best", 0);
+            typedTx.text = "<size=48><b>" + right + " of " + number.Length + " digits right!</b></size>";
+            hintTx.text = right > best ? "A new best!" : "Your best: " + best + " of " + number.Length;
+            PlayerPrefs.SetInt("memory_best", Mathf.Max(best, right)); PlayerPrefs.SetInt("memory_last", right); PlayerPrefs.Save();
+            host.Tone(right == number.Length ? 660f : 440f, right == number.Length ? 990f : 0f, 0.2f, 0.05f);
+            Remember(number, typed);
+            yield return host.Wait(3.5f);
+            root.SetActive(false);
+        }
+
         public IEnumerator Recall(string number, int tries)
         {
             root.SetActive(true);
             titleTx.text = "FROM MEMORY";
             ClearOptions(); optionsBox.SetActive(false); keypad.SetActive(true);
-            // remembered digits: a few at first, more after each wrong number
+            // remembered digits: a few at first, more after each wrong number, plus every digit already got right
             int show = Mathf.Clamp(2 + tries * 3, 2, number.Length);
+            bool[] k; known.TryGetValue(number, out k);
             var memory = new StringBuilder();
-            for (int i = 0; i < number.Length; i++) memory.Append(i < show || i == number.Length - 1 && tries >= 2 ? number[i] : '_');
+            for (int i = 0; i < number.Length; i++)
+                memory.Append(tries > 0 && (i < show || k != null && k[i]) || tries == 0 && i < 2 || i == number.Length - 1 && tries >= 2 ? number[i] : '_');
             voice.text = "What was the driver's number again?\n<size=60><b>" + Spaced(memory.ToString()) + "</b></size>";
             hintTx.text = "Type the whole number, then press CALL";
-            typed = ""; typedTx.text = ""; call = false;
-            while (!call || typed.Length < 3) { if (call) call = false; yield return null; }
+            yield return TypeNumber();
             Correct = typed == number;
+            int right;
+            voice.text = "<size=64><b>" + Marked(number, typed, out right) + "</b></size>";
+            typedTx.text = "<size=48><b>" + (Correct ? "Every digit right!" : right + " of " + number.Length + " digits right") + "</b></size>";
+            hintTx.text = "";
+            Remember(number, typed);
+            yield return host.Wait(1.6f);
             // ringing
             for (int i = 0; i < 2; i++) { host.Tone(440f, 480f, 0.4f, 0.05f); voice.text = "Ring..."; yield return host.Wait(0.8f); }
             root.SetActive(false);

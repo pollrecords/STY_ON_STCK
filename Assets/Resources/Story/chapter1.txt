@@ -1,16 +1,18 @@
 // =====================================================================
 //  STORY IN STOCK  -  Chapter 1 script
-//  Speakers:  C Uncle Chen   P Player   J Jieying   B Best Friend   K Miss Cathy   A Austin
+//  Speakers:  C Uncle Chen   P Player   J Jieying   B Best Friend   K Miss Cathy   L Cat Lady   N Snow (cat)   A Austin
 //             D Driver   U Bully   O Officer   S Boss   W Woman   R Restaurant Worker   M Man   X Unknown Woman   V Automated Voice
 //  "C: text" is a spoken line.  "(text)" is a stage direction.  "@command" runs an action.
 //  Commands:  @scene color Heading|TITLE   @char key   @badge TEXT   @button TEXT
 //             @cine key | caption | seconds   @cinematic key (plays scene Cine_key)   @video key   @music key 0.4|stop   @ambience key 0.4|stop   @sfx key
 //             @fadeout s   @fadein s   @wait s   @restock tutorial|free
-//             @select easyLabel | hardLabel   @choice TEXT=label | TEXT=label
+//             @select easyLabel | hardLabel [| easy card words | hard card words]     @choice TEXT=label | TEXT=label
 //             @label name   @goto name   @task done N|add text   @end N text
 //             @dial easy|hard NUMBER 3,4  ...  @enddial
+//             @walk easy|hard (take Snow home: walk on the spot, turn at the corners)
 //             @fish easy|medium (fishing)   @chop 60 (cutting the fish, seconds)
 //             @phonenote text (the note next to the phone, empty = hide)   @ivr Voice prompt | 1 Sales | 2 Transport* (* = right)   @ivr Prompt | #2048 (type it)
+//             @memorize NUMBER | seconds   (show the number, hide it, the player types it back: a memory exercise)
 //             @recall NUMBER | right_label | wrong1, wrong2, wrong3   (dial from memory; each wrong try plays the next wrong label)
 //             @prop phone|glasses|note|erhu|off   (a close-up of an object, pictures in Resources/Props)
 //  UNCLE CHEN POSES (@pose chen ...): default erhu money sorry thanks ask wait call message cry after surprise smile tired note
@@ -51,6 +53,8 @@ B: I will miss you too. Hope this new neighborhood treats you well.
 // ---------------------------------------------------------------- CHAPTER 1
 @label chapter1
 @scene salmon Chapter 1|OPENING TIME
+@music erhu 0.3
+@ambience ambience 0.35
 @shot store | none | rainy | wide
 @fx rain
 @bars on
@@ -137,41 +141,182 @@ C: Oh, you're so kind... no one ever does that for me.
 (The erhu stops playing, and Uncle Chen comes to you.)
 @goto call
 
-// ---------------------------------------------------------------- THE STRAY CAT (photo mission)
-// Placeholder story so the mechanic can be tested. Rewrite the lines freely, keep the @ commands.
+// ---------------------------------------------------------------- CHAPTER 1 - THE CAT LADY (Snow)
+// N = Snow (the cat)   L = Cat Lady (Miss Cathy; @pose cathy default = holding Snow, @pose cathy alone)
+// The walk home is the @walk mini game: walk on the spot with the phone, turn your body at each corner.
 @label cat_part
-@scene salmon Chapter 1|THE STRAY CAT
-@shot store | cathy:center | day | medium 2
+@scene salmon Chapter 1|THE CAT LADY
+@music erhu 0.3
+@ambience ambience 0.3
+@shot store | none | day | wide 0
 @fx off
-@bars off
-(Miss Cathy comes back to the counter with a small bag of cat food.)
-K: Excuse me. There's a cat sitting outside your door. I think it's a stray.
-K: I'd like to make a little flyer for it, but I left my phone at home. Could you take a photo of a cat for me?
-P: Sure. Let me see what I can do.
-@task add Take a photo of a cat
-@if cat_flyer cat_have
-@photo cat | Take a photo of a cat. | cat_skip
-@unlock cat_flyer THE STRAY CAT
-@label cat_have
-@scene salmon Chapter 1|THE STRAY CAT
-@showphoto cat
-@task done 2
-K: Oh... that's perfect. It looks like it came out of a storybook.
-K: I'll pin it on the board by the street. Maybe someone will remember it.
-(She looks at the photo for a long moment.)
-K: Thank you. Really.
-@goto cat_end
-@label cat_skip
-@scene salmon Chapter 1|THE STRAY CAT
-@char cathy
-K: That's okay. Maybe next time.
-@label cat_end
-@hub store
+@bars on
+(A cat suddenly jumps onto the shop counter.)
+@enter snow center
+@cam medium snow
+@button CLICK THE CAT
+N: Meow!
+P: Whoa! Where did you come from, little guy?
+@button PICK UP THE CAT
+(The player lifts the cat off the counter. The cat immediately cuddles against him.)
+@cam shake
+P: Hahaha... hey, easy!
+P: It's been a long time since I've played with a cat like this.
+(The player suddenly goes quiet.)
+P: ...
+@music erhu 0.5
+@trans blink
+@light memory
+(A brief memory of his late wife flashes through his mind. Her smile. Her holding a cat in her arms...)
+@trans blink
+@light day
+(...and then the memory disappears.)
+(The player gently carries the cat outside and sets it down.)
+@exit snow
+@cam wide 0
+P: I probably shouldn't get attached to anything again...
+(He gives the cat a small smile.)
+P: So take care of yourself, little friend.
+(The player returns inside.)
+@music erhu 0.3
+@trans wipe
+(LATER THAT DAY. The player spends the next few hours restocking shelves and organizing the store.)
+@restock free
+@scene salmon Chapter 1|THE CAT LADY
+@shot store | none | dusk | wide 0
+(Outside, the sky slowly turns orange. The shop is almost ready to close. Then--)
+N: Meow...
+N: Meow...
+N: Meow...
+P: Hm?
+@button CHECK THE SOUND
+(The player opens the door and walks outside. The same cat is lying near the shop, curled into a ball and trembling from the cold.)
+P: Little guy?!
+(The player rushes over.)
+P: Why are you still here?
+@enter snow right
+(The cat suddenly gets up and runs inside the shop.)
+P: Hey--wait!
+@cast snow:center
+(The cat runs around for a moment before squeezing itself into a corner.)
+@cam medium snow
+(The player kneels beside it.)
+P: Why didn't you go home?
+(The cat stays curled up in the corner.)
+P: Feeling warmer in here?
+N: Meow...
+P: Yeah... I thought so.
+(The player looks toward the front door.)
+P: I'm about to close the shop, though.
+(He notices something around the cat's neck.)
+P: Hm, a tag?
+@button CHECK THE COLLAR
+@cam close snow
+(The player gently turns the collar tag around.)
+P: Let's see... Your name is... Snow.
+P: Snow, huh?
+N: Meow.
+P: Suits you.
+(The player reads the address on the back.)
+P: And you live... actually, that's not too far from here.
+P: Alright, Snow. I guess I'm taking you home.
+N: Meow!
+P: Let me check the map first.
+@button OPEN MAP
+@cam wide 0
+P: Hmm... there are two ways to get there.
+P: One is easier, but it'll take longer...
+P: And the other one is faster, but a little harder.
+(He looks down at Snow.)
+P: So... which way should we go?
+N: Meow.
+P: Very helpful.
+@select cat_easy | cat_hard | Longer way\n(easier) | Faster way\n(harder)
+
+@label cat_easy
+@scene blue Chapter 1|TAKING SNOW HOME
+(The player follows the longer, easier route while checking the map along the way.)
+P: Okay... straight ahead.
+@walk easy
+@scene blue Chapter 1|TAKING SNOW HOME
+@shot store | snow:right | dusk | wide 0
+P: Then we turn here... And one more turn...
+(Snow follows beside him. The player looks up.)
+P: This should be it.
+(Suddenly--)
+@enter cathy left
+@pose cathy alone
+L: Snow?!
+(An older woman rushes toward them.)
+@cam torso cathy
+L: Snow! My baby!
+(Snow runs toward her.)
+@exit snow
+@pose cathy default
+(She immediately picks Snow up and hugs the cat tightly.)
+@cam wide 0
+P: Excuse me, ma'am... is that your ca--
+@exit cathy
+(The woman turns and quickly walks away, completely focused on Snow.)
+(Snow looks back over the woman's shoulder.)
+(He smiles.)
+P: Well... I guess my job's done.
+(The player raises his hand and waves.)
+P: Stay safe, little guy.
+(Snow continues looking back at him as they disappear down the street.)
+@end 1 You walked Snow home the long way. The cat kept looking back at you.
+
+@label cat_hard
+@scene blue Chapter 1|TAKING SNOW HOME
+(The player takes the faster route.)
+@walk hard
+@scene blue Chapter 1|TAKING SNOW HOME
+@shot store | snow:center | dusk | wide 0
+(After a long walk, he finally reaches the address.)
+P: Whew... for a shortcut, that was still a pretty long walk.
+(He looks down at Snow.)
+P: But we made it.
+N: Meow!
+(Snow suddenly jumps into the player's arms.)
+@cam shake
+P: Whoa! Okay, okay. I get it.
+(He laughs. The player walks up to the house.)
+@button KNOCK ON THE DOOR
+(Knock. Knock.)
+(After a short wait, the door opens. An older woman appears.)
+@enter cathy left
+@pose cathy alone
+@cam torso cathy
+P: Hello, ma'am. Sorry to bother you. Is this your ca--
+L: Snow?!
+@exit snow
+@pose cathy default
+(She immediately takes Snow from the player's arms.)
+L: Oh, you poor thing! You must've been freezing out there.
+(She hugs Snow tightly, then turns toward the house.)
+L: Come on. Let's get you inside.
+(She begins closing the door.)
+P: Uh...
+(The woman suddenly stops and looks back at the player.)
+@cam face cathy
+L: Oh, almost forgot. Thanks for bringing her home.
+P: No problem--
+@exit cathy
+@cam wide 0
+(The door closes. The player stares at the door for a moment.)
+P: Wait... isn't she the lady who always buys cat food from my shop?
+(He thinks for a moment, then starts walking back.)
+P: Huh... that was actually a pretty nice walk. Maybe I should walk more often.
+(The player stretches his shoulders.)
+P: And... that really was a cute cat.
+@end 2 You took the shortcut and brought Snow to her door. The cat lady from your shop says thanks.
 
 
 // ---------------------------------------------------------------- THE CALL
 @label call
 @scene salmon Chapter 1|UNCLE CHEN
+@music erhu 0.3
+@ambience ambience 0.3
 @shot store | chen:center:ask | warm | torso chen
 @bars on
 C: Young man, do you have a moment? Could you help me call someone on this phone?
@@ -425,42 +570,64 @@ P: I don't fully remember the number after all those years...
 // Paper plates first (just dialogue), then the fishing story. His chapter 2 is austin_part2.
 @label austin_part
 @scene salmon Chapter 1|THE FISHERMAN
-@shot store | austin:center | day | wide
+@music erhu 0.3
+@ambience ambience 0.3
+@shot store | austin:center:buy | day | wide 0
 @fx dust
 @bars on
-@cam medium austin 2
 (A foreign man appears. He seems to be carrying a container.)
+@cam torso austin
 A: G'day sir. Do you happen to have paper plates?
+@pose austin point
 P: Plates... Ah, yes! To your left.
-@cam wide 2.5
+@trans dip
+@cam wide 0
 (He wanders down the aisle, and comes back with plates and a tub of bait.)
-@cam medium austin 2
+@pose austin wave
+@cam torso austin
 A: Heya mate! Quite a nice shop you have here.
 P: Hey...?
+@pose austin buy
 A: Anyways, just these plates and bait please.
 P: You catch fish? Sorry, my English is not so good...
+@pose austin noworries
+@cam chest austin
 A: No worries mate, and yes, I LOVE fishing. That's why I'm here.
+@pose austin smile
 P: Wow, no idea there was a lot of fishing here.
+@pose austin point
+@cam torso austin
 A: Yes! Even though most people do it for work, here is the place where you catch THE one.
 P: The one?
-@cam pushin austin 5
+@pose austin explain
+@cam face austin
 A: The ONE. Such a unique fish... so pretty and so tasty, is what the locals say.
 A: It's super difficult to catch, since they only appear once every 5 years... So I came all the way here to try and catch it.
-@cam medium austin 2
+@pose austin lonely
+@trans blink
+@cam torso austin
 A: My second time trying. Got my license and everything finally sorted out... again! Just... it gets lonely, I suppose.
 P: Got it.
 @sfx cash
+@pose austin think
+@cam face austin
 (Austin thinks for a few seconds. Then, like a lightbulb, an idea.)
-@cam close austin 1.5
+@pose austin idea
+@cam eyes austin
+@pose austin tell
+@cam chest austin
 A: Hey, actually, being quite direct... want to come with me? Would love a mate with me. No pressure.
 @choice ACCEPT=austin_accept | DENY=austin_deny
 
 @label austin_accept
 P: Well... I do love some fishing.
 @light warm 1
-@cam medium austin 1.5
+@pose austin wave
+@cam torso austin
 A: Great mate! Let's go to my boat later then!
 P: Sure. I'll grab my equipment, it's in the back, and I'll see you later.
+@pose austin smile
+@cam face austin
 A: Can't wait!
 (How do you want to fish? EASY uses small, gentle moves. MEDIUM uses bigger moves, and you cook the catch.)
 @choice EASY=austin_easy | MEDIUM=austin_medium
@@ -468,111 +635,170 @@ A: Can't wait!
 @label austin_easy
 @cine boat | You and Austin hop into his boat, The Queenstown. | 3
 @scene blue Chapter 1|THE QUEENSTOWN
-@shot boat | austin:center | day | medium 2
+@music erhu 0.3
+@ambience stop
+@shot boat | austin:center:point | day | wide 0
 @fx off
 @cam handheld
+@cam torso austin
 A: Over here mate, this is my boat: The Queenstown. It's named after my hometown.
 P: Lovely boat.
+@pose austin explain
+@cam chest austin
 A: Well, glad to have you onboard! Today the water makes fishing quite easy. Just throw the line slowly, like this.
 @cine austin_cast | Austin throws his line: one slow, wide stretch of the arm. | 3
 P: Haven't done this in a while...
+@pose austin tell
+@cam face austin
 A: When it rumbles, pull back and the fish will come at ya!
 @fish easy
 @scene blue Chapter 1|THE QUEENSTOWN
+@pose austin smile
+@cam torso austin
 P: Woah, forgot that feeling.
 A: You are a natural mate! Impressive catch! Haven't seen those skills in a while...
-@cam pushin austin 4
+@pose austin lonely
+@cam face austin
 A: Reminds me of the good old ways of fishing... hell, even reminds me a lot of my pops.
 P: Pops?
+@pose austin noworries
+@cam torso austin
 A: Sorry mate, I mean my Dad. I forget that words aren't universal.
 P: Ah, noted. Hope he is doing well.
+@pose austin lonely
+@cam eyes austin
 A: Yes... I guess so.
 @light dusk 3
-@cam pullout 4
+@trans dip
+@cam wide 0
 A: We should head back to shore before sundown...
 @sfx water
 @fadeout 1
-@shot store | austin:center | day | medium 2
+@shot store | austin:center:wave | day | torso austin
 @cam handheld off
-@cam reset
+@ambience ambience 0.3
 @fadein 1
 A: Thanks for coming along mate. Looking forward to fishing with you soon.
 P: Take care, and come back if you need any more supplies.
+@pose austin smile
+@cam face austin
 A: Will do!
 @end 1 You went fishing with Austin and caught a fish. He seemed less lonely on the way back.
 
 @label austin_medium
 @cine boat | You and Austin hop into his boat, The Queenstown. | 3
 @scene blue Chapter 1|THE QUEENSTOWN
-@shot boat | austin:center | day | medium 2
+@music erhu 0.3
+@ambience stop
+@shot boat | austin:center:point | day | wide 0
 @fx off
 @cam handheld
+@cam torso austin
 A: Over here mate, this is my boat: The Queenstown. It's named after my hometown.
 P: Lovely boat.
+@pose austin explain
+@cam chest austin
 A: Well, glad to have you onboard! The water's a bit rougher today, so give it a good swing, like this.
 @cine austin_cast | Austin throws his line: one big, wide stretch of the arm. | 3
 P: Haven't done this in a while...
+@pose austin tell
+@cam face austin
 A: When it rumbles, pull back quick, and the fish will come at ya!
 @fish medium
 @scene blue Chapter 1|THE QUEENSTOWN
+@pose austin smile
+@cam torso austin
 P: Woah, forgot that feeling.
 A: You are a natural mate! Impressive catch! Haven't seen those skills in a while...
-@cam pushin austin 4
+@pose austin lonely
+@cam face austin
 A: Reminds me of the good old ways of fishing... hell, even reminds me a lot of my pops.
 P: Pops?
+@pose austin noworries
+@cam torso austin
 A: Sorry mate, I mean my Dad. I forget that words aren't universal.
 P: Ah, noted. I hope he is doing well.
+@pose austin lonely
+@cam eyes austin
 A: Yes... I guess so.
+@pose austin default
+@cam torso austin
 P: I'll start cutting up the fish so we can have a nice meal.
+@pose austin noworries
 A: Oh, it's fine mate, I can do it later.
 P: It's no problem, really.
 @chop 60
 @scene blue Chapter 1|THE QUEENSTOWN
+@pose austin point
+@cam chest austin
 A: Woah! That was some serious ability, I'm impressed.
 P: Used to do this a lot.
+@pose austin lonely
+@cam torso austin
 A: I never really learned... My dad used to do it when we went together.
 P: How come your dad didn't come with you?
+@pose austin explain
+@cam face austin
 A: Well, it's complicated... he is not able to.
 P: How so? Big injury?
+@pose austin lonely
 A: You could say so... but more than that--
 P: ....
 @light sad 2
-@cam close austin 3
+@music epic 0.18
+@trans dip
+@cam eyes austin
 A: He passed away a year or so ago.
 P: I'm really sorry.
+@cam face austin
 A: He really wanted to come. We were just getting his license when his big heart gave out... I couldn't do much about it...
+@pose austin tell
+@cam chest austin
 A: But I can keep our dream together. I have to.
 P: I'm sure he is proud of you.
 @light warm 3
+@music erhu 0.35
+@pose austin smile
+@cam face austin
 A: Likely. He will be even more so when he helps me catch the big one. Anyways, we should head back soon, but first, let's eat!
 P: Tell me more about this big one...
 @light dusk 2
-@cam pullout 5
+@pose austin explain
+@trans dip
+@cam wide 0
 A: Okay so...
 (Eating sounds, and some laughing.)
 @fadeout 1
-@shot store | austin:center | day | medium 2
+@shot store | austin:center:wave | day | torso austin
 @cam handheld off
-@cam reset
+@ambience ambience 0.3
 @fadein 1
 A: Thanks for coming along mate. Looking forward to fishing with you soon. Had a lot of fun today, and great fish plate you did!
 P: Had fun too. Take care, and come back if you need any more supplies.
+@pose austin smile
+@cam face austin
 A: Will do!!
 @end 2 You fished, cooked and shared a meal on The Queenstown. Austin told you about his dad, and the big one.
 
 @label austin_deny
-@cam medium austin 1.5
+@pose austin noworries
+@cam torso austin
 P: I don't think it would be a good idea... I haven't gone fishing in a long time...
 A: No worries mate, maybe next time!
 P: Sure. Take care, and come back if you need any more supplies.
+@pose austin wave
+@cam face austin
 A: Will do!
 @light sad 2
+@trans dip
+@cam wide 0
 (You feel quite nostalgic about fishing... but you are scared to go fishing again.)
 @end 3 You stayed at the store. Maybe next time.
 
 // ---------------------------------------------------------------- CHAPTER 2 - THE FISHERMAN (story still being written)
 @label austin_part2
 @scene blue Chapter 2|THE FISHERMAN
+@music erhu 0.3
 @shot - | austin:center | warm | wide
 (Austin is peacefully fishing with an older man. The music is calm, the evening warm.)
 @fadeout 0.4
@@ -691,6 +917,7 @@ D: ...
 (The driver's tone suddenly becomes much more serious.)
 D: Understood.
 D: Please tell him I'll be there shortly. And if you ever need me again, my direct line is 0912 668 520.
+@memorize 0912668520 | 6
 P: Alright. Thank you.
 [CALL ENDS]
 @badge none
@@ -898,6 +1125,7 @@ C: You too.
 // ---- route 2: the driver's number, from memory
 @label chen3_driver
 @scene plum Chapter 3|THE ERHU
+@music erhu 0.35
 (The player remembers Uncle Chen's driver from before.)
 P: His driver...
 P: I called him before.

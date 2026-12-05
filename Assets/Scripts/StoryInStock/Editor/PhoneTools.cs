@@ -92,5 +92,46 @@ namespace StoryInStock.EditorTools
             else Debug.LogError("[StoryInStock] Web build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors). See the Console.");
             return ok;
         }
+
+        public const string AndroidFile = "Builds/Android/StoryInStock.apk";
+
+        /// <summary>
+        /// Builds the real Android game and installs it on the phone plugged in by USB (USB debugging on), then starts it.
+        /// Unlike Unity Remote this has the music and sounds on the phone, and real vibration.
+        /// </summary>
+        [MenuItem("Story in Stock/Phone/Install on Android phone (USB, with sound and rumble)")]
+        public static void InstallAndroid()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+            {
+                EditorUtility.DisplayDialog("Android build", "The Android module is not installed. Add it in Unity Hub > Installs > your Unity version > Add modules (Android Build Support, with SDK, NDK and OpenJDK).", "OK");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildAndroidNow(true);
+        }
+
+        public static bool BuildAndroidNow(bool installAndRun)
+        {
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)Mathf.Max((int)PlayerSettings.Android.minSdkVersion, 26);
+            if (PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android).StartsWith("com.DefaultCompany"))
+                PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.storyinstock.game");
+            EditorUserBuildSettings.buildAppBundle = false;
+            var scenes = new System.Collections.Generic.List<string>();
+            foreach (var s in EditorBuildSettings.scenes) if (s.enabled) scenes.Add(s.path);
+            Directory.CreateDirectory(Path.GetDirectoryName(AndroidFile));
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes.ToArray(),
+                locationPathName = AndroidFile,
+                target = BuildTarget.Android,
+                options = installAndRun ? BuildOptions.AutoRunPlayer : BuildOptions.None,
+            });
+            bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+            if (ok) Debug.Log("[StoryInStock] Android game built: " + Path.GetFullPath(AndroidFile) + (installAndRun ? " - installed and started on the phone." : ""));
+            else Debug.LogError("[StoryInStock] Android build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors). See the Console. Is the phone plugged in with USB debugging on?");
+            return ok;
+        }
     }
 }

@@ -114,15 +114,37 @@ line brings the player back here.
 ---------------------------------------------------------------------
  7. CANDY, CHAPTERS, NEW GAMES
 ---------------------------------------------------------------------
- Candy basket    tapping the candy gives a random candy from
-                 Assets/Resources/Candy (file name = candy name) to the
-                 customer on screen, who says it made them happier.
+ Candy           PAUSE > CANDY (or the candy in the store) gives a candy
+                 straight away: in the store to the customer you are
+                 facing, in a story to the person in it. They say thanks.
+                 Candies: Assets/Resources/Candy (file name = candy name).
+ Top buttons     A+ (text size), sound on/off, speed (1x/1.5x/2x) and the
+                 corner button (pause / play / exit). Icons: Assets/Resources/UI
+                 (icon_pause, icon_play, icon_exit, icon_sound_on/off,
+                 icon_speed, icon_candy, icon_compass) - swap the PNGs to restyle.
+ Pause           the corner button: blurred picture, PLAY / CANDY / EXIT.
+ Story choices   @select easy_label | hard_label | Card words | Card words
+                 (the last two are optional; 
+ = new line on the card).
+                 The cards slide up from the shelf; picking one tints the
+                 background and brings the card to the middle.
  Chapters        talking to a customer again plays their next story:
                  chen -> chen2 -> chen3 (any @label with a number after the
                  customer's Story Label). See Resources/Story/chapter1.txt.
  New games       @fish easy|medium, @chop 60, @ivr (phone menu),
-                 @recall (dial from memory). Code: FishGame.cs, ChopGame.cs,
-                 PhoneGame.cs. Phone testing: Assets/HOW TO TEST ON YOUR PHONE.txt
+                 @memorize 0912668520 | 6  (show a number for 6 seconds,
+                 hide it, the player types it back - a memory exercise;
+                 each digit is marked green/red and the score is kept),
+                 @recall (dial from memory; digits already remembered
+                 right stay filled in on the next try). Code: FishGame.cs, ChopGame.cs,
+                 PhoneGame.cs.
+                 @walk easy|hard  (taking Snow home, Cathy's story): hold the
+                 phone and walk on the spot; each step is 10 m. At a corner
+                 turn your body (or tap TURN); the arrow straightens as you
+                 turn. The hard way is shorter, with more corners and stairs
+                 (lift the knees). MAP at the bottom: drag up to see the
+                 route. STEP button if the phone has no sensors. Code: WalkGame.cs.
+                 Phone testing: Assets/HOW TO TEST ON YOUR PHONE.txt
 
 
 ---------------------------------------------------------------------
@@ -136,8 +158,18 @@ line brings the player back here.
    up when the player starts Uncle Chen's story.
  In the story:  @music erhu 0.5     @ambience ambience 0.35     @music stop
    Music melts from one song to the next and steps back while someone speaks.
+ Every scene has music now (also Austin's and Cathy's; during the walk it is softer). During the fishing
+   game the music is softer, during the chopping game it is very quiet so
+   the knock (the beat) is clear.
  Poses:  @pose chen money   (list at the top of Resources/Story/chapter1.txt)
    Pictures: Assets/Stage/Characters/chen/10_body@NAME.png - all the same size.
+   Austin: Assets/Stage/Characters/austin/  default, wave, point, buy,
+   noworries, explain, lonely, think, idea, tell, smile  (@pose austin idea)
+   New pictures of the same size: drop them in, then
+   Story in Stock > Stage > Rebuild (crops and face positions).
+   Miss Cathy (the cat lady, speaker L or K): Characters/cathy/
+   default (holding Snow), alone   (@pose cathy alone). Snow the cat (speaker
+   N): Characters/snow.png, actor "snow" (@enter snow center).
    NAME and NAME_open = the mouth moves while he talks.
  Close-up of an object:  @prop phone ... @prop off   (Resources/Props)
 

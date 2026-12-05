@@ -137,29 +137,17 @@ MonoBehaviour:
       width: 1
       height: 1
   - kind: char
-    group: austin
-    layer: austin
+    group: snow
+    layer: snow
     order: 0
-    texture: {fileID: 2800000, guid: 7a2b39e4d92c2f24e96f909e4e70bf12, type: 3}
-    headX: 0.4974324
-    crop:
-      serializedVersion: 2
-      x: 0.094080016
-      y: 0
-      width: 0.40848362
-      height: 1
-  - kind: char
-    group: cathy
-    layer: cathy
-    order: 0
-    texture: {fileID: 2800000, guid: 92f7b5d99aed9e049a9ecc53aa42edb2, type: 3}
-    headX: 0.638441
+    texture: {fileID: 2800000, guid: 81b42dd8590877b46986eec190e8ec9c, type: 3}
+    headX: 0.13857143
     crop:
       serializedVersion: 2
       x: 0
-      y: 0
-      width: 0.9577991
-      height: 1
+      y: 0.0027165357
+      width: 1
+      height: 0.99555117
   - kind: char
     group: soldier
     layer: soldier
@@ -171,6 +159,198 @@ MonoBehaviour:
       x: 0
       y: 0
       width: 0.7659391
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@buy
+    order: 10
+    texture: {fileID: 2800000, guid: 1343a62ae4ba9ef4888e7f26a3c317a7, type: 3}
+    headX: 0.5075806
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@default
+    order: 10
+    texture: {fileID: 2800000, guid: 013db34bcedbab641a6df84cb75883f8, type: 3}
+    headX: 0.52346367
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@explain
+    order: 10
+    texture: {fileID: 2800000, guid: 66208f9c3bc9b7e44acc4220c7236f4e, type: 3}
+    headX: 0.5263515
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@idea
+    order: 10
+    texture: {fileID: 2800000, guid: 205bc83c29e60df4b9b95c2656be416e, type: 3}
+    headX: 0.46570694
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@lonely
+    order: 10
+    texture: {fileID: 2800000, guid: 0b70b40d8b1860646a1daa7cba1414fd, type: 3}
+    headX: 0.5263515
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@noworries
+    order: 10
+    texture: {fileID: 2800000, guid: b0b1cd323ba0af44b88c741978bce674, type: 3}
+    headX: 0.50613666
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@noworries_open
+    order: 10
+    texture: {fileID: 2800000, guid: 949f2729d3b1ce64981b895522277e78, type: 3}
+    headX: 0.50613666
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@point
+    order: 10
+    texture: {fileID: 2800000, guid: b896b28c2bcf10f43a55e036bcbcf84f, type: 3}
+    headX: 0.50469273
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@point_open
+    order: 10
+    texture: {fileID: 2800000, guid: 922c607d39f05b54d911105340edb7f9, type: 3}
+    headX: 0.50469273
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@smile
+    order: 10
+    texture: {fileID: 2800000, guid: 47e071c8b0673544d93ab43bb2a82d6f, type: 3}
+    headX: 0.50613666
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@tell
+    order: 10
+    texture: {fileID: 2800000, guid: 53333e4b29b459541a3555e64b23fd5c, type: 3}
+    headX: 0.50613666
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@think
+    order: 10
+    texture: {fileID: 2800000, guid: be7baec4287bd85479fdc8411f4015ae, type: 3}
+    headX: 0.50613666
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@wave
+    order: 10
+    texture: {fileID: 2800000, guid: a1847eb9c2f7d6143aa3102d855ce9c2, type: 3}
+    headX: 0.5205758
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: austin
+    layer: 10_body@wave_open
+    order: 10
+    texture: {fileID: 2800000, guid: 2555ec361982df04c880d078d73e5b5b, type: 3}
+    headX: 0.517688
+    crop:
+      serializedVersion: 2
+      x: 0.006367522
+      y: 0
+      width: 0.9865527
+      height: 1
+  - kind: char
+    group: cathy
+    layer: 10_body@alone
+    order: 10
+    texture: {fileID: 2800000, guid: f95a6db0d57d36c419a32bedab682e13, type: 3}
+    headX: 0.6426117
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: char
+    group: cathy
+    layer: 10_body@default
+    order: 10
+    texture: {fileID: 2800000, guid: 52bd341ed3845154691f1554806c7484, type: 3}
+    headX: 0.6426117
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
       height: 1
   - kind: char
     group: chen
