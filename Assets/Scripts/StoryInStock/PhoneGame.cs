@@ -83,7 +83,7 @@ namespace StoryInStock
             if (k == "DEL") { if (typed.Length > 0) typed = typed.Substring(0, typed.Length - 1); }
             else if (k == "CALL") { call = true; return; }
             else if (typed.Length < 12) typed += k;
-            host.Tone(700f + k.GetHashCode() % 7 * 60f, 0f, 0.05f, 0.04f);
+            host.Tone(700f + k.GetHashCode() % 7 * 60f, 0f, 0.05f, 0.04f); Motion.Buzz(25);
             typedTx.text = Spaced(typed);
         }
 
@@ -127,11 +127,11 @@ namespace StoryInStock
                     while (!call) yield return null;
                     call = false;
                     if (typed == want) break;
-                    host.Tone(200f, 0f, 0.2f, 0.06f);
+                    host.Tone(200f, 0f, 0.2f, 0.06f); Motion.Buzz(90);
                     hintTx.text = "That number is not right. Look at the note.";
                     typed = ""; typedTx.text = "";
                 }
-                host.Tone(660f, 990f, 0.15f, 0.06f);
+                host.Tone(660f, 990f, 0.15f, 0.06f); Motion.Buzz(200);
                 yield return host.Wait(0.6f);
                 yield break;
             }
@@ -157,12 +157,12 @@ namespace StoryInStock
                 picked = -1;
                 while (picked < 0) yield return null;
                 if (picked == right) break;
-                host.Tone(200f, 0f, 0.2f, 0.06f);
+                host.Tone(200f, 0f, 0.2f, 0.06f); Motion.Buzz(90);
                 host.StartCoroutine(host.Shake((RectTransform)optionBtns[picked].transform));
                 hintTx.text = "Not that one. Look at the note again.";
             }
             optionBtns[right].GetComponent<Image>().color = UIKit.Leaf;
-            host.Tone(660f, 990f, 0.15f, 0.06f);
+            host.Tone(660f, 990f, 0.15f, 0.06f); Motion.Buzz(200);
             yield return host.Wait(0.7f);
             ClearOptions();
         }
@@ -233,7 +233,7 @@ namespace StoryInStock
             typedTx.text = "<size=48><b>" + right + " of " + number.Length + " digits right!</b></size>";
             hintTx.text = right > best ? "A new best!" : "Your best: " + best + " of " + number.Length;
             PlayerPrefs.SetInt("memory_best", Mathf.Max(best, right)); PlayerPrefs.SetInt("memory_last", right); PlayerPrefs.Save();
-            host.Tone(right == number.Length ? 660f : 440f, right == number.Length ? 990f : 0f, 0.2f, 0.05f);
+            host.Tone(right == number.Length ? 660f : 440f, right == number.Length ? 990f : 0f, 0.2f, 0.05f); Motion.Buzz(right == number.Length ? 250 : 60);
             Remember(number, typed);
             yield return host.Wait(3.5f);
             root.SetActive(false);
@@ -261,7 +261,7 @@ namespace StoryInStock
             Remember(number, typed);
             yield return host.Wait(1.6f);
             // ringing
-            for (int i = 0; i < 2; i++) { host.Tone(440f, 480f, 0.4f, 0.05f); voice.text = "Ring..."; yield return host.Wait(0.8f); }
+            for (int i = 0; i < 2; i++) { host.Tone(440f, 480f, 0.4f, 0.05f); Motion.Buzz(120); voice.text = "Ring..."; yield return host.Wait(0.8f); }
             root.SetActive(false);
         }
 

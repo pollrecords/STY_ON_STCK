@@ -95,6 +95,7 @@ namespace StoryInStock
                 if (l != null) l.enabled = false;
             }
             Place(0f);
+            if (GetComponent<ShelfDecor>() == null) gameObject.AddComponent<ShelfDecor>();   // new stock after each chapter
             foreach (var c in characters) c.Init();
             nextArrival = firstArrival;
         }

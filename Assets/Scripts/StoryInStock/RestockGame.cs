@@ -44,8 +44,10 @@ namespace StoryInStock
         bool started, ack;
         int placed;
 
-        static readonly string[] Names = { "SNACKS", "JARS", "BOXES" };
-        static readonly string[] Keys = { "snack", "jar", "box" };
+        // the left wall: snacks, jars, boxes. The cabinet behind the player (the intro): snacks, cakes, sweets.
+        readonly string[] Names = { "SNACKS", "JARS", "BOXES" };
+        readonly string[] Keys = { "snack", "jar", "box" };
+        readonly bool cabinet;
         static readonly string[] Cols = { "C8643F", "3F8F86", "8A6A4A" };
         static readonly Color ItemBg = new Color(1f, 0.96f, 0.88f, 0.96f);
         const float RowTop = 470f, RowH = 330f;
@@ -53,43 +55,47 @@ namespace StoryInStock
         public int Placed { get { return placed; } }
         public bool Complete { get { return placed >= 6; } }
 
-        public RestockGame(StoryGame host, Transform parent, StageLibrary lib)
+        public RestockGame(StoryGame host, Transform parent, StageLibrary lib, bool cabinet = false)
         {
             this.host = host;
-            products = lib != null && lib.restockProducts != null && lib.restockProducts.Length >= 6 ? lib.restockProducts : new Texture2D[6];
+            this.cabinet = cabinet;
+            var prod = lib == null ? null : cabinet ? lib.cabinetProducts : lib.restockProducts;
+            products = prod != null && prod.Length >= 6 ? prod : new Texture2D[6];
+            var wallTex = lib == null ? null : cabinet ? lib.cabinetWall : lib.restockWall;
+            if (cabinet) { Names = new[] { "SNACKS", "CAKES", "SWEETS" }; Keys = new[] { "cab_snack", "cab_cake", "cab_sweet" }; }
 
-            var rt = UIKit.Node("Restock", parent);
+            var rt = UIKit.Node(cabinet ? "RestockCabinet" : "Restock", parent);
             UIKit.Stretch(rt);
             root = rt.gameObject;
             var bg = root.AddComponent<Image>(); bg.color = UIKit.Hex("E9DCC8");
 
             // the painted left wall of the store, softened so the shelves and products read clearly
-            if (lib != null && lib.restockWall != null)
+            if (wallTex != null)
             {
                 var wall = UIKit.Node("Wall", rt); UIKit.Stretch(wall);
-                var raw = wall.gameObject.AddComponent<RawImage>(); raw.texture = lib.restockWall; raw.raycastTarget = false;
+                var raw = wall.gameObject.AddComponent<RawImage>(); raw.texture = wallTex; raw.raycastTarget = false;
                 var fit = wall.gameObject.AddComponent<AspectRatioFitter>();
                 fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-                fit.aspectRatio = lib.restockWall.width / (float)lib.restockWall.height;
+                fit.aspectRatio = wallTex.width / (float)wallTex.height;
                 var veil = UIKit.Box("Soften", rt, new Color(1f, 0.97f, 0.9f, 0.35f), false);
                 UIKit.Stretch(veil.rectTransform); veil.raycastTarget = false;
             }
 
-            // big, plain heading and instructions (leaves room for the back button, top right)
+            // big, plain heading and instructions, BELOW the A+ / voice / speed / pause buttons so nothing covers it
             var head = UIKit.Box("Heading", rt, new Color(1f, 0.98f, 0.93f, 0.95f));
-            UIKit.Place(head.rectTransform, 40, 40, 800, 250); head.raycastTarget = false;
-            var title = UIKit.Label(head.transform, "Title", "RESTOCK THE SHELVES", 64, UIKit.Ink);
-            UIKit.Place(title.rectTransform, 20, 14, 760, 84);
+            UIKit.Place(head.rectTransform, 40, 222, 1000, 236); head.raycastTarget = false;
+            var title = UIKit.Label(head.transform, "Title", cabinet ? "STOCK THE CABINET" : "RESTOCK THE SHELVES", 64, UIKit.Ink);
+            UIKit.Place(title.rectTransform, 20, 8, 960, 76);
             title.resizeTextForBestFit = true; title.resizeTextMinSize = 36; title.resizeTextMaxSize = 64; title.verticalOverflow = VerticalWrapMode.Truncate;
             countText = UIKit.Label(head.transform, "Count", "", 44, UIKit.Hex("8A4B2E"));
-            UIKit.Place(countText.rectTransform, 20, 96, 760, 56);
+            UIKit.Place(countText.rectTransform, 20, 82, 960, 52);
             tipText = UIKit.Label(head.transform, "Tip", "", 38, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
-            UIKit.Place(tipText.rectTransform, 20, 150, 760, 90);
+            UIKit.Place(tipText.rectTransform, 20, 134, 960, 94);
             tipText.resizeTextForBestFit = true; tipText.resizeTextMinSize = 28; tipText.resizeTextMaxSize = 38; tipText.verticalOverflow = VerticalWrapMode.Truncate;
             tipText.text = "Tap a product in the crate, then tap its shelf. Or drag it there.";
 
             // three shelves, top to bottom, each with its name and two places for products
-            var shelves = lib != null ? lib.restockShelves : null;
+            var shelves = lib == null ? null : cabinet ? lib.cabinetShelves : lib.restockShelves;
             for (int r = 0; r < 3; r++)
             {
                 float y = RowTop + r * RowH;
@@ -126,8 +132,16 @@ namespace StoryInStock
             }
             for (int i = 0; i < order.Count; i++) MakeItem(rt, order[i], i);
 
-            intro = MakeCard(rt, "YOUR SHELVES", "New stock has arrived. Put each product on the shelf with its name.", "START", delegate { started = true; });
-            done = MakeCard(rt, "SHELVES FULL!", "The shelves look lovely. Someone is waiting at the counter.", "GREET THE CUSTOMER", delegate { ack = true; });
+            if (cabinet)
+            {
+                intro = MakeCard(rt, "THE CABINET", "Now the cabinet behind you. Snacks, cakes and sweets: each on the shelf with its name.", "START", delegate { started = true; });
+                done = MakeCard(rt, "ALL STOCKED!", "Every shelf in the store is full. It looks like a real shop now.", "DONE", delegate { ack = true; });
+            }
+            else
+            {
+                intro = MakeCard(rt, "YOUR SHELVES", "New stock has arrived. Put each product on the shelf with its name.", "START", delegate { started = true; });
+                done = MakeCard(rt, "SHELVES FULL!", "The shelves look lovely. Someone is waiting at the counter.", "GREET THE CUSTOMER", delegate { ack = true; });
+            }
             intro.SetActive(false); done.SetActive(false);
             Refresh();
         }
@@ -242,7 +256,7 @@ namespace StoryInStock
             if (it.cat != s.cat)
             {
                 tipText.text = "That one goes on the " + Names[it.cat] + " shelf.";
-                host.Tone(200, 0, 0.2f, 0.06f);
+                host.Tone(200, 0, 0.2f, 0.06f); Motion.Buzz(110);   // not that shelf
                 host.StartCoroutine(host.Shake(s.rt));
                 return;
             }
@@ -254,7 +268,7 @@ namespace StoryInStock
             it.rt.gameObject.SetActive(false);
             selected = null;
             foreach (var i in items) i.bg.color = ItemBg;
-            host.Tone(660, 990, 0.16f, 0.06f);
+            host.Tone(660, 990, 0.16f, 0.06f); Motion.Buzz(40);    // it sits on the shelf
             tipText.text = placed >= 6 ? "Every shelf is full." : new[] { "Nice!", "Just right.", "Well done.", "That fits." }[placed % 4];
             Refresh();
         }
@@ -272,12 +286,22 @@ namespace StoryInStock
                 ? "Your friend shows you: put each product on the shelf with its name."
                 : "Tap a product in the crate, then tap its shelf. Or drag it there.";
             started = false; ack = false;
+            if (!cabinet)
+            {
+                // the intro (tutorial) goes on to the cabinet; later the customers are waiting
+                var tx = done.GetComponentsInChildren<Text>(true);
+                if (tx.Length >= 3)
+                {
+                    tx[1].text = mode == "tutorial" ? "The shelves look lovely. Now the cabinet behind you." : "The shelves look lovely. Someone is waiting at the counter.";
+                    tx[2].text = mode == "tutorial" ? "NEXT" : "GREET THE CUSTOMER";
+                }
+            }
             intro.SetActive(true);
             while (!started) yield return null;
             intro.SetActive(false);
             while (!Complete) yield return null;
             yield return host.Wait(0.6f);
-            host.Tone(880, 1320, 0.5f, 0.08f);
+            host.Tone(880, 1320, 0.5f, 0.08f); Motion.Buzz(350);
             done.SetActive(true);
             while (!ack) yield return null;
             done.SetActive(false);

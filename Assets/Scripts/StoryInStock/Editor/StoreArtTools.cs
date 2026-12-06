@@ -172,7 +172,8 @@ namespace StoryInStock.EditorTools
         }
 
         /// <summary>Gives the restock game the store's own left wall, shelves and products.</summary>
-        static void RestockArt()
+        [MenuItem("Story in Stock/Store/Refresh Restock Art")]
+        public static void RestockArt()
         {
             var lib = AssetDatabase.LoadAssetAtPath<StageLibrary>(StageTools.LibPath);
             if (lib == null) return;
@@ -180,6 +181,11 @@ namespace StoryInStock.EditorTools
             lib.restockWall = T("Left/Wall");
             lib.restockShelves = new[] { T("Left/Shelf High"), T("Left/Shelf Low"), T("Left/Floor Board") };
             lib.restockProducts = new[] { T("Back/Snack 1"), T("Back/Snack 4"), T("Counter/Jar Pink"), T("Counter/Jar Teal"), T("Left/Box"), T("Left/Glass Box") };
+            // the cabinet behind the player (right wall), stocked in the intro
+            System.Func<string, Texture2D> R = f => AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/ShelfItems/" + f + ".png");
+            lib.cabinetWall = T("Right/Wall");
+            lib.cabinetShelves = new[] { T("Right/Cabinet Shelf 1"), T("Right/Cabinet Shelf 2"), T("Right/Cabinet Shelf 3") };
+            lib.cabinetProducts = new[] { T("Back/Snack 2"), T("Back/Snack 5"), R("pineapple_cake"), R("sun_cake"), R("nougat"), R("butter_cookies") };
             EditorUtility.SetDirty(lib);
             AssetDatabase.SaveAssets();
         }

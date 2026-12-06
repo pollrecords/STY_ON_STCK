@@ -20,9 +20,9 @@ namespace StoryInStock
         public static StageView Current;
 
         public static readonly string[] LightNames = { "day", "rainy", "dusk", "night", "warm", "cold", "sad", "memory", "tense", "dark", "spot", "off", "flash" };
-        public static readonly string[] CamNames = { "wide", "medium", "close", "knees", "torso", "chest", "face", "eyes", "hands", "pushin", "pullout", "panleft", "panright", "panup", "pandown", "shake", "handheld", "auto", "reset" };
+        public static readonly string[] CamNames = { "wide", "medium", "close", "knees", "torso", "chest", "face", "eyes", "hands", "pushin", "pullout", "panleft", "panright", "panup", "pandown", "shake", "handheld", "auto", "reset", "level", "low", "to" };
         public static readonly string[] SlotNames = { "farleft", "left", "center", "right", "farright" };
-        public static readonly string[] FxNames = { "off", "rain", "dust" };
+        public static readonly string[] FxNames = { "off", "rain", "dust", "glint" };
 
         // ------------------------------------------------------------------ state
         class Actor
@@ -34,6 +34,8 @@ namespace StoryInStock
             public List<string> bases = new List<string>();
             public List<string> variants = new List<string>();
             public float x, tx, a, ta = 1f, dim = 1f, tdim = 1f, mouthT;
+            public float hNow, hTarget, aspect = 0.38f;    // height on stage (a new size in @cast grows/shrinks smoothly)
+            public float lift, tlift;                       // standing higher than the floor (a cat on the counter: up420)
             public bool leaving, talking, mouthOpen, flip;
             public float headX = 0.5f;
             public string shown = "";                       // the pose on screen (a new one melts in)
@@ -47,13 +49,17 @@ namespace StoryInStock
             public CanvasGroup cg;
             public List<RectTransform> layers = new List<RectTransform>();
             public List<float> depth = new List<float>();
+            public List<string> names = new List<string>();   // layers named ...water / ...rail / ...boat / ...cloud move by themselves
             public float fadeT, fadeDur;
+            public RectTransform fg; public CanvasGroup fgCg;   // layers 90-99: drawn IN FRONT of the people (a hand, a railing)
+            public void Kill() { UnityEngine.Object.Destroy(rt.gameObject); if (fg != null) UnityEngine.Object.Destroy(fg.gameObject); }
+            public void Alpha(float a) { cg.alpha = a; if (fgCg != null) fgCg.alpha = a; }
         }
 
         class Particle { public RectTransform rt; public float x, y, speed, drift, phase; }
 
         StageLibrary lib;
-        RectTransform root, world, bgRoot, castRoot, fxRoot;
+        RectTransform root, world, bgRoot, castRoot, fgRoot, fxRoot;
         Image accent, vigImg, lightImg, flashImg, barTop, barBot;
         Image cover, lidTop, lidBot; string coverKind = ""; float coverK; int coverDir, coverHold; // transitions (@trans)
         Color accentColor = new Color(0.949f, 0.568f, 0.494f);
@@ -84,6 +90,13 @@ namespace StoryInStock
         string fxMode = "off";
 
         static Sprite vigSprite;
+        float rock;   // how far the boat is rocking right now (people on board rock with it)
+
+        // the player's own hands in front of the camera (@hands up|hold|give|down): they do not zoom with the camera
+        RawImage handsImg; float handsY = -700f, handsTY = -700f, handsGive, handsScale = 1f; bool handsHolding;
+        /// <summary>Holding a cat: how much of its body (px on screen) sits inside the hands.</summary>
+        public static float HoldDepth = 170f;
+        const float HandsOff = -700f, HandsUp = 0f, HandsHold = 250f;
 
         // ------------------------------------------------------------------ build
         public static StageView Build(RectTransform art, StageLibrary library, Color accentCol)
@@ -109,6 +122,13 @@ namespace StoryInStock
             bgRoot = UIKit.Node("Backgrounds", world); UIKit.Stretch(bgRoot);
             accent = UIKit.Box("Tint", world, Color.clear, false); UIKit.Stretch(accent.rectTransform); accent.raycastTarget = false;
             castRoot = UIKit.Node("Cast", world); UIKit.Stretch(castRoot);
+            fgRoot = UIKit.Node("Foreground", world); UIKit.Stretch(fgRoot);
+
+            var hands = UIKit.Node("Hands", root);
+            hands.anchorMin = hands.anchorMax = hands.pivot = new Vector2(0.5f, 0f);
+            hands.sizeDelta = new Vector2(W, H); hands.anchoredPosition = new Vector2(0f, HandsOff);
+            handsImg = hands.gameObject.AddComponent<RawImage>(); handsImg.raycastTarget = false;
+            handsImg.texture = Resources.Load<Texture2D>("Hands/hands"); handsImg.enabled = false;
 
             fxRoot = UIKit.Node("Fx", root); UIKit.Stretch(fxRoot);
 
@@ -160,6 +180,7 @@ namespace StoryInStock
             {
                 case "C": return "chen";
                 case "K": case "L": return "cathy";
+                case "X": return "woman";
                 case "N": return "snow";
                 case "B": return "friend";
                 case "A": return "austin";
@@ -256,6 +277,7 @@ namespace StoryInStock
             camLocked = false; autoCam = true;
             tintAmt = lib.accentTint; SetAccent(accentColor);
             lastSpeaker = null;
+            handsY = handsTY = HandsOff; handsGive = 0f; handsHolding = false;
         }
 
         // ------------------------------------------------------------------ commands
@@ -303,6 +325,19 @@ namespace StoryInStock
                 case "light": LightCmd(args); break;
                 case "cam": CamCmd(args); break;
                 case "fx": SetFx(args.ToLowerInvariant()); break;
+                case "hands":
+                {
+                    // @hands up (rest at the bottom)  hold (raised, holding something)  give (reach forward, then back)  down/off
+                    string a0 = t.Length > 0 ? t[0].ToLowerInvariant() : "up";
+                    float s0 = -1f; if (t.Length > 1) P(t[1], ref s0);
+                    handsHolding = a0 == "hold";
+                    if (a0 == "hold") { handsTY = HandsHold; Motion.Buzz(50); }   // taking hold of something
+                    else if (a0 == "give") { handsTY = HandsUp; handsGive = 1f; Motion.Buzz(40); }
+                    else if (a0 == "down" || a0 == "off") handsTY = HandsOff;
+                    else handsTY = HandsUp;
+                    if (s0 == 0f) handsY = handsTY;
+                    break;
+                }
                 case "bars":
                 {
                     string a0 = t.Length > 0 ? t[0].ToLowerInvariant() : "on";
@@ -352,10 +387,10 @@ namespace StoryInStock
             if (n == bgName && bgSets.Count > 0) return;
             bgName = n;
             var set = MakeBg(n);
-            if (secs > 0.01f && bgSets.Count > 0) { set.cg.alpha = 0f; set.fadeT = 0f; set.fadeDur = secs; }
+            if (secs > 0.01f && bgSets.Count > 0) { set.Alpha(0f); set.fadeT = 0f; set.fadeDur = secs; }
             else
             {
-                foreach (var o in bgSets) Destroy(o.rt.gameObject);
+                foreach (var o in bgSets) o.Kill();
                 bgSets.Clear();
             }
             bgSets.Add(set);
@@ -377,13 +412,19 @@ namespace StoryInStock
             for (int i = 0; i < list.Count; i++)
             {
                 var e = list[i];
-                var node = UIKit.Node(e.layer, rt);
+                bool front = e.layer.Length > 0 && e.layer[0] == '9';
+                if (front && set.fg == null)
+                {
+                    set.fg = UIKit.Node("Fg_" + name, fgRoot); UIKit.Stretch(set.fg);
+                    set.fgCg = set.fg.gameObject.AddComponent<CanvasGroup>(); set.fgCg.blocksRaycasts = false;
+                }
+                var node = UIKit.Node(e.layer, front ? set.fg : rt);
                 node.anchorMin = node.anchorMax = node.pivot = new Vector2(0.5f, 0.5f);
                 node.sizeDelta = new Vector2(W * Over, H * Over);
                 node.anchoredPosition = Vector2.zero;
                 var ri = node.gameObject.AddComponent<RawImage>();
                 ri.texture = e.texture; ri.uvRect = Cover(e.texture, e.crop); ri.raycastTarget = false;
-                set.layers.Add(node);
+                set.layers.Add(node); set.names.Add(e.layer.ToLowerInvariant());
                 set.depth.Add(list.Count > 1 ? i / (float)(list.Count - 1) : 0f);
             }
             return set;
@@ -450,18 +491,20 @@ namespace StoryInStock
             a.tx = a.x + (a.x < -1f ? -90f : (a.x > 1f ? 90f : 0f));
         }
 
-        // p = { key, slot, extras... } extras: a number = size, "flip" = mirror, anything else = pose name
+        // p = { key, slot, extras... } extras: a number = size, "flip" = mirror, "up420" = stands 420 higher (on the counter,
+        // "up0" = back on the floor), anything else = pose name
         void Enter(string[] p)
         {
             string key = StageLibrary.Norm(p[0]);
             if (key == "" || key == "none") return;
             string slot = p.Length > 1 && p[1].Length > 0 ? p[1] : "center";
-            float scale = 1f; bool flip = false; string pose = null;
+            float scale = 1f; bool flip = false, sized = false, lifted = false; string pose = null; float lift = 0f;
             for (int i = 2; i < p.Length; i++)
             {
                 string e = p[i].ToLowerInvariant(); float f = 1f;
                 if (e == "flip") flip = true;
-                else if (P(e, ref f)) scale = f;
+                else if (e.StartsWith("up") && e.Length > 2 && P(e.Substring(2), ref f)) { lift = f; lifted = true; }   // up-300 = lower (behind a boat's edge)
+                else if (P(e, ref f)) { scale = f; sized = true; }
                 else pose = e;
             }
             float x = SlotX(slot);
@@ -470,12 +513,16 @@ namespace StoryInStock
             {
                 a.tx = x; a.ta = 1f; if (pose != null) a.pose = pose;
                 if (flip) a.flip = true;
+                if (lifted) a.tlift = lift;
+                if (sized) a.hTarget = lib.actorHeight * scale;
                 RefreshLayers(a);
                 return;
             }
             a = MakeActor(key, scale);
             a.flip = flip; if (pose != null) a.pose = pose;
             a.tx = x; a.x = x + (x < -1f ? -90f : (x > 1f ? 90f : 0f)); a.a = 0f; a.ta = 1f;
+            if (lift > 0f) { a.tlift = lift; a.lift = -250f; }
+            else if (lifted) a.tlift = a.lift = lift;   // up onto something: it jumps up from below
             actors.Add(a);
             RefreshLayers(a);
         }
@@ -495,6 +542,7 @@ namespace StoryInStock
                 w = h * ((e0.texture.width * c.width) / (e0.texture.height * c.height));
             }
             rt.sizeDelta = new Vector2(w, h);
+            a.hNow = a.hTarget = h; a.aspect = w / h;
             foreach (var e in list) if (e == list[0] || e.layer.EndsWith("@default")) a.headX = e.headX;
             if (list.Count == 0)
             {
@@ -652,14 +700,14 @@ namespace StoryInStock
         /// Frames a person by their body and stays there. No seconds = a cut. 'part' = which part of the body (0 = top of the
         /// head, 1 = feet) sits at 'at' (0 = top of the screen, 1 = bottom), so faces stay clear of the buttons and subtitles.
         /// </summary>
-        void Frame(string key, float z, float part, float at, float secs)
+        void Frame(string key, float z, float part, float at, float secs, bool body = false)
         {
             Actor a = key.Length > 0 ? Find(StageLibrary.Norm(key)) : null;
             if (a == null && lastSpeaker != null) a = Find(lastSpeaker);
             if (a == null) foreach (var x in actors) if (!x.leaving) { a = x; break; }
             if (a == null) { CamTo(1f, 0f, 0f, 0f); return; }
-            float px = a.tx + (a.headX - 0.5f) * a.rt.sizeDelta.x * (a.flip ? -1f : 1f);
-            float py = lib.footY + a.rt.sizeDelta.y * (1f - part) - H * 0.5f;
+            float px = body ? a.tx : a.tx + (a.headX - 0.5f) * a.hTarget * a.aspect * (a.flip ? -1f : 1f);
+            float py = lib.footY + a.tlift + a.hTarget * (1f - part) - H * 0.5f;
             float room = Mathf.Max(0.01f, z - 1f) * 0.5f;
             float nx = Mathf.Clamp(px * z / (room * W), -1f, 1f), ny = Mathf.Clamp((py * z - H * (0.5f - at)) / (room * H), -1f, 1f);
             CamTo(z, nx, ny, Mathf.Max(0f, secs));
@@ -671,7 +719,7 @@ namespace StoryInStock
         {
             foreach (var a in actors)
             {
-                a.x = a.tx; a.a = a.ta; a.pop = 0f; a.dim = a.tdim;
+                a.x = a.tx; a.a = a.ta; a.pop = 0f; a.dim = a.tdim; a.lift = a.tlift; a.hNow = a.hTarget; a.rt.sizeDelta = new Vector2(a.hNow * a.aspect, a.hNow);
                 for (int i = 0; i < a.imgs.Count; i++) if (a.fade[i] < 1f) { a.fade[i] = 0f; a.imgs[i].enabled = false; }
             }
         }
@@ -698,9 +746,19 @@ namespace StoryInStock
                 case "handheld": hand = off ? 0f : 5f; return;
                 case "shake":
                     shakeAmp = 26f; shakeDecay = 26f / Mathf.Max(0.1f, secs < 0 ? 0.6f : secs);
+                    Motion.Buzz((long)(Mathf.Clamp(secs < 0 ? 0.6f : secs, 0.15f, 1f) * 400f));   // a shake you feel
                     return;
             }
             camLocked = true;
+            if (preset == "to")
+            {
+                // @cam to x y zoom [secs]: any spot of the picture. x: -1 left edge .. 1 right edge, y: -1 bottom .. 1 top
+                // (as far as that zoom lets the camera go), zoom: 1 = whole picture, 2 = twice as close.
+                float[] v = { 0f, 0f, 1.5f, 2f }; int n = 0;
+                for (int i = 1; i < t.Length && n < 4; i++) { float f = 0f; if (P(t[i], ref f)) v[n++] = f; }
+                CamTo(Mathf.Clamp(v[2], 1f, 5f), Mathf.Clamp(v[0], -1f, 1f), Mathf.Clamp(v[1], -1f, 1f), n >= 4 ? v[3] : 2f);
+                return;
+            }
             switch (preset)
             {
                 case "wide":
@@ -712,6 +770,9 @@ namespace StoryInStock
                 case "face": Frame(focus, 3.1f, 0.065f, 0.31f, secs); break;
                 case "eyes": Frame(focus, 4f, 0.065f, 0.36f, secs); break;
                 case "hands": Frame(focus, 2.7f, 0.36f, 0.42f, secs); break;
+                // down at their level (a cat): the middle of them in the middle of the screen, as if you crouched
+                case "level":
+                case "low": Frame(focus, 1.6f, 0.5f, 0.52f, secs, true); break;
                 case "medium": CamTo(1.15f, fxv, 0.2f, secs < 0 ? 1.2f : secs); break;
                 case "close": CamTo(1.4f, fxv, 0.55f, secs < 0 ? 1.2f : secs); break;
                 case "pushin": CamTo(Mathf.Min(zoom + 0.2f, 1.6f), focus.Length > 0 ? fxv : fx, Mathf.Max(fy, 0.25f), secs < 0 ? 6f : secs); break;
@@ -725,6 +786,10 @@ namespace StoryInStock
                     break;
             }
         }
+
+        Vector2 ShakeOffset() { return shakeAmp > 0.01f ? new Vector2(Noise(time * 35f, 1f), Noise(time * 35f, 7f)) * shakeAmp : Vector2.zero; }
+
+        static bool Critter(string key) { return key == "snow" || key == "cat"; }
 
         static float Noise(float x, float y) { return (Mathf.PerlinNoise(x, y) - 0.5f) * 2f; }
 
@@ -746,9 +811,18 @@ namespace StoryInStock
             world.anchoredPosition = p;
             world.localScale = new Vector3(zoom, zoom, 1f);
             world.localRotation = Quaternion.Euler(0f, 0f, rot);
+            rock = 0f;
             foreach (var s in bgSets)
                 for (int i = 0; i < s.layers.Count; i++)
-                    s.layers[i].anchoredPosition = new Vector2(-fx * s.depth[i] * 40f, -fy * s.depth[i] * 20f);
+                {
+                    // living layers: water drifts and swells, a boat's edge rocks, clouds slide
+                    var extra = Vector2.zero; float r = 0f; string n = s.names[i];
+                    if (n.Contains("water")) extra = new Vector2(Mathf.Sin(time * 0.35f) * 16f, Mathf.Sin(time * 0.8f) * 5f);
+                    else if (n.Contains("rail") || n.Contains("boat")) { rock = Mathf.Sin(time * 1.1f) * 10f; extra = new Vector2(0f, rock); r = Mathf.Sin(time * 0.75f) * 1.2f; }
+                    else if (n.Contains("cloud")) extra = new Vector2(Mathf.Repeat(time * 6f, 80f) - 40f, 0f);
+                    s.layers[i].anchoredPosition = new Vector2(-fx * s.depth[i] * 40f, -fy * s.depth[i] * 20f) + extra;
+                    s.layers[i].localEulerAngles = new Vector3(0f, 0f, r);
+                }
         }
 
         // ------------------------------------------------------------------ fx
@@ -759,8 +833,8 @@ namespace StoryInStock
             foreach (var p in parts) Destroy(p.rt.gameObject);
             parts.Clear();
             fxMode = mode;
-            if (mode != "rain" && mode != "dust") { fxMode = "off"; return; }
-            int n = mode == "rain" ? 46 : 26;
+            if (mode != "rain" && mode != "dust" && mode != "glint") { fxMode = "off"; return; }
+            int n = mode == "rain" ? 46 : mode == "glint" ? 34 : 26;
             for (int i = 0; i < n; i++)
             {
                 bool rain = mode == "rain";
@@ -779,6 +853,14 @@ namespace StoryInStock
                     rt.sizeDelta = new Vector2(3f, UnityEngine.Random.Range(70f, 120f));
                     rt.localRotation = Quaternion.Euler(0, 0, 10f);
                 }
+                else if (mode == "glint")
+                {
+                    // sun sparkles on the water: they sit low on the screen, drift slowly and twinkle
+                    pa.y = UnityEngine.Random.Range(H * 0.58f, H * 0.8f); pa.speed = 0f; pa.drift = UnityEngine.Random.Range(-10f, 10f);
+                    im.color = new Color(1f, 1f, 0.95f, 0f);
+                    float s = UnityEngine.Random.Range(6f, 14f);
+                    rt.sizeDelta = new Vector2(s * 2.2f, s * 0.6f);
+                }
                 else
                 {
                     pa.speed = -UnityEngine.Random.Range(14f, 40f); pa.drift = 0f;
@@ -793,6 +875,17 @@ namespace StoryInStock
         {
             if (fxMode == "off") return;
             bool rain = fxMode == "rain";
+            if (fxMode == "glint")
+            {
+                foreach (var p in parts)
+                {
+                    p.x += p.drift * dt; if (p.x < -20f) p.x += W + 40f; if (p.x > W + 20f) p.x -= W + 40f;
+                    float tw = Mathf.Max(0f, Mathf.Sin(time * 1.7f + p.phase * 3f));
+                    var im = p.rt.GetComponent<Image>(); im.color = new Color(1f, 1f, 0.95f, tw * tw * 0.8f);
+                    p.rt.anchoredPosition = new Vector2(p.x, -p.y + rock * 0.4f);
+                }
+                return;
+            }
             foreach (var p in parts)
             {
                 p.y += p.speed * dt;
@@ -847,11 +940,11 @@ namespace StoryInStock
                 var s = bgSets[i];
                 if (s.fadeDur <= 0f) continue;
                 s.fadeT += dt;
-                s.cg.alpha = Mathf.Clamp01(s.fadeT / s.fadeDur);
+                s.Alpha(Mathf.Clamp01(s.fadeT / s.fadeDur));
                 if (s.fadeT >= s.fadeDur)
                 {
-                    s.fadeDur = 0f; s.cg.alpha = 1f;
-                    for (int j = i - 1; j >= 0; j--) { Destroy(bgSets[j].rt.gameObject); bgSets.RemoveAt(j); }
+                    s.fadeDur = 0f; s.Alpha(1f);
+                    for (int j = i - 1; j >= 0; j--) { bgSets[j].Kill(); bgSets.RemoveAt(j); }
                     break;
                 }
             }
@@ -860,6 +953,8 @@ namespace StoryInStock
             {
                 var a = actors[i];
                 a.x = Mathf.Lerp(a.x, a.tx, 1f - Mathf.Exp(-7f * dt));
+                a.lift = Mathf.Lerp(a.lift, a.tlift, 1f - Mathf.Exp(-6f * dt));
+                if (Mathf.Abs(a.hNow - a.hTarget) > 0.5f) { a.hNow = Mathf.Lerp(a.hNow, a.hTarget, 1f - Mathf.Exp(-5f * dt)); a.rt.sizeDelta = new Vector2(a.hNow * a.aspect, a.hNow); }
                 a.a = Mathf.MoveTowards(a.a, a.ta, dt * 2.2f);
                 a.dim = Mathf.Lerp(a.dim, a.tdim, 1f - Mathf.Exp(-8f * dt));
                 if (a.leaving && a.a <= 0.001f) { Destroy(a.rt.gameObject); actors.RemoveAt(i); continue; }
@@ -875,11 +970,24 @@ namespace StoryInStock
                 float shift = Mathf.Sin(time * 0.45f + i * 2.3f) * 6f;
                 float calm = 1f / (zoom * zoom); // close up, the same sway would swing the face around: hold still like an actor
                 bob *= calm; sway *= calm; shift *= calm;
+                if (Critter(a.key))
+                {
+                    // an animal never stands still: quick breaths, little hops while it moves, a head tilt, a stretch when it meows
+                    float c2 = 1f / zoom;
+                    breathe = 1f + Mathf.Sin(time * 3.2f + i) * 0.022f;
+                    float moving = Mathf.Clamp01((Mathf.Abs(a.x - a.tx) + Mathf.Abs(a.lift - a.tlift)) / 40f);
+                    bob = Mathf.Abs(Mathf.Sin(time * 12f)) * 34f * moving;
+                    float hopClock = Mathf.Repeat(time + i * 1.3f, 4.6f);                 // every few seconds a small hop
+                    if (hopClock < 0.35f) bob += Mathf.Sin(hopClock / 0.35f * Mathf.PI) * 16f * c2;
+                    sway = Mathf.Sin(time * 0.9f + i) * 3.2f * c2 + Noise(time * 0.5f, i + 21f) * 2.5f * c2;
+                    shift = Noise(time * 0.35f, i + 4f) * 10f * c2;
+                    if (a.talking) bob += Mathf.Abs(Mathf.Sin(time * 7f)) * 10f;   // a meow: little lifts of the head
+                }
                 float lean = a.talking ? 1f + 0.012f * calm : 1f;
-                a.rt.anchoredPosition = new Vector2(a.x + shift, lib.footY + bob - (1f - a.a) * 30f);
+                a.rt.anchoredPosition = new Vector2(a.x + shift, lib.footY + a.lift + bob + rock * 0.7f - (1f - a.a) * 30f);
                 a.rt.localEulerAngles = new Vector3(0f, 0f, sway + (a.talking ? Mathf.Sin(time * 3.1f) * 0.6f * calm : 0f));
                 a.pop = Mathf.MoveTowards(a.pop, 0f, dt * 2.5f);
-                lean += Mathf.Sin(a.pop * Mathf.PI) * 0.018f;
+                lean += Mathf.Sin(a.pop * Mathf.PI) * (Critter(a.key) ? 0.06f : 0.018f);
                 a.rt.localScale = new Vector3((a.flip ? -1f : 1f) * lean, breathe * lean, 1f);
                 a.cg.alpha = a.a;
                 var col = new Color(a.dim, a.dim, a.dim, 1f);
@@ -894,7 +1002,41 @@ namespace StoryInStock
                 }
             }
 
+            UpdateHands(dt);
             UpdateFx(dt);
+        }
+
+        void UpdateHands(float dt)
+        {
+            if (handsImg.texture == null) return;
+            if (handsHolding)
+            {
+                // cradle the animal: the hands come up to it, so its lower body sits inside them
+                foreach (var a in actors)
+                {
+                    if (a.leaving || !Critter(a.key)) continue;
+                    float local = lib.footY + a.lift - H * 0.5f;                       // its feet, from the middle (y up)
+                    float onScreen = world.anchoredPosition.y + local * zoom;         // after the camera
+                    float feetFromTop = H * 0.5f - onScreen;
+                    float handsTop = feetFromTop - HoldDepth;                         // the hands reach over its lower body
+                    handsTY = Mathf.Clamp((H - 410f) - handsTop, 0f, 700f);
+                    break;
+                }
+            }
+            handsY = Mathf.Lerp(handsY, handsTY, 1f - Mathf.Exp(-5f * dt * StoryGame.PlaySpeed));
+            float reach = 0f;
+            if (handsGive > 0f)
+            {
+                handsGive = Mathf.MoveTowards(handsGive, 0f, dt * 0.8f * StoryGame.PlaySpeed);
+                reach = Mathf.Sin((1f - handsGive) * Mathf.PI);   // forward and back
+            }
+            handsImg.enabled = handsY > HandsOff + 20f;
+            if (!handsImg.enabled) return;
+            float bob = Mathf.Sin(time * 1.6f) * 7f + Noise(time * 0.6f, 11f) * 5f;
+            var rt = handsImg.rectTransform;
+            rt.anchoredPosition = new Vector2(Noise(time * 0.4f, 13f) * 8f, handsY + bob + reach * 180f) + ShakeOffset() * 0.5f;
+            handsScale = 1f + reach * 0.18f;
+            rt.localScale = new Vector3(handsScale, handsScale, 1f);
         }
     }
 }

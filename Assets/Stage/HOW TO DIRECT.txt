@@ -91,10 +91,44 @@ from the same text file: Assets/Resources/Story/chapter1.txt
    @pose cathy sad                 change expression (needs a layer named ...@sad)
    places: farleft  left  center  right  farright   (or a number like -200)
    extras after the place:  cathy:left:flip (mirror)   cathy:left:0.8 (smaller)   cathy:left:sad (pose)
+                            snow:center:0.3:up130 (raised 130 px: standing ON the counter desk;
+                            up330 = held up in the hands; someone new with upNNN jumps up into place)
+                            austin:center:up-330 (LOWER: standing inside the boat, its edge in front of his legs;
+                            up0 puts someone back on the floor)
+   Instead of making someone pop in or out, move the CAMERA to them:
+       @cam medium snow 1.5      glides over to the cat in 1.5 s
+       @cam level snow 2         goes DOWN to the cat's height (as if you crouch), the cat in the middle
+   YOUR OWN HANDS in front of the camera (Assets/Resources/Hands/hands.png):
+       @hands up      raise them a little (reaching for something)
+       @hands hold    raised: holding the cat, the money, the piece of erhu
+       @hands give    reach forward and back (giving the phone, the paper)
+       @hands down    put them away (add 0 to do it instantly: @hands down 0)
+   The new size of someone already on stage (snow:center:0.36) now grows/shrinks smoothly.
+   The cat (snow) moves on its own: quick breaths, little hops when it moves, a head tilt,
+   small head lifts when it meows (StageView.cs, look for Critter).
+   Layers whose number starts with 9 (like 90_hand.png) are drawn IN FRONT of the people
+   (a hand, the counter edge...). Backgrounds made this way:
+       counter     the shop counter seen from behind it (50_desk = the desk at the bottom)
+       flashback   the street of the memory + 90_hand in front
+       memory      the softer memory street
+       posters     the intro's poster board in the rain: 00_wall (painted wall and board),
+                   20_posters (the five posters + the HELP WANTED notice at the end), 90_rail
+       shelves     the restock wall, rendered from the store (Store > VIEW 2)
+       cabinet     the cabinet behind the player (Store > VIEW 5)
+       doorway     the shop's back wall with the door (Store > VIEW 4)
+       boat        Austin's lake (00_lake), moving water (10_water) and the boat's edge in front (90_rail)
+   Layers come alive by their NAME: "water" drifts and bobs, "rail" / "boat" rock the boat
+   (the people rock with it), "cloud" slides slowly.  @fx glint = sparkles on the water.
+   When the hands hold the cat they line up under its feet by themselves
+   (StageView.HoldDepth = how deep the cat sits in the hands).
+   The woman in the memories (speaker X): Characters/woman, poses default (blurred),
+   faded (very blurred, a far memory), clear, cat (holding a blurry Snow).
 
  LIGHT                                 (secs optional, default 1.2)
    @light day | rainy | dusk | night | warm | cold | sad | memory | tense | dark | spot
    @light off
+ THE PLAYER IS NEVER SEEN: everything is through their eyes. Show them with @hands only
+ (e.g. @hands hold + @prop helpwanted = taking the notice off the board).
    @light flash            quick white flash (lightning, camera flash)   @light flash 0.6
    @light #335577 0.4 3    your own colour, strength 0 to 1, over 3 seconds
 
@@ -107,11 +141,13 @@ from the same text file: Assets/Resources/Story/chapter1.txt
    @cam panleft / panright / panup / pandown 6
    @cam shake 0.8           impact / shock
    @cam handheld            gentle hand-held wobble      @cam handheld off
+   @cam to 1 -0.28 2.3 2.5  aim ANYWHERE: x (-1 left .. 1 right), y (-1 bottom .. 1 top), zoom
+                            (1 = whole picture), seconds. The intro uses it to find the HELP WANTED notice.
    @cam auto                give control back to the automatic speaker camera
    (Using any @cam move switches the automatic camera off until you write @cam auto.)
 
  EFFECTS
-   @fx rain | dust | off
+   @fx rain | dust | glint | off
    @bars on | off           cinematic black bars top and bottom
    @tint 0.3                strength of the pink / blue wash over the background
    @tint off                when your real coloured art arrives, turn the wash off

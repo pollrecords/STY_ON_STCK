@@ -21,6 +21,9 @@
 //    @bg name [secs]   @cast chen:right cathy:left   @enter chen right   @exit chen   @pose chen sad
 //    @light rainy|dusk|night|warm|sad|dark|flash|#RRGGBB 0.4 [secs]   @cam wide|medium|close|pushin|pullout|panleft|panright|shake|handheld [actor] [secs]
 //    @cam knees|torso|chest|face|eyes|hands chen     CUTS to that part of the person and stays there (add seconds to glide instead)
+//    @cam level snow 1.5   the camera goes DOWN to the cat's height (as if you crouch), the cat in the middle
+//    @hands up|hold|give|down   your own hands in front of the camera (Resources/Hands/hands.png): hold = holding
+//             something (the cat), give = reach forward and back (giving the phone), down = put away
 //    @trans dip|white|wipe|blink     covers the picture; the lines right after it change the shot, then it opens by itself
 //    @fx rain|dust|off   @bars on|off   @tint 0.3|off   @auto on|off
 //  Missing art/audio/video shows a placeholder card, so you can test the flow before the assets exist.
@@ -28,26 +31,52 @@
 // =====================================================================
 
 // ---------------------------------------------------------------- INTRODUCTION
-// The intro is a 2.5D cinematic scene: Assets/Cinematics/Intro/Cine_intro.unity
-// The friend scenes are cinematics in the painted store: Assets/Cinematics/Friend/Cine_friend.unity and Cine_friend_leaving.unity
-// Its camera moves, lights and captions are edited in its Timeline (see Assets/Cinematics/HOW TO EDIT CINEMATICS.txt).
+// Always the player's own eyes: the player is never seen, only their hands.
+// The poster board: Stage/Backgrounds/posters (00_wall, 20_posters with the HELP WANTED notice at the end, 90_rail).
+// @cam to x y zoom secs aims anywhere: x -1 left .. 1 right, y -1 bottom .. 1 top, zoom 1 = the whole picture.
 @music erhu
-@cinematic intro
-@cinematic friend
+@shot posters | none | rainy | to -0.6 0.7 1.3 0
+@fx rain
+@bars on
+(It is a rainy, gloomy day. You walk past a board of posters...)
+@cam to 0.4 0.2 1.35 6
+(...and suddenly stop at the end of it.)
+@cam to 1 -0.28 2.3 2.5
+(A handwritten notice: "HELP WANTED. Before you successfully remember yourself, you can try to help others remember themselves. This is your chance for a fresh start.")
+P: Could it be time?
+@hands up
+@hands hold
+@prop helpwanted
+(You take the notice off the board.)
+@prop off
+@hands down
+@trans dip
+// the friend is only heard (off-screen): everything happens at the shelves
 @scene salmon Introduction|THE LAST BOX
-@shot store | friend:center | day | wide
+@shot shelves | none | day | wide 0
 @fx off
 @bars off
+@hands hold
 P: I think it's the last box. Thanks for all the help.
+@hands down
 B: Don't mention it. Happy to help.
 P: Hey, would it be okay if you can tell me how to sort these new snacks again?
 B: Of course, here I'll explain it to you.
 @restock tutorial
 @task done 0
+@shot shelves | none | day | wide 0
 B: So, that's the better way to do it.
+B: The cabinet behind you is still empty. Let's fill that one too.
+@cam panright 0.7
+@trans wipe
+@shot cabinet | none | day | wide 0
+@restock cabinet
+@shot cabinet | none | warm | pushin 4
+B: Look at that. Now it really looks like a shop.
 P: Thanks. I appreciate it, old friend. I will miss your help.
 B: I will miss you too. Hope this new neighborhood treats you well.
-@cinematic friend_leaving
+(Your friend waves from the door and heads out.)
+@sfx bell
 @music stop
 
 // ---------------------------------------------------------------- CHAPTER 1
@@ -76,25 +105,27 @@ P: I think it's time I open the door.
 // Each customer's stories play in order when you tap them in the store: chen, then chen2, then chen3.
 @label chen
 @scene salmon Chapter 1|UNCLE CHEN
-@shot store | chen:center:erhu | rainy | hands chen
+@shot store | none | rainy | wide 0
 @fx rain
 @bars on
 @music erhu 0.5
 @ambience ambience 0.35
+@cast chen:center:erhu
+@cam hands chen 2.5
 (An old man with an erhu appears.)
-@cam torso chen
+@cam torso chen 1.2
 P: Welcome to the store, let me know if you need any help.
 C: Oh! Finally, some good discounts on my snacks...
 @trans wipe
-@cast chen:right cathy:left
+@cast chen:right cathy:left:alone
 @cam wide 0
 (A woman who looks worried, holding a list, appears.)
 @cam torso cathy
 K: Do you have cat food?
 P: Yes, it's at the back. Let me know if--
 @cam wide 0
-@exit cathy
 K: Thanks...
+@exit cathy
 @trans dip
 @cast chen:center
 @pose chen default
@@ -148,71 +179,106 @@ C: Oh, you're so kind... no one ever does that for me.
 @scene salmon Chapter 1|THE CAT LADY
 @music erhu 0.3
 @ambience ambience 0.3
-@shot store | none | day | wide 0
-@fx off
+@shot counter | none | day | wide 0
+@fx dust
 @bars on
+// the cat stays where it lands: the CAMERA goes to it (@cam level = down at the cat's height, the cat in the middle)
+@cast snow:220:0.3:up130
 (A cat suddenly jumps onto the shop counter.)
-@enter snow center
-@cam medium snow
+@cam level snow 1.4
 @button CLICK THE CAT
+@hands up
+@cam chest snow 1
 N: Meow!
 P: Whoa! Where did you come from, little guy?
 @button PICK UP THE CAT
+// your own hands come up and hold the cat in front of you
+@hands hold
+@cast snow:220:0.36:up330
+@cam level snow 0.8
 (The player lifts the cat off the counter. The cat immediately cuddles against him.)
 @cam shake
 P: Hahaha... hey, easy!
 P: It's been a long time since I've played with a cat like this.
 (The player suddenly goes quiet.)
+@cam pushin snow 4
 P: ...
 @music erhu 0.5
 @trans blink
-@light memory
+@hands down 0
+@shot memory | woman:center:cat | memory | wide 0
+@cam pushin 5
 (A brief memory of his late wife flashes through his mind. Her smile. Her holding a cat in her arms...)
 @trans blink
-@light day
+@shot store | snow:center:0.3:up300 | day | level snow 0
+@hands hold 0
 (...and then the memory disappears.)
+// setting the cat down: it goes down to the street and the camera goes down with it, as if you crouch
+@cast snow:center:0.28:up0
+@hands down
+@cam level snow 2.2
 (The player gently carries the cat outside and sets it down.)
-@exit snow
-@cam wide 0
 P: I probably shouldn't get attached to anything again...
 (He gives the cat a small smile.)
 P: So take care of yourself, little friend.
+@cast snow:farleft:0.22
+@cam wide 2
 (The player returns inside.)
 @music erhu 0.3
 @trans wipe
+@shot counter | none | day | wide 0
 (LATER THAT DAY. The player spends the next few hours restocking shelves and organizing the store.)
 @restock free
+@label cat_evening
 @scene salmon Chapter 1|THE CAT LADY
-@shot store | none | dusk | wide 0
+// still facing the shelves you just filled when the meows start; the button turns you round to the door
+@shot shelves | none | dusk | wide 0
 (Outside, the sky slowly turns orange. The shop is almost ready to close. Then--)
+@cam pushin 8
 N: Meow...
-N: Meow...
+@cam shake 0.25
 N: Meow...
 P: Hm?
 @button CHECK THE SOUND
-(The player opens the door and walks outside. The same cat is lying near the shop, curled into a ball and trembling from the cold.)
+@cam panright 0.7
+@trans wipe
+@shot doorway | none | dusk | wide 0
+@cam pushin 2
+(The player opens the door and walks outside.)
+@shot store | snow:farleft:0.2 | dusk | medium 0
+@cam level snow 2.5
+(The same cat is lying near the shop, curled into a ball and trembling from the cold.)
 P: Little guy?!
 (The player rushes over.)
 P: Why are you still here?
-@enter snow right
 (The cat suddenly gets up and runs inside the shop.)
+@cast snow:farright:0.2
+@cam wide 1
 P: Hey--wait!
-@cast snow:center
-(The cat runs around for a moment before squeezing itself into a corner.)
-@cam medium snow
+@trans wipe
+@shot counter | snow:farright:0.28:up130 | dusk | wide 0
+@cam medium snow 1.5
+(The cat runs around for a moment before squeezing itself into a corner of the counter.)
+@cast snow:farleft:0.28:up130
+@cam medium snow 1.2
+@cam level snow 1.5
 (The player kneels beside it.)
 P: Why didn't you go home?
 (The cat stays curled up in the corner.)
 P: Feeling warmer in here?
 N: Meow...
 P: Yeah... I thought so.
+@cam wide 1.5
 (The player looks toward the front door.)
 P: I'm about to close the shop, though.
+@cam level snow 1.5
 (He notices something around the cat's neck.)
 P: Hm, a tag?
 @button CHECK THE COLLAR
-@cam close snow
+@hands up
+@cam chest snow 1.2
 (The player gently turns the collar tag around.)
+@hands down
 P: Let's see... Your name is... Snow.
 P: Snow, huh?
 N: Meow.
@@ -223,11 +289,12 @@ P: Alright, Snow. I guess I'm taking you home.
 N: Meow!
 P: Let me check the map first.
 @button OPEN MAP
-@cam wide 0
+@cam wide 1.5
 P: Hmm... there are two ways to get there.
 P: One is easier, but it'll take longer...
 P: And the other one is faster, but a little harder.
 (He looks down at Snow.)
+@cam level snow 1.2
 P: So... which way should we go?
 N: Meow.
 P: Very helpful.
@@ -239,18 +306,19 @@ P: Very helpful.
 P: Okay... straight ahead.
 @walk easy
 @scene blue Chapter 1|TAKING SNOW HOME
-@shot store | snow:right | dusk | wide 0
+@shot store | snow:right:0.22 | dusk | wide 0
 P: Then we turn here... And one more turn...
 (Snow follows beside him. The player looks up.)
 P: This should be it.
 (Suddenly--)
-@enter cathy left
-@pose cathy alone
+@cast snow:right:0.22 cathy:left:alone
 L: Snow?!
 (An older woman rushes toward them.)
 @cam torso cathy
 L: Snow! My baby!
 (Snow runs toward her.)
+@cast snow:left:0.22 cathy:left:alone
+@cam medium cathy 1
 @exit snow
 @pose cathy default
 (She immediately picks Snow up and hugs the cat tightly.)
@@ -261,8 +329,10 @@ P: Excuse me, ma'am... is that your ca--
 (Snow looks back over the woman's shoulder.)
 (He smiles.)
 P: Well... I guess my job's done.
+@hands give
 (The player raises his hand and waves.)
 P: Stay safe, little guy.
+@hands down
 (Snow continues looking back at him as they disappear down the street.)
 @end 1 You walked Snow home the long way. The cat kept looking back at you.
 
@@ -271,25 +341,29 @@ P: Stay safe, little guy.
 (The player takes the faster route.)
 @walk hard
 @scene blue Chapter 1|TAKING SNOW HOME
-@shot store | snow:center | dusk | wide 0
+@shot store | snow:center:0.22 | dusk | wide 0
+@cam level snow 1.5
 (After a long walk, he finally reaches the address.)
 P: Whew... for a shortcut, that was still a pretty long walk.
 (He looks down at Snow.)
 P: But we made it.
 N: Meow!
-(Snow suddenly jumps into the player's arms.)
+@cast snow:center:0.3:up300
+@hands hold
 @cam shake
+@cam level snow 0.8
+(Snow suddenly jumps into the player's arms.)
 P: Whoa! Okay, okay. I get it.
 (He laughs. The player walks up to the house.)
 @button KNOCK ON THE DOOR
 (Knock. Knock.)
 (After a short wait, the door opens. An older woman appears.)
-@enter cathy left
-@pose cathy alone
+@cast snow:center:0.3:up300 cathy:left:alone
 @cam torso cathy
 P: Hello, ma'am. Sorry to bother you. Is this your ca--
 L: Snow?!
 @exit snow
+@hands down
 @pose cathy default
 (She immediately takes Snow from the player's arms.)
 L: Oh, you poor thing! You must've been freezing out there.
@@ -324,6 +398,14 @@ C: Young man, do you have a moment? Could you help me call someone on this phone
 C: It's my daughter. She moved to the U.S. ten years ago. She's always busy these days... just like I used to be back then.
 @cam eyes chen
 C: Even with these glasses, I can barely see the buttons clearly anymore.
+// he gives you his phone: his hands with the phone, then your hands taking it, then the phone close up
+@cam hands chen 1
+(He holds his old phone out to you.)
+@hands give
+@prop phone
+(You take the phone from him.)
+@prop off
+@hands down
 
 @pose chen wait
 @label effort
@@ -347,7 +429,10 @@ P: Yeah. Here, just speak into the phone.
 @pose chen after
 @trans dip
 @cam hands chen
+@hands give
 (The player hands the phone back to Uncle Chen.)
+@pose chen ask
+@hands down
 @cam face chen
 (Uncle Chen hesitates for a few seconds.)
 @badge RECORDING
@@ -420,10 +505,12 @@ P: One more time.
 @badge IN LINE
 J: Hello? Chen Jieying speaking.
 P: She answered.
-@pose chen call
 @trans dip
-@cam torso chen
+@cam hands chen
+@hands give
 (The player hands him the phone.)
+@pose chen call
+@hands down
 @cam face chen
 C: Jieying...?
 (Silence on the other end.)
@@ -539,14 +626,15 @@ P: Wow. That was... a good feeling...
 @label flashback1_a
 @trans blink
 @scene plum Flashback|A FACE FROM BEFORE
-@shot - | none | memory | close 0
-@tint 0.35
+@shot flashback | woman:center | memory | wide 0
+@cam pushin 6
 (A woman the player can't quite name looks at the player happily.)
 X: Don't forget my number... We need to see each other again!
 P: I-- I will try my best!
+@pose woman faded
 (The flashback fades.)
 @fadeout 1
-@tint off
+@shot store | chen:center:wait | sad | torso chen
 @fadein 0.8
 P: I don't fully remember the number after all those years...
 @end 1 You helped him leave a voice message. Now Jieying has something to listen to when she has time.
@@ -554,20 +642,21 @@ P: I don't fully remember the number after all those years...
 @label flashback1_b
 @trans blink
 @scene plum Flashback|A FACE FROM BEFORE
-@shot - | none | memory | close 0
-@tint 0.35
+@shot flashback | woman:center | memory | wide 0
+@cam pushin 6
 (A woman the player can't quite name looks at the player happily.)
 X: Don't forget my number... We need to see each other again!
 P: I-- I will try my best!
+@pose woman faded
 (The flashback fades.)
 @fadeout 1
-@tint off
+@shot store | chen:center:wait | day | torso chen
 @fadein 0.8
 P: I don't fully remember the number after all those years...
 @end 2 Jieying answered, and she is coming home after ten years. Kindness did not cost a thing.
 
 // ---------------------------------------------------------------- CHAPTER 1 - AUSTIN, THE FISHERMAN
-// Paper plates first (just dialogue), then the fishing story. His chapter 2 is austin_part2.
+// Starts at the counter (plates and bait), then the fishing story. His chapter 2 is austin_part2.
 @label austin_part
 @scene salmon Chapter 1|THE FISHERMAN
 @music erhu 0.3
@@ -575,20 +664,9 @@ P: I don't fully remember the number after all those years...
 @shot store | austin:center:buy | day | wide 0
 @fx dust
 @bars on
-(A foreign man appears. He seems to be carrying a container.)
+(A foreign man comes to the counter with paper plates and a tub of bait.)
 @cam torso austin
-A: G'day sir. Do you happen to have paper plates?
-@pose austin point
-P: Plates... Ah, yes! To your left.
-@trans dip
-@cam wide 0
-(He wanders down the aisle, and comes back with plates and a tub of bait.)
-@pose austin wave
-@cam torso austin
-A: Heya mate! Quite a nice shop you have here.
-P: Hey...?
-@pose austin buy
-A: Anyways, just these plates and bait please.
+A: Just these plates and bait please.
 P: You catch fish? Sorry, my English is not so good...
 @pose austin noworries
 @cam chest austin
@@ -604,8 +682,7 @@ P: The one?
 A: The ONE. Such a unique fish... so pretty and so tasty, is what the locals say.
 A: It's super difficult to catch, since they only appear once every 5 years... So I came all the way here to try and catch it.
 @pose austin lonely
-@trans blink
-@cam torso austin
+@cam torso austin 1
 A: My second time trying. Got my license and everything finally sorted out... again! Just... it gets lonely, I suppose.
 P: Got it.
 @sfx cash
@@ -633,13 +710,13 @@ A: Can't wait!
 @choice EASY=austin_easy | MEDIUM=austin_medium
 
 @label austin_easy
-@cine boat | You and Austin hop into his boat, The Queenstown. | 3
 @scene blue Chapter 1|THE QUEENSTOWN
 @music erhu 0.3
-@ambience stop
-@shot boat | austin:center:point | day | wide 0
-@fx off
+@ambience Fishing/pond 0.4
+@shot boat | austin:center:point:up-460 | day | wide 0
+@fx glint
 @cam handheld
+(You and Austin hop into his boat, The Queenstown.)
 @cam torso austin
 A: Over here mate, this is my boat: The Queenstown. It's named after my hometown.
 P: Lovely boat.
@@ -653,10 +730,12 @@ P: Haven't done this in a while...
 A: When it rumbles, pull back and the fish will come at ya!
 @fish easy
 @scene blue Chapter 1|THE QUEENSTOWN
+@hands hold
 @pose austin smile
 @cam torso austin
 P: Woah, forgot that feeling.
 A: You are a natural mate! Impressive catch! Haven't seen those skills in a while...
+@hands down
 @pose austin lonely
 @cam face austin
 A: Reminds me of the good old ways of fishing... hell, even reminds me a lot of my pops.
@@ -672,10 +751,11 @@ A: Yes... I guess so.
 @trans dip
 @cam wide 0
 A: We should head back to shore before sundown...
-@sfx water
+@sfx Fishing/fish_swim
 @fadeout 1
-@shot store | austin:center:wave | day | torso austin
+@shot store | austin:center:wave:up0 | day | torso austin
 @cam handheld off
+@fx off
 @ambience ambience 0.3
 @fadein 1
 A: Thanks for coming along mate. Looking forward to fishing with you soon.
@@ -686,13 +766,13 @@ A: Will do!
 @end 1 You went fishing with Austin and caught a fish. He seemed less lonely on the way back.
 
 @label austin_medium
-@cine boat | You and Austin hop into his boat, The Queenstown. | 3
 @scene blue Chapter 1|THE QUEENSTOWN
 @music erhu 0.3
-@ambience stop
-@shot boat | austin:center:point | day | wide 0
-@fx off
+@ambience Fishing/pond 0.4
+@shot boat | austin:center:point:up-460 | day | wide 0
+@fx glint
 @cam handheld
+(You and Austin hop into his boat, The Queenstown.)
 @cam torso austin
 A: Over here mate, this is my boat: The Queenstown. It's named after my hometown.
 P: Lovely boat.
@@ -706,10 +786,12 @@ P: Haven't done this in a while...
 A: When it rumbles, pull back quick, and the fish will come at ya!
 @fish medium
 @scene blue Chapter 1|THE QUEENSTOWN
+@hands hold
 @pose austin smile
 @cam torso austin
 P: Woah, forgot that feeling.
 A: You are a natural mate! Impressive catch! Haven't seen those skills in a while...
+@hands down
 @pose austin lonely
 @cam face austin
 A: Reminds me of the good old ways of fishing... hell, even reminds me a lot of my pops.
@@ -769,8 +851,9 @@ P: Tell me more about this big one...
 A: Okay so...
 (Eating sounds, and some laughing.)
 @fadeout 1
-@shot store | austin:center:wave | day | torso austin
+@shot store | austin:center:wave:up0 | day | torso austin
 @cam handheld off
+@fx off
 @ambience ambience 0.3
 @fadein 1
 A: Thanks for coming along mate. Looking forward to fishing with you soon. Had a lot of fun today, and great fish plate you did!
@@ -832,8 +915,12 @@ C: But... what's done is done. No point thinking about it now.
 @cam chest chen
 (Uncle Chen takes out his phone along with a small piece of paper.)
 C: Here.
+@hands give
 (He hands both to the player.)
+@prop note
 C: Try calling the number written on this paper.
+@prop off
+@hands down
 @cam face chen
 C: It might be a little troublesome, though.
 C: If you can't get through, don't worry about it. An ordinary taxi will be just fine.
@@ -853,8 +940,10 @@ P: It's nothing.
 (As the player turns away, Uncle Chen gently grabs their hand.)
 P: Huh?
 @cam hands chen
+@hands hold
 (Uncle Chen presses an NT$1,000 bill into the player's palm.)
 P: Wait--
+@hands down
 @cam face chen
 C: Keep it.
 P: Uncle Chen, I can't take this.
@@ -866,7 +955,11 @@ C: You helped me when you didn't have to.
 C: If someone shows you kindness, you should give something back. That's how the world works, isn't it?
 (The player looks down at the money.)
 P: Maybe you're right. But...
+@cam hands chen 0.8
+@hands give
 (The player gently places the money back into Uncle Chen's hand.)
+@hands down
+@cam torso chen 0.8
 P: I've already gotten something from you.
 C: From me?
 @cam face chen
@@ -939,7 +1032,10 @@ D: Sir.
 @cam torso chen
 C: Thank you once again, young man.
 P: It's nothing.
+@cam hands chen 0.8
+@hands hold
 (Just as before, Uncle Chen gently grabs the player's hand. He presses an NT$1,000 bill into the player's palm.)
+@hands down
 @cam face chen
 C: Keep it.
 P: Uncle Chen-- I can't take this.
@@ -954,7 +1050,10 @@ P: Maybe.
 C: Then keep it.
 P: But I already received something from you.
 C: Oh?
+@cam hands chen 0.8
+@hands give
 (The player places the money back into Uncle Chen's hand.)
+@hands down
 @cam face chen
 P: Your music.
 (Uncle Chen becomes quiet.)
@@ -1101,7 +1200,9 @@ C: Sometimes helping doesn't mean fighting someone yourself. You called the poli
 C: Young man. Would you mind giving this to the officer for me? Just something that will make the rest of this... easier to handle.
 P: Uh... alright.
 @button GIVE THE PAPER TO THE OFFICER
+@hands give
 P: Excuse me. Uncle Chen asked me to give you this.
+@hands down
 O: Let me see.
 (The officer unfolds the paper. His expression changes as he looks at Uncle Chen, then at the bully, then back at the paper.)
 O: Sir... is this--
@@ -1301,7 +1402,9 @@ P: See you, Uncle Chen.
 (The cars drive away.)
 @light warm 3
 @tint 0.3
+@hands hold
 (The player notices a small broken piece of the erhu on the ground and picks it up.)
 (For just a moment, the memory of his wife's smile becomes clear again.)
+@hands down
 @tint off
 @end 3 Jieying came, and Uncle Chen's secret came out. You kept a piece of the erhu, and a memory came back.

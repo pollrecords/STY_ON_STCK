@@ -17,16 +17,20 @@ namespace StoryInStock
     /// </summary>
     public class WalkGame
     {
-        // how strong a step must be (m/s2 up and down), on stairs, and the shortest time between two steps
-        public static float StepStrength = 1.1f, StairStrength = 2.2f, StepGap = 0.3f;
+        // how strong a step must be (extra g on the bounce: 0.1 = a gentle step on the spot), on stairs, and the
+        // shortest time between two steps (s). Felt by the SIZE of the shake, so it works however the phone is held.
+        public static float StepStrength = 0.09f, StairStrength = 0.16f, StepGap = 0.28f;
+        /// <summary>Tilting the phone sideways this far (degrees) and holding it there for TiltHold seconds also turns.</summary>
+        public static float TiltTurn = 35f, TiltHold = 0.8f;
         /// <summary>Metres of the walk for each step, and how far the body must turn at a corner (degrees).</summary>
-        public static float MetresPerStep = 10f, TurnNeeded = 60f;
+        public static float MetresPerStep = 10f, TurnNeeded = 55f;
 
         public readonly GameObject root;
         readonly StoryGame host;
-        readonly Text distTx, fromTx, meowTx, hintTx, resultTx;
+        readonly Text distTx, fromTx, meowTx, hintTx, resultTx, bigTx;
         readonly RectTransform arrow, drawer, mapArea, marker, meowBox, snowPic;
         readonly GameObject results, stepBtn, turnBtn;
+        readonly RectTransform meterFill; readonly Image meterImg;
         readonly List<GameObject> routeBits = new List<GameObject>();
         readonly Image pin;
         bool mapOpen, stepTap, turnTap, resultsOk;
@@ -60,12 +64,23 @@ namespace StoryInStock
             hintTx = UIKit.Label(rt, "Hint", "", 46, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleLeft, true);
             UIKit.Place(hintTx.rectTransform, 56, 450, 610, 240);
 
+            // the step meter: fills with each bounce of the hand, flashes green when a step counts
+            var mbg = UIKit.Box("StepMeter", rt, new Color(1f, 1f, 1f, 0.35f)); UIKit.Place(mbg.rectTransform, 690, 640, 340, 26); mbg.raycastTarget = false;
+            meterImg = UIKit.Box("Fill", mbg.transform, UIKit.Hex("5E6266")); meterImg.raycastTarget = false;
+            meterFill = meterImg.rectTransform; meterFill.anchorMin = new Vector2(0f, 0f); meterFill.anchorMax = new Vector2(0f, 1f);
+            meterFill.pivot = new Vector2(0f, 0.5f); meterFill.anchoredPosition = Vector2.zero; meterFill.sizeDelta = new Vector2(0f, 0f);
+
             // the big arrow (points the way: straight up = keep walking)
             arrow = UIKit.Node("Arrow", rt);
             arrow.anchorMin = arrow.anchorMax = new Vector2(0f, 1f); arrow.pivot = new Vector2(0.5f, 0.5f);
             arrow.anchoredPosition = new Vector2(540f, -1060f); arrow.sizeDelta = new Vector2(470f, 470f);
             var ai = arrow.gameObject.AddComponent<RawImage>(); ai.texture = Resources.Load<Texture2D>("UI/icon_compass"); ai.raycastTarget = false;
             var dot = UIKit.Dot("Dot", arrow, UIKit.Hex("F6F7F9")); dot.rectTransform.sizeDelta = new Vector2(120, 120); dot.raycastTarget = false;
+
+            // at a corner: the way to turn, in big letters above the arrow
+            bigTx = UIKit.Label(rt, "TurnWord", "", 120, UIKit.Ink, FontStyle.Bold);
+            UIKit.Place(bigTx.rectTransform, 20, 700, 1040, 150);
+            var bo = bigTx.gameObject.AddComponent<Outline>(); bo.effectColor = new Color(1f, 1f, 1f, 0.7f); bo.effectDistance = new Vector2(3, -3);
 
             // the distance, as in the design: "500 M.  From the Park"
             distTx = UIKit.Label(rt, "Dist", "", 230, Color.white, FontStyle.Bold, TextAnchor.LowerLeft);
@@ -171,6 +186,77 @@ namespace StoryInStock
             leg = way.Length - 2; return way[way.Length - 1];
         }
 
+        /// <summary>Turning the wrong way by this many degrees says "the other way".</summary>
+        public static float WrongWay = 30f;
+        float turnYaw;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // the installed game on Android: the sensors' directions are fixed by Android (gyroscope counter-clockwise =
+        // positive, the fused gravity sensor gives down exactly, even while walking), so nothing has to be guessed
+        const bool KnownFrame = true;
+#else
+        const bool KnownFrame = false;
+#endif
+        // Unity Remote / other devices: the sign of the gyroscope and of "down" may differ, so both are learned (and kept)
+        static float gyroSign = 1f, gyroTrust, uprightAvg = -1f;
+        static bool signLoaded, signSure;
+        float rateSmooth;
+
+        /// <summary>
+        /// Down in phone space, and (Unity Remote only) the gyroscope's sign. The sign is found by comparing how the
+        /// gyroscope says the phone turns with how gravity actually moves across the phone, only from clear, quick
+        /// turns, and it is remembered, so one noisy moment cannot flip left and right.
+        /// </summary>
+        Vector3 Calibrate(float dt, ref Vector3 lastDown, ref bool has)
+        {
+            var d = Motion.Down;
+            if (KnownFrame) { gyroSign = 1f; signSure = true; return d; }
+            if (!signLoaded)
+            {
+                signLoaded = true;
+                gyroSign = PlayerPrefs.GetFloat("walk_gyro_sign", 1f) < 0f ? -1f : 1f;
+                signSure = PlayerPrefs.GetInt("walk_gyro_sure", 0) == 1;     // learned on an earlier walk
+                gyroTrust = gyroSign * (signSure ? 0.2f : 0f);
+            }
+            uprightAvg = Mathf.Lerp(uprightAvg, d.y + d.z, 1f - Mathf.Exp(-dt / 3f));
+            if (uprightAvg > 0.25f) d = -d;   // this device reports "up": turn it round
+            if (Motion.HasGyro && dt > 0f)
+            {
+                var w = Motion.AngularVelocity; float wm = w.magnitude;
+                // learn only from a clean TILT of the wrist: quick enough, not a turn around the up-down line (that does
+                // not move gravity across the phone), and not during the bounce of a step (that disturbs "down")
+                float along = Mathf.Abs(Vector3.Dot(w, d.normalized)) / Mathf.Max(wm, 0.0001f);
+                float shake = Mathf.Abs(Motion.GForce - 1f);
+                if (has && wm > 0.5f && along < 0.6f && shake < 0.12f)
+                {
+                    var predicted = -Vector3.Cross(w, lastDown) * dt;     // how a fixed down moves when the phone turns by w
+                    var actual = d - lastDown;
+                    gyroTrust = Mathf.Clamp(gyroTrust + Vector3.Dot(predicted, actual) * 100f, -0.4f, 0.4f);
+                    if (Mathf.Abs(gyroTrust) > 0.15f)
+                    {
+                        float s = gyroTrust > 0f ? 1f : -1f;
+                        if (s != gyroSign || !signSure) Remember(s);
+                    }
+                }
+                lastDown = d; has = true;
+            }
+            return d;
+        }
+
+        static void Remember(float sign)
+        {
+            gyroSign = sign; signSure = true;
+            PlayerPrefs.SetFloat("walk_gyro_sign", sign); PlayerPrefs.SetInt("walk_gyro_sure", 1); PlayerPrefs.Save();
+        }
+
+        /// <summary>The words at a corner: what to do, and how far along the turn is (0..1).</summary>
+        static string TurnHint(float dir, float done)
+        {
+            string side = dir > 0 ? "LEFT" : "RIGHT", arrowCh = dir > 0 ? "← " : "", arrowR = dir > 0 ? "" : " →";
+            if (done < 0.08f) return arrowCh + "Turn " + side + arrowR + "\n<size=40>Turn your whole body to the " + side.ToLower() + ", as at a street corner. Or tap TURN.</size>";
+            if (done < 0.75f) return arrowCh + "Keep turning " + side + arrowR + "\n<size=40>Good! A little more... (" + Mathf.RoundToInt(done * 100f) + "%)</size>";
+            return arrowCh + "Almost there!" + arrowR + "\n<size=40>Just a little more to the " + side.ToLower() + ".</size>";
+        }
+
         /// <summary>+1 = the next corner turns left, -1 = right (the map's y goes down).</summary>
         static int TurnAt(Vector2[] way, int corner)
         {
@@ -232,8 +318,9 @@ namespace StoryInStock
             root.SetActive(true); results.SetActive(false); resultsOk = false;
             mapOpen = false; drawerY = ClosedY;
             DrawRoute(way);
-            for (float w = 0f; w < 0.8f && !Motion.Available; w += Time.unscaledDeltaTime) yield return null;
+            for (float w = 0f; w < 1.2f && !Motion.Available; w += Time.unscaledDeltaTime) yield return null;
             bool motion = Motion.Available;
+            float base1 = 1f, bounce = 0f, tiltT = 0f, wrongT = 0f; bool hasLastDown = false; Vector3 lastDown = Vector3.down;
             stepBtn.SetActive(true); turnBtn.SetActive(false);
             hintTx.text = motion ? "Hold the phone and walk on the spot.\nSnow will follow you." : "Tap STEP to walk.";
             host.Guide("walk_start");
@@ -242,31 +329,39 @@ namespace StoryInStock
             float done = 0f, shown = metres, t = 0f, yaw = 0f, lastStep = -9f, meowAt = 6f;
             int steps = 0, turns = 0, corner = 1, leg = 0;
             bool turning = false, armed = true, said34 = false, saidStairs = false;
-            float aUp = 0f, pulse = 0f, arrowZ = 90f, turnDir = 0f;
+            float aUp = 0f, pulse = 0f, arrowZ = 90f, turnDir = 0f; int ticks = 0;
             Vector2 lastPos = way[0];
             while (true)
             {
                 if (host.Paused) { yield return null; continue; }
                 float dt = Time.unscaledDeltaTime; t += dt;
                 var pos = Along(way, done * perMetre, out leg);
+                var dn = Calibrate(dt, ref lastDown, ref hasLastDown);
                 bool onStairs = leg == stairsLeg;
 
                 if (!turning)
                 {
                     // a step: the hand goes up and down once (walking on the spot), or STEP is tapped
                     bool step = false;
+                    if (!motion && Motion.Available) motion = true;   // the sensors woke up late
                     if (motion)
                     {
-                        var up = -Motion.Down;
-                        aUp = Mathf.Lerp(aUp, Vector3.Dot(Motion.LinearAcceleration, up), 1f - Mathf.Exp(-dt / 0.04f));
+                        // a pedometer: how much the shake rises above the phone's resting weight (1 g), whichever way it is held
+                        float gf = Motion.GForce;
+                        if (gf > 0.2f)
+                        {
+                            base1 = Mathf.Lerp(base1, gf, 1f - Mathf.Exp(-dt / 1.5f));
+                            bounce = Mathf.Lerp(bounce, gf - base1, 1f - Mathf.Exp(-dt / 0.035f));
+                        }
                         float need = onStairs ? StairStrength : StepStrength;
-                        if (armed && aUp > need && t - lastStep > StepGap) { step = true; armed = false; }
-                        if (aUp < need * 0.25f) armed = true;
+                        if (armed && bounce > need && t - lastStep > StepGap) { step = true; armed = false; }
+                        if (bounce < need * 0.2f) armed = true;
+                        aUp = Mathf.Max(aUp - dt * 2.5f, Mathf.Clamp01(bounce / need));
                     }
                     if (stepTap) { step = true; stepTap = false; }
                     if (step)
                     {
-                        steps++; lastStep = t; pulse = 1f;
+                        steps++; lastStep = t; pulse = 1f; aUp = 1f;
                         done = Mathf.Min(metres, done + MetresPerStep);
                         host.Tone(onStairs ? 330f : 260f, 0f, 0.06f, 0.035f); // a footstep
                         Motion.Buzz(15);
@@ -278,8 +373,8 @@ namespace StoryInStock
                         if (done * perMetre >= toCorner - 0.5f)
                         {
                             done = toCorner / perMetre;
-                            turning = true; yaw = 0f; turnDir = TurnAt(way, corner);
-                            hintTx.text = (turnDir > 0 ? "Turn LEFT" : "Turn RIGHT") + "\n<size=40>Turn your body until the arrow points up.</size>";
+                            turning = true; yaw = 0f; turnYaw = 0f; tiltT = 0f; wrongT = 0f; turnDir = TurnAt(way, corner); ticks = 0;
+                            hintTx.text = TurnHint(turnDir, 0f);
                             host.Guide(turnDir > 0 ? "turn_left" : "turn_right");
                             Motion.Buzz(120); host.Tone(660f, 880f, 0.15f, 0.05f);
                             stepBtn.SetActive(false); turnBtn.SetActive(true);
@@ -293,12 +388,47 @@ namespace StoryInStock
                 }
                 else
                 {
-                    // turning the body: the gyroscope says how far (either way counts, phones differ in sign)
-                    if (Motion.HasGyro) yaw += Vector3.Dot(Motion.AngularVelocity, -Motion.Down) * Mathf.Rad2Deg * dt;
-                    bool doneTurn = Mathf.Abs(yaw) >= TurnNeeded || turnTap;
+                    // turning the body: the gyroscope, measured around the room's up-down line (the phone's own fused
+                    // gravity sensor), so it is the same however the phone is held. + = LEFT, - = right.
+                    // Tiny wobbles of the hand are ignored, so standing still never adds up to a turn.
+                    if (Motion.HasGyro)
+                    {
+                        float rate = gyroSign * Vector3.Dot(Motion.AngularVelocity, -dn) * Mathf.Rad2Deg;   // degrees a second
+                        rateSmooth = Mathf.Lerp(rateSmooth, rate, 1f - Mathf.Exp(-dt / 0.08f));             // steady, not jittery
+                        if (Mathf.Abs(rateSmooth) > 5f) turnYaw += rateSmooth * dt;
+                    }
+                    // tilting the phone towards the turn (its top edge to that side) and holding it a moment also turns;
+                    // a tilt the other way is simply not counted (hands tilt by themselves while walking)
+                    float rollLeft = -Mathf.Asin(Mathf.Clamp(dn.x, -1f, 1f)) * Mathf.Rad2Deg;   // + = tipped to the left
+                    bool tiltOk = motion && rollLeft * turnDir >= TiltTurn;
+                    tiltT = tiltOk ? tiltT + dt : Mathf.Max(0f, tiltT - dt * 2f);
+                    // not sure yet which way this phone's gyroscope counts (Unity Remote, first walk): a turn either way
+                    // counts, and that turn teaches the direction for every corner after it
+                    float toward = signSure ? turnYaw * turnDir : Mathf.Abs(turnYaw);   // degrees turned the RIGHT way
+                    yaw = Mathf.Max(0f, Mathf.Max(toward, tiltT / TiltHold * TurnNeeded));
+                    if (Mathf.Repeat(t, 0.5f) < dt)   // for testing on a phone: adb logcat -s Unity | findstr WALK
+                        Debug.Log("[WALK] want " + (turnDir > 0 ? "LEFT" : "RIGHT") + " turned " + Mathf.RoundToInt(turnYaw) + " (+=left) tilt " + Mathf.RoundToInt(rollLeft) + " sign " + gyroSign + (signSure ? " sure" : " learning") + " down " + dn.ToString("F2"));
+                    // progress you can hear: a rising note every quarter of the turn
+                    int q = Mathf.Clamp(Mathf.FloorToInt(yaw / TurnNeeded * 4f), 0, 4);
+                    if (q > ticks) { ticks = q; if (q < 4) { host.Tone(440f + q * 110f, 0f, 0.08f, 0.04f); Motion.Buzz(20); } }
+                    // the wrong way: say so clearly (at most every 2 s), and that turn is forgotten
+                    bool wrong = signSure && toward < -WrongWay;
+                    wrongT -= dt;
+                    if (wrong && wrongT <= 0f)
+                    {
+                        wrongT = 2f;
+                        host.Tone(330f, 220f, 0.18f, 0.05f); Motion.Buzz(80); host.Nudge("otherway");
+                        hintTx.text = "<color=#B5472B>That way is " + (turnDir > 0 ? "RIGHT" : "LEFT") + ".</color>\n<size=40>Turn the other way: to your " + (turnDir > 0 ? "LEFT" : "RIGHT") + ".</size>";
+                        turnYaw = 0f; ticks = 0;   // start again from here
+                    }
+                    else if (wrongT <= 0f)
+                        hintTx.text = TurnHint(turnDir, yaw / TurnNeeded);
+                    bool byTap = turnTap && yaw < TurnNeeded, doneTurn = yaw >= TurnNeeded || turnTap;
                     turnTap = false;
                     if (doneTurn)
                     {
+                        if (!signSure && !byTap && Mathf.Abs(turnYaw) >= TurnNeeded * 0.8f)
+                            Remember(gyroSign * Mathf.Sign(turnYaw) * turnDir);   // the player turned the way they were asked
                         turning = false; turns++; corner++;
                         stepBtn.SetActive(true); turnBtn.SetActive(false);
                         host.Guide("turned"); host.Tone(880f, 1320f, 0.15f, 0.05f);
@@ -312,6 +442,10 @@ namespace StoryInStock
                 pulse = Mathf.MoveTowards(pulse, 0f, dt * 4f);
                 arrow.localEulerAngles = new Vector3(0, 0, arrowZ);
                 arrow.localScale = Vector3.one * (1f + pulse * 0.06f);
+                meterFill.sizeDelta = new Vector2(340f * (turning ? Mathf.Clamp01(Mathf.Abs(yaw) / TurnNeeded) : aUp), 0f);
+                meterImg.color = turning ? UIKit.Sun : pulse > 0.5f ? UIKit.Leaf : UIKit.Hex("5E6266");
+                bigTx.text = turning ? (turnDir > 0 ? "← TURN LEFT" : "TURN RIGHT →") : "";
+                bigTx.color = turning && wrongT > 0f ? UIKit.Hex("B5472B") : UIKit.Ink;
 
                 // the distance and the map
                 shown = Mathf.MoveTowards(shown, metres - done, dt * 120f);

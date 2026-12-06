@@ -172,6 +172,20 @@ line brings the player back here.
    N): Characters/snow.png, actor "snow" (@enter snow center).
    NAME and NAME_open = the mouth moves while he talks.
  Close-up of an object:  @prop phone ... @prop off   (Resources/Props)
+ Austin's part now starts at the counter with "Just these plates and bait please."
+
+ NEW STOCK AFTER EACH CHAPTER: every finished chapter (any ending) puts 3 more
+   candies/snacks in random free places on the back shelves and the left wall
+   (Hub/ShelfDecor.cs). Pictures: Assets/Resources/ShelfItems - drop in any PNG
+   with a transparent background and it can show up too. To see it without
+   playing: in Play mode run  StoryInStock.ShelfDecor.ChaptersDone = 3
+   (0 = empty again). Size: ShelfDecor.ItemHeight / MaxWidth.
+ Game pictures: Resources/Phone (phone.png, phone_bg.jpg - Uncle Chen's dial
+   game, the keys are invisible buttons over the painted keys: DialGame.cs
+   AddKey positions) and Resources/Fish (sea, rod, line, bait, fish1-3 -
+   Austin's fishing; a random fish1-3 shows on each catch).
+ The end screen of a chapter shows the person of that story (Miss Cathy after
+   the cat, Austin after fishing...), not always Uncle Chen.
 
 
 ---------------------------------------------------------------------

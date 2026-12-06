@@ -216,6 +216,7 @@ namespace StoryInStock
                     case "bars":
                     case "tint":
                     case "auto":
+                    case "hands":
                         // stage directions: handled by StageView (cmd name in key, the rest of the line in text)
                         s.beats.Add(new Beat { kind = BK.Stage, key = cmd, text = rest });
                         break;

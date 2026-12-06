@@ -27,12 +27,48 @@ MonoBehaviour:
   - {fileID: 2800000, guid: e5d61b3b73799b942a3db40a423264d0, type: 3}
   - {fileID: 2800000, guid: 0ca0f9da6b1ea1648a7108d85e5a73d1, type: 3}
   - {fileID: 2800000, guid: 10771f842f44c974db399ecab29acf8a, type: 3}
+  cabinetWall: {fileID: 2800000, guid: 568c43bcfd11ac04fa708dd59e87b93d, type: 3}
+  cabinetShelves:
+  - {fileID: 2800000, guid: 7b961042befbd1c4f99a56ea674a4706, type: 3}
+  - {fileID: 2800000, guid: cd601fb6eb51a0c4ea89d887f96539d0, type: 3}
+  - {fileID: 2800000, guid: d63e4dac62672084d9a5b45b6b476b65, type: 3}
+  cabinetProducts:
+  - {fileID: 2800000, guid: f59e9ee7e411c6b4a96f78af0463025d, type: 3}
+  - {fileID: 2800000, guid: 3d88c472aec7e514c88d31446d24cb0e, type: 3}
+  - {fileID: 2800000, guid: 41d4c450bcdca5441a21128ccafcaafe, type: 3}
+  - {fileID: 2800000, guid: e38b4025843b9a74db77833f08198734, type: 3}
+  - {fileID: 2800000, guid: c29371569079cf249bdb8de2786425f8, type: 3}
+  - {fileID: 2800000, guid: 1ef6fa0f5186739438d17880cb8c0543, type: 3}
   entries:
   - kind: bg
-    group: boat
-    layer: 00_sky
+    group: cabinet
+    layer: cabinet
     order: 0
-    texture: {fileID: 2800000, guid: 76dff201ba19d5b4fab8ac063a6ce188, type: 3}
+    texture: {fileID: 2800000, guid: 90fd86b7d5043364893c1c8884d41742, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: doorway
+    layer: doorway
+    order: 0
+    texture: {fileID: 2800000, guid: 54d14a82bfd53bc4680aa32351681a8f, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: shelves
+    layer: shelves
+    order: 0
+    texture: {fileID: 2800000, guid: 7d5f9fbf78ad3e34191a5393fc8face0, type: 3}
     headX: 0.5
     crop:
       serializedVersion: 2
@@ -42,9 +78,21 @@ MonoBehaviour:
       height: 1
   - kind: bg
     group: boat
-    layer: 10_sea
+    layer: 00_lake
+    order: 0
+    texture: {fileID: 2800000, guid: 9ba6b86dc63ff8947874e3484036a64d, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: boat
+    layer: 10_water
     order: 10
-    texture: {fileID: 2800000, guid: 5279b4a17cacb5c4694451e5b8124261, type: 3}
+    texture: {fileID: 2800000, guid: 93eb4de26ad82254a875eb096500fc11, type: 3}
     headX: 0.5
     crop:
       serializedVersion: 2
@@ -54,9 +102,165 @@ MonoBehaviour:
       height: 1
   - kind: bg
     group: boat
-    layer: 40_boat
+    layer: 90_rail
+    order: 90
+    texture: {fileID: 2800000, guid: 8f74068086145b64f9a3a298fc4a7533, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: counter
+    layer: 00_outside
+    order: 0
+    texture: {fileID: 2800000, guid: d0f17f5b41ec57f4e94fb75ed8eb5b06, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: counter
+    layer: 10_floor
+    order: 10
+    texture: {fileID: 2800000, guid: 8c5f115118d4e40438b23506ca6cbbf1, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: counter
+    layer: 20_railing
+    order: 20
+    texture: {fileID: 2800000, guid: 3a8a1038df28d764ca5c54a62e8df0a4, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: counter
+    layer: 25_beam
+    order: 25
+    texture: {fileID: 2800000, guid: b8fcbd180dc5b314098572081b05371a, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: counter
+    layer: 30_awning
+    order: 30
+    texture: {fileID: 2800000, guid: 385389139e1cd4b4a98ad378f9cf3c5f, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: counter
+    layer: 40_walls
     order: 40
-    texture: {fileID: 2800000, guid: e630aed582d377f44b30fc51eacae96a, type: 3}
+    texture: {fileID: 2800000, guid: d61b2138a748fb646b157dfb4e3b28b2, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: counter
+    layer: 50_desk
+    order: 50
+    texture: {fileID: 2800000, guid: b2005e24f8584a54fa7441043c404143, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: flashback
+    layer: 00_street
+    order: 0
+    texture: {fileID: 2800000, guid: d6ae8b5c15e3efd4b97b4bb2bb4eb1c5, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: flashback
+    layer: 90_hand
+    order: 90
+    texture: {fileID: 2800000, guid: 0726696f0567eb246bb42533fe4f251b, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: memory
+    layer: 00_street
+    order: 0
+    texture: {fileID: 2800000, guid: 654c7406031568b4da8e1d79a27c59b9, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: posters
+    layer: 00_wall
+    order: 0
+    texture: {fileID: 2800000, guid: 9b2d0b8045dd28742a7c64e67f0405af, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: posters
+    layer: 20_posters
+    order: 20
+    texture: {fileID: 2800000, guid: 931784f91329ad14b9cc2f234c5a6264, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: posters
+    layer: 90_rail
+    order: 90
+    texture: {fileID: 2800000, guid: 05161f8b8859b0340b1b0ac9b180df52, type: 3}
     headX: 0.5
     crop:
       serializedVersion: 2
@@ -544,3 +748,51 @@ MonoBehaviour:
       y: 0
       width: 1
       height: 1
+  - kind: char
+    group: woman
+    layer: 10_body@cat
+    order: 10
+    texture: {fileID: 2800000, guid: 49a42aa2a8dea054083f7ac2f0c38add, type: 3}
+    headX: 0.4302534
+    crop:
+      serializedVersion: 2
+      x: 0.13685185
+      y: 0
+      width: 0.72351855
+      height: 0.8446875
+  - kind: char
+    group: woman
+    layer: 10_body@clear
+    order: 10
+    texture: {fileID: 2800000, guid: 749acd1b4cf1e4a419fa33f072f53010, type: 3}
+    headX: 0.43281287
+    crop:
+      serializedVersion: 2
+      x: 0.13685185
+      y: 0
+      width: 0.72351855
+      height: 0.8446875
+  - kind: char
+    group: woman
+    layer: 10_body@default
+    order: 10
+    texture: {fileID: 2800000, guid: 1a922353da6b6614c989ba287a40a7bc, type: 3}
+    headX: 0.43281287
+    crop:
+      serializedVersion: 2
+      x: 0.13685185
+      y: 0
+      width: 0.72351855
+      height: 0.8446875
+  - kind: char
+    group: woman
+    layer: 10_body@faded
+    order: 10
+    texture: {fileID: 2800000, guid: 6957c6cdb678e0e408c1906351412a32, type: 3}
+    headX: 0.4302534
+    crop:
+      serializedVersion: 2
+      x: 0.13685185
+      y: 0
+      width: 0.72351855
+      height: 0.8446875
