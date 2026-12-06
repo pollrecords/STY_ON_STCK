@@ -27,7 +27,31 @@ MonoBehaviour:
   - {fileID: 2800000, guid: e5d61b3b73799b942a3db40a423264d0, type: 3}
   - {fileID: 2800000, guid: 0ca0f9da6b1ea1648a7108d85e5a73d1, type: 3}
   - {fileID: 2800000, guid: 10771f842f44c974db399ecab29acf8a, type: 3}
+  cabinetWall: {fileID: 2800000, guid: 568c43bcfd11ac04fa708dd59e87b93d, type: 3}
+  cabinetShelves:
+  - {fileID: 2800000, guid: 7b961042befbd1c4f99a56ea674a4706, type: 3}
+  - {fileID: 2800000, guid: cd601fb6eb51a0c4ea89d887f96539d0, type: 3}
+  - {fileID: 2800000, guid: d63e4dac62672084d9a5b45b6b476b65, type: 3}
+  cabinetProducts:
+  - {fileID: 2800000, guid: f59e9ee7e411c6b4a96f78af0463025d, type: 3}
+  - {fileID: 2800000, guid: 3d88c472aec7e514c88d31446d24cb0e, type: 3}
+  - {fileID: 2800000, guid: 41d4c450bcdca5441a21128ccafcaafe, type: 3}
+  - {fileID: 2800000, guid: e38b4025843b9a74db77833f08198734, type: 3}
+  - {fileID: 2800000, guid: c29371569079cf249bdb8de2786425f8, type: 3}
+  - {fileID: 2800000, guid: 1ef6fa0f5186739438d17880cb8c0543, type: 3}
   entries:
+  - kind: bg
+    group: cabinet
+    layer: cabinet
+    order: 0
+    texture: {fileID: 2800000, guid: 90fd86b7d5043364893c1c8884d41742, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
   - kind: bg
     group: doorway
     layer: doorway
@@ -201,6 +225,42 @@ MonoBehaviour:
     layer: 00_street
     order: 0
     texture: {fileID: 2800000, guid: 654c7406031568b4da8e1d79a27c59b9, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: posters
+    layer: 00_wall
+    order: 0
+    texture: {fileID: 2800000, guid: 9b2d0b8045dd28742a7c64e67f0405af, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: posters
+    layer: 20_posters
+    order: 20
+    texture: {fileID: 2800000, guid: 931784f91329ad14b9cc2f234c5a6264, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: posters
+    layer: 90_rail
+    order: 90
+    texture: {fileID: 2800000, guid: 05161f8b8859b0340b1b0ac9b180df52, type: 3}
     headX: 0.5
     crop:
       serializedVersion: 2
