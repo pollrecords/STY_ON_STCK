@@ -12,9 +12,11 @@ Every game also has big buttons, so everything can be played without motion.
  A. UNITY REMOTE 5  (USB cable, live from the editor, with motion)
 ---------------------------------------------------------------------
  What the phone shows is streamed from your laptop; touches and phone
- movement are sent back. The phone does not buzz and the music plays on the
- LAPTOP in this mode - so every rumble is also a buzzing sound and a small
- shake of the picture. For sound on the phone, use E.
+ movement are sent back. The music plays on the LAPTOP in this mode. Unity
+ Remote itself cannot buzz, so while it is connected the editor makes the
+ phone vibrate through the USB cable (adb) - keep the cable in. Every rumble
+ is also a buzzing sound and a small shake of the picture.
+ (Turn it off: Motion.BuzzOverCable = false.) For sound on the phone, use E.
 
  One-time setup
   1. Unity Hub > Installs > 6000.6.5f1 > (gear) Add modules:
@@ -111,19 +113,29 @@ Every game also has big buttons, so everything can be played without motion.
      StretchEasy / StretchMedium   how far the arm must reach (metres)
      PullStretch / PullSpeed       how far / how fast the pull back
      PullTilt                      degrees the phone tips back to lift the rod
+     PondVolume / SwimVolume       the pond sound all through the game, and the
+                                   fish splashing on the bite and the catch
+                                   (Resources/Audio/Fishing/pond, fish_swim)
      QuickThrow                    how hard a quick throw must be
+     SwingEasy / SwingMedium       a cast also counts by how far the phone
+                                   SWINGS (degrees), so a stretch with a
+                                   turning wrist fills the meter too
+   While the fish tugs, the phone rumbles every 0.7 s until you pull.
+   Watch the float: a fish's shadow circles closer, nibbles make little rings.
+   After the first pull, REEL IT IN: pull back (or tap PULL) each time the fish
+   tugs - the phone rumbles while it fights. Nothing is lost by being slow.
+     ReelTugsEasy / ReelTugsMedium   how many extra pulls bring the fish in
  SLICING  (ChopGame.cs) - made to be played without looking at the screen
-   A voice explains it and the player tries it once before the clock starts.
+   The fish pictures come from Resources/Fish (fish1, fish2, fish3).
+   The start is short: one line of help, then the clock starts.
+   NO BEAT TO KEEP UP WITH: the player chops at their own pace. After a few
+   chops a soft knock marks that pace, and chops close to it count as STEADY
+   ("steady x4"). Slower or quicker is never wrong. Results: fish prepared,
+   steady chops (%), longest steady run, your pace, even cuts.
+     ChopGame.SteadyWithin   how close to your own pace is "steady" (0.3 = 30%)
    Swing the hand down = a cut, lift it back up = ready for the next one.
    Thud + short tick = cut. Rising note = hand is up. Long rumble = fish ready.
    Whoever stops is told what to do ("Lift up", "Chop down").
-   RHYTHM: a wooden KNOCK (with a small buzz and the cue box pulsing) sets
-   the pace. Chop on each knock: PERFECT / GOOD / OFF THE BEAT shows big.
-   Three good chops in a row: the pace gets faster ("Faster!"); missing two
-   knocks: it slows down. Results: % of chops on the beat, timing (ms from
-   the knock), fastest pace (chops a minute), even cuts, compared with last
-   time.  Numbers: ChopGame.StartBeat / FastestBeat / SlowestBeat (seconds
-   between knocks).
    Cuts are felt both by the hand turning AND by the hand dropping (all
    three directions): SliceMotion.DropSpeed / RiseSpeed in Motion.cs.
    TAP INSTEAD (top of the screen), or no motion felt: tap anywhere to cut.
@@ -136,10 +148,38 @@ Every game also has big buttons, so everything can be played without motion.
    says "Turn left/right": turn your whole body until the arrow points up
    (or tap TURN). Stairs on the hard way: lift the knees higher.
    Drag MAP up from the bottom to see the route. Snow meows now and then.
-     StepStrength / StairStrength   how hard a bounce counts as a step
+   The small STEP bar (top right) fills with each bounce: if it moves but no
+   step counts, lower StepStrength.
+   AT A CORNER: big words "TURN LEFT" / "TURN RIGHT" with an arrow. Turn your
+   whole body that way (TurnNeeded = 55 degrees); a rising note every quarter
+   of the turn shows it is working, and the arrow straightens as you turn.
+   Turning the wrong way (more than WrongWay degrees) buzzes, says "the other
+   way" and starts the turn again. Holding the phone tilted to that side
+   (TiltTurn degrees, TiltHold s) also turns. On the installed game (E) it
+   uses the phone's gyroscope around the phone's own gravity sensor, so left
+   and right are always right however the phone is held. With Unity Remote
+   the gyroscope's direction is learned from clean tilts of the wrist (never
+   from steps or the turn itself) and remembered on the phone; until it is
+   certain, a turn either way counts and teaches it, so a correct turn is
+   never called wrong.
+   To see what the phone feels (E, cable in):
+       adb logcat -s Unity | findstr WALK
+     StepStrength / StairStrength   how hard a bounce counts as a step (in g)
      StepGap                        shortest time between two steps (s)
      MetresPerStep / TurnNeeded     metres a step, degrees of a turn
    The voice clips are in Resources/Audio/Guide (computer voice for now):
    record your own with the same file names to replace them.
+ RUMBLE IN EVERY GAME: keys in the dial / phone games, the shutter in the photo
+ game, a product landing on its shelf (and a stronger buzz on the wrong shelf),
+ full shelves, story buttons and choices, camera shakes, your hands taking or
+ giving something, candy, and a new story unlocked. All through Motion.Buzz(ms).
  Real rumbles only happen on a real phone build (E). With Unity Remote each
  rumble is a buzzing sound + a small shake of the picture instead.
+ On the phone build the rumble uses the phone's vibration motor at full
+ strength (Motion.Buzz); the buzzing sound is switched off there. If the
+ phone does not vibrate: check that vibration / "touch feedback" is on in
+ the phone's sound settings and that it is not in battery saver.
+ THE VOICE in the games: the explanation at the start plays once; after
+ that, reminders ("faster", "lift up"...) are quiet and short - at most one
+ every 6 s and the same one at most every 20 s (StoryGame.NudgeGap /
+ NudgeSame / NudgeVolume). The Voice button (top left) turns it off.

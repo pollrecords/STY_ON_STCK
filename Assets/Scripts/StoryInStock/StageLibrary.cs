@@ -39,6 +39,11 @@ namespace StoryInStock
         [Tooltip("Two products per shelf, top to bottom: snack, snack, jar, jar, box, box.")]
         public Texture2D[] restockProducts = new Texture2D[0];
 
+        [Tooltip("The cabinet behind the player (the store's right wall), stocked in the intro: its wall, three boards and six products (snack, snack, cake, cake, sweet, sweet).")]
+        public Texture2D cabinetWall;
+        public Texture2D[] cabinetShelves = new Texture2D[0];
+        public Texture2D[] cabinetProducts = new Texture2D[0];
+
         [Header("Filled in automatically - do not edit")]
         public List<Entry> entries = new List<Entry>();
 

@@ -23,7 +23,7 @@ namespace StoryInStock
         /// <summary>Shortest time between two cuts, in seconds.</summary>
         public static float MinGap = 0.5f;
         /// <summary>After this long without a move, the voice says what to do.</summary>
-        public static float RemindAfter = 5f;
+        public static float RemindAfter = 8f;
 
         public readonly GameObject root;
         readonly StoryGame host;
@@ -75,7 +75,7 @@ namespace StoryInStock
             UIKit.Place(hintTx.rectTransform, 60, 1580, 960, 160);
 
             // at the top, away from the fingers that hold the phone like a knife
-            var t = UIKit.Btn(rt, "TapInstead", "TAP INSTEAD", UIKit.Glass, UIKit.Ink, 40);
+            var t = UIKit.Btn(rt, "TapInstead", "TAP INSTEAD", UIKit.HudGlass, UIKit.Ink, 40);
             UIKit.Place(t.GetComponent<RectTransform>(), 489, 51, 370, 140);
             t.onClick.AddListener(delegate { tapMode = true; host.Guide("tap"); });
             tapBtn = t.gameObject;
@@ -104,7 +104,18 @@ namespace StoryInStock
         void NewFish(int n)
         {
             if (fish != null) Object.Destroy(fish.gameObject);
-            fish = FishGame.DrawFish(board, FishW, FishH, FishCols[n % FishCols.Length]);
+            // the painted fish (Resources/Fish/fish1..3), one after another; a drawn fish if they are missing
+            var pic = Resources.Load<Texture2D>("Fish/fish" + (n % 3 + 1));
+            if (pic != null)
+            {
+                fish = UIKit.Node("Fish", board);
+                fish.anchorMin = fish.anchorMax = fish.pivot = new Vector2(0.5f, 0.5f);
+                float w = FishW, h = FishW * pic.height / pic.width;
+                if (h > FishH * 1.25f) { h = FishH * 1.25f; w = h * pic.width / pic.height; }
+                fish.sizeDelta = new Vector2(w, h);
+                var ri = fish.gameObject.AddComponent<RawImage>(); ri.texture = pic; ri.raycastTarget = false;
+            }
+            else fish = FishGame.DrawFish(board, FishW, FishH, FishCols[n % FishCols.Length]);
             fish.anchoredPosition = new Vector2(0, -90); fish.SetSiblingIndex(0);
             lines.Clear(); cuts = 0;
             for (int i = 0; i < CutsPerFish; i++) lines.Add(-FishW * 0.36f + i * FishW * 0.66f / (CutsPerFish - 1));
@@ -179,37 +190,27 @@ namespace StoryInStock
             }
         }
 
-        /// <summary>Learn it by doing it: lift, chop, lift, chop. No clock yet, nothing to read.</summary>
+        /// <summary>A short start: one line on screen and one short voice line, then straight into the game.</summary>
         IEnumerator Teach()
         {
-            hintTx.text = "You don't need to look.\nJust listen and feel.";
-            Cue("LISTEN", CalmCol);
-            yield return Say("ready", 3f);
             tapMode |= !Motion.Available;
-            if (!tapMode)
-            {
-                CueUp(); yield return Say("hold", 3f);
-                slice.Reset(); CueDown(); host.Guide("first");
-                yield return WaitFor(1, 12f, "chop");
-                if (strokeEvent == 1)
-                {
-                    CueUp(); host.Guide("back"); yield return WaitFor(2, 8f, "lift");
-                    CueDown(); host.Guide("second"); yield return WaitFor(1, 8f, "chop");
-                }
-                else tapMode = true; // the swing is not felt (or not possible): tapping works for everyone
-            }
-            if (tapMode) { CueDown(); yield return Say("tap", 3f); yield return Say("tapgo", 0.6f); }
-            else yield return Say("go", 2f);
+            CueDown();
+            hintTx.text = tapMode ? "Tap the screen to cut, at your own pace." : "Chop down, then lift back up. Go at your own pace.";
+            yield return Say(tapMode ? "tappace" : "pace", 1.5f);
         }
-
         // ---------- the game ----------
-        /// <summary>Seconds between knocks at the start, fastest and slowest. Three good chops in a row: faster.</summary>
-        public static float StartBeat = 1.6f, FastestBeat = 0.75f, SlowestBeat = 1.9f;
+        /// <summary>
+        /// The rhythm follows the PLAYER: there is no fixed beat to keep up with. After a few chops a soft knock marks the
+        /// player's own pace (to help keep it steady), and a chop close to that pace counts as STEADY. Being slower or
+        /// quicker is never wrong. Steady = within this share of the player's own average gap (0.3 = 30%).
+        /// </summary>
+        public static float SteadyWithin = 0.3f;
+        /// <summary>Slowest pace the soft knock follows (seconds between chops); slower chops simply get no knock.</summary>
+        public static float SlowestBeat = 3f;
 
-        void Knock(bool strong)
+        void Knock()
         {
-            host.Tone(strong ? 1180f : 980f, strong ? 1770f : 0f, 0.05f, strong ? 0.06f : 0.045f); // a wooden knock
-            Motion.Buzz(strong ? 30 : 18);
+            host.Tone(980f, 0f, 0.05f, 0.03f);   // a soft wooden knock: "about now", never a test
             beatPulse = 1f;
         }
 
@@ -222,60 +223,59 @@ namespace StoryInStock
             tapMode = false; tapped = false;
             bool learn = true;
             int best = PlayerPrefs.GetInt("knife_best", 0), last = PlayerPrefs.GetInt("knife_last", -1);
-            float bestBeat = PlayerPrefs.GetFloat("knife_fastest", 0f), lastAcc = PlayerPrefs.GetFloat("knife_rhythm", -1f);
+            float lastSteady = PlayerPrefs.GetFloat("knife_rhythm", -1f);
             while (true)
             {
                 results.SetActive(false);
                 timeTx.text = Mathf.CeilToInt(seconds) + " s"; scoreTx.text = "0 fish";
                 NewFish(0);
-                if (learn) yield return Teach(); else { CueDown(); yield return Say("tapgo", 0.8f); }
-                if (learn) yield return Say("beat", 2.5f); // "chop when you hear the knock"
+                if (learn) yield return Teach(); else { CueDown(); yield return host.Wait(0.6f); }
                 learn = false;
                 NewFish(0);
                 slice.Reset(true); tapped = false; lastCut = Time.unscaledTime; lastGap = 0f; CueDown();
-                int done = 0, all = 0, even = 0, rough = 0, onBeat = 0, streak = 0, missedBeats = 0;
-                float t = 0f, quiet = 0f, beat = StartBeat, nextBeat = 0.8f, lastBeat = -9f, fastest = StartBeat, errSum = 0f;
-                bool ten = false, cutThisBeat = false;
+                int done = 0, all = 0, even = 0, rough = 0, steady = 0, judged = 0, streak = 0, bestStreak = 0;
+                float t = 0f, quiet = 0f, pace = 0f, prevCut = -1f, knockAt = -1f, gapSum = 0f; int gaps = 0;
+                bool ten = false;
                 while (t < seconds)
                 {
                     if (!host.Paused)
                     {
                         float dt = Time.unscaledDeltaTime; t += dt; quiet += dt;
                         tapBtn.SetActive(!tapMode);
-                        // the knock: the pace to chop to
-                        if (t >= nextBeat)
-                        {
-                            if (!cutThisBeat && lastBeat > 0f && ++missedBeats >= 2)
-                            {
-                                missedBeats = 0; streak = 0;
-                                if (beat < SlowestBeat) host.Guide("slower");
-                                beat = Mathf.Min(SlowestBeat, beat * 1.1f);               // too fast: slow down
-                            }
-                            lastBeat = nextBeat; nextBeat += beat; cutThisBeat = false;
-                            Knock(true);
-                        }
+                        // the soft knock at the player's own pace, once, after each chop
+                        if (knockAt > 0f && t >= knockAt) { knockAt = -1f; Knock(); }
                         beatPulse = Mathf.MoveTowards(beatPulse, 0f, dt * 4f);
-                        cueBg.transform.localScale = Vector3.one * (1f + beatPulse * 0.05f);
-                        hintTx.text = (tapMode ? "Tap the screen on each knock." : "Chop on each knock, then lift up.") +
-                                      "\n<size=40>Pace: " + (60f / beat).ToString("0") + " chops a minute</size>";
+                        cueBg.transform.localScale = Vector3.one * (1f + beatPulse * 0.04f);
+                        hintTx.text = (tapMode ? "Tap to cut, at your own pace." : "Chop down, lift up - at your own pace.") +
+                                      (pace > 0f ? "\n<size=40>Your pace: " + (60f / pace).ToString("0") + " chops a minute" + (streak >= 3 ? "  -  steady x" + streak : "") + "</size>" : "");
                         int e = Feel();
                         if (e == 1)
                         {
                             quiet = 0f; all++;
-                            // on the beat? (the nearest knock, before or after)
-                            float err = Mathf.Min(Mathf.Abs(t - lastBeat), Mathf.Abs(nextBeat - t));
-                            bool perfect = err <= 0.14f, good = err <= 0.3f;
-                            if (good && !cutThisBeat)
+                            if (prevCut >= 0f)
                             {
-                                onBeat++; errSum += err; streak++; missedBeats = 0;
-                                if (Mathf.Abs(nextBeat - t) < Mathf.Abs(t - lastBeat)) { lastBeat = nextBeat; nextBeat += beat; } // early for the next knock
-                                cutThisBeat = true;
-                                Pop(perfect ? "PERFECT!" : "GOOD", perfect ? UIKit.Leaf : UIKit.Hex("C98B2E"));
-                                if (perfect) host.Tone(1320f, 0f, 0.06f, 0.03f);
-                                if (streak % 3 == 0) { beat = Mathf.Max(FastestBeat, beat * 0.9f); fastest = Mathf.Min(fastest, beat); host.Guide("faster"); }
+                                float gap = t - prevCut;
+                                if (gap < SlowestBeat)
+                                {
+                                    gapSum += gap; gaps++;
+                                    if (pace > 0f)
+                                    {
+                                        judged++;
+                                        if (Mathf.Abs(gap - pace) <= pace * SteadyWithin)
+                                        {
+                                            steady++; streak++; bestStreak = Mathf.Max(bestStreak, streak);
+                                            if (streak >= 3) { Pop(streak % 5 == 0 ? "LOVELY RHYTHM!" : "STEADY", UIKit.Leaf); host.Tone(1320f, 0f, 0.05f, 0.025f); }
+                                        }
+                                        else streak = 0;                         // no "wrong": the pace simply follows the player
+                                    }
+                                    // the pace follows the player (quickly at first, then smoothly)
+                                    pace = pace <= 0f ? gap : Mathf.Lerp(pace, gap, gaps < 4 ? 0.5f : 0.25f);
+                                }
+                                else { streak = 0; }                             // a rest: fine, the pace waits
                             }
-                            else { streak = 0; Pop("OFF THE BEAT", UIKit.Hex("9A8896")); }
-                            if (stroke) { even++; rough = 0; } else if (++rough == 3) { rough = 0; host.Guide("rough"); }
+                            prevCut = t;
+                            knockAt = pace > 0f && gaps >= 2 ? t + pace : -1f;
+                            if (stroke) { even++; rough = 0; } else if (++rough == 3) { rough = 0; host.Nudge("rough"); }
                             DrawCut(stroke);
                             if (tapMode) CueDown(); else CueUp();
                             if (cuts >= CutsPerFish)
@@ -283,19 +283,20 @@ namespace StoryInStock
                                 done++; scoreTx.text = done + " fish";
                                 Motion.Buzz(500);
                                 host.Tone(523f, 659f, 0.16f, 0.06f); host.Tone(784f, 1046f, 0.45f, 0.06f);
-                                host.Guide("fish" + Mathf.Min(done, 15));
+                                host.Nudge("fish" + Mathf.Min(done, 15));
+                                Pop("FISH READY!", UIKit.Leaf);
                                 NewFish(done);
                             }
                         }
                         else if (e == 2) { quiet = 0f; CueDown(); }
                         if (quiet > RemindAfter)
                         {
-                            quiet = 0f;
-                            if (tapMode) host.Guide("tap");
-                            else if (slice.IsDown) host.Guide("lift");
-                            else { host.Guide("chop"); slice.Reset(); CueDown(); }
+                            quiet = 0f; knockAt = -1f;
+                            if (tapMode) host.Nudge("tap");
+                            else if (slice.IsDown) host.Nudge("lift");
+                            else { host.Nudge("chop"); slice.Reset(); CueDown(); }
                         }
-                        if (!ten && seconds - t <= 10f && seconds > 20f) { ten = true; host.Guide("ten"); }
+                        if (!ten && seconds - t <= 10f && seconds > 20f) { ten = true; host.Nudge("ten"); }
                         MoveKnife(dt);
                         if (popT > 0f) { popT -= dt; if (popT <= 0f) popTx.text = ""; }
                         timeTx.text = Mathf.CeilToInt(Mathf.Max(0f, seconds - t)) + " s";
@@ -306,21 +307,18 @@ namespace StoryInStock
                 Motion.Buzz(800); Cue("WELL\nDONE!", UIKit.Leaf);
                 yield return Say("over", 1.2f);
                 yield return Say("total" + Mathf.Min(done, 15), 0.5f);
-                float acc = all > 0 ? onBeat * 100f / all : 0f;
-                int ms = onBeat > 0 ? Mathf.RoundToInt(errSum / onBeat * 1000f) : 0;
-                float bestPace = 60f / fastest;
+                float acc = judged > 0 ? steady * 100f / judged : 0f;
+                float avgPace = gaps > 0 ? 60f / (gapSum / gaps) : 0f;
                 resultTx.text = "You prepared <b>" + done + "</b> fish." + (done > best ? "  A new best!" : "") +
-                                "\n\nOn the beat: <b>" + Mathf.RoundToInt(acc) + "%</b>" + (lastAcc >= 0f ? "  (last time " + Mathf.RoundToInt(lastAcc) + "%)" : "") +
-                                "\nTiming: " + ms + " ms from the knock" +
-                                "\nFastest pace: <b>" + Mathf.RoundToInt(bestPace) + "</b> chops a minute" + (bestBeat > 0f && fastest < bestBeat ? "  (faster than ever!)" : "") +
+                                "\n\nSteady chops: <b>" + Mathf.RoundToInt(acc) + "%</b>" + (lastSteady >= 0f ? "  (last time " + Mathf.RoundToInt(lastSteady) + "%)" : "") +
+                                "\nLongest steady run: <b>" + bestStreak + "</b>" +
+                                (avgPace > 0f ? "\nYour pace: " + Mathf.RoundToInt(avgPace) + " chops a minute" : "") +
                                 "\nEven cuts: " + (all > 0 ? Mathf.RoundToInt(even * 100f / all) : 0) + "%";
-                best = Mathf.Max(best, done); last = done; lastAcc = acc;
-                if (bestBeat <= 0f || fastest < bestBeat) bestBeat = fastest;
+                best = Mathf.Max(best, done); last = done; lastSteady = acc;
                 PlayerPrefs.SetInt("knife_best", best); PlayerPrefs.SetInt("knife_last", last);
-                PlayerPrefs.SetFloat("knife_fastest", bestBeat); PlayerPrefs.SetFloat("knife_rhythm", acc); PlayerPrefs.Save();
+                PlayerPrefs.SetFloat("knife_rhythm", acc); PlayerPrefs.Save();
                 again = false; finish = false; resultsAt = Time.unscaledTime;
                 results.SetActive(true); results.transform.SetAsLastSibling();
-                host.Guide("look");
                 while (!again && !finish) yield return null;
                 host.StopGuide();
                 if (finish) break;

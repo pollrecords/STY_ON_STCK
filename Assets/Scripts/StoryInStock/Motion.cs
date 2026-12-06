@@ -180,6 +180,23 @@ namespace StoryInStock
             }
         }
 
+        /// <summary>The phone's orientation in the room, if it has an orientation sensor sending values (else false).</summary>
+        public static bool Attitude(out Quaternion q)
+        {
+            q = Quaternion.identity;
+#if ENABLE_INPUT_SYSTEM
+            if (AttitudeSensor.current != null && AttitudeSensor.current.enabled)
+            {
+                q = AttitudeSensor.current.attitude.ReadValue();
+                return Mathf.Abs(q.x) + Mathf.Abs(q.y) + Mathf.Abs(q.z) > 0.0001f;
+            }
+#endif
+            return false;
+        }
+
+        /// <summary>The size of the phone's acceleration in g (1 = still, more or less when the hand bounces), gravity included.</summary>
+        public static float GForce { get { var a = RawAccel; float m = a.magnitude; return m > 3f ? m / G : m; } }
+
         /// <summary>Called on every buzz (milliseconds): the game also plays a rumble sound, so it is felt with Unity Remote too.</summary>
         public static System.Action<long> OnBuzz;
 
@@ -190,19 +207,88 @@ namespace StoryInStock
         public static void Buzz(long ms)
         {
             if (OnBuzz != null) OnBuzz(ms);
+#if UNITY_EDITOR
+            BuzzOverUsb(ms);
+#endif
 #if UNITY_ANDROID && !UNITY_EDITOR
+            // very short buzzes cannot be felt on most phones: at least 35 ms, at full strength
+            long len = System.Math.Max(35L, ms);
             try
             {
-                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var vib = activity.Call<AndroidJavaObject>("getSystemService", "vibrator"))
-                    vib.Call("vibrate", ms);
+                var vib = Vibrator();
+                if (vib == null) { Handheld.Vibrate(); return; }
+                if (sdk >= 26)
+                {
+                    // the modern way: a one-shot effect at full strength, marked as a game / alarm-like buzz so
+                    // phones with "touch vibration" turned off still rumble
+                    using (var fx = new AndroidJavaClass("android.os.VibrationEffect"))
+                    using (var effect = fx.CallStatic<AndroidJavaObject>("createOneShot", len, 255))
+                    {
+                        try
+                        {
+                            using (var ab = new AndroidJavaObject("android.media.AudioAttributes$Builder"))
+                            {
+                                ab.Call<AndroidJavaObject>("setUsage", 14).Dispose();           // USAGE_GAME
+                                using (var attrs = ab.Call<AndroidJavaObject>("build"))
+                                    vib.Call("vibrate", effect, attrs);
+                            }
+                        }
+                        catch { vib.Call("vibrate", effect); }                                   // the plain way
+                    }
+                }
+                else vib.Call("vibrate", len);
             }
-            catch { Handheld.Vibrate(); }
+            catch (System.Exception e) { Debug.LogWarning("[StoryInStock] Vibration: " + e.Message); vibrator = null; Handheld.Vibrate(); }
 #elif UNITY_IOS && !UNITY_EDITOR
             if (ms >= 150) Handheld.Vibrate();
 #endif
         }
+
+#if UNITY_EDITOR
+        /// <summary>Unity Remote cannot buzz, so while it is connected the editor asks the phone itself over USB (adb).</summary>
+        public static bool BuzzOverCable = true;
+        static System.Diagnostics.Process usbBuzz;
+        static float usbBuzzAt = -9f;
+        static void BuzzOverUsb(long ms)
+        {
+            if (!BuzzOverCable || !UnityEditor.EditorApplication.isRemoteConnected) return;
+            // one at a time: a tick while a long rumble is still starting is skipped
+            if (usbBuzz != null && !usbBuzz.HasExited && Time.unscaledTime - usbBuzzAt < 1f) return;
+            string adb = UnityEditor.EditorApplication.applicationContentsPath + "/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe";
+            if (!System.IO.File.Exists(adb)) { BuzzOverCable = false; return; }
+            long len = System.Math.Max(35L, ms);
+            try
+            {
+                var si = new System.Diagnostics.ProcessStartInfo(adb,
+                    "shell \"cmd vibrator_manager synced -f oneshot -a " + len + " 255 || cmd vibrator vibrate -f " + len + "\"")
+                { CreateNoWindow = true, UseShellExecute = false };
+                usbBuzz = System.Diagnostics.Process.Start(si); usbBuzzAt = Time.unscaledTime;
+            }
+            catch (System.Exception e) { BuzzOverCable = false; Debug.LogWarning("[StoryInStock] USB buzz: " + e.Message); }
+        }
+#endif
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static AndroidJavaObject vibrator;
+        static int sdk;
+        // the phone's vibration motor (Android 12+ keeps it in the VibratorManager)
+        static AndroidJavaObject Vibrator()
+        {
+            if (vibrator != null) return vibrator;
+            using (var ver = new AndroidJavaClass("android.os.Build$VERSION")) sdk = ver.GetStatic<int>("SDK_INT");
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            {
+                if (sdk >= 31)
+                {
+                    using (var mgr = activity.Call<AndroidJavaObject>("getSystemService", "vibrator_manager"))
+                        if (mgr != null) vibrator = mgr.Call<AndroidJavaObject>("getDefaultVibrator");
+                }
+                if (vibrator == null) vibrator = activity.Call<AndroidJavaObject>("getSystemService", "vibrator");
+            }
+            return vibrator;
+        }
+#endif
     }
 
     /// <summary>

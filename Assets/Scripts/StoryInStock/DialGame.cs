@@ -39,6 +39,9 @@ namespace StoryInStock
             UIKit.Stretch(rt);
             root = rt.gameObject;
             root.AddComponent<Image>().color = UIKit.Sun;
+            var paper = UIKit.Node("Paper", rt); UIKit.Stretch(paper);                 // the painted paper behind the phone
+            var pp = paper.gameObject.AddComponent<RawImage>(); pp.texture = Resources.Load<Texture2D>("Phone/phone_bg"); pp.raycastTarget = false;
+            pp.enabled = pp.texture != null;
 
             var title = UIKit.Label(rt, "Title", "MAKE THE CALL", 84, UIKit.Ink);
             UIKit.Place(title.rectTransform, 0, 190, 1080, 110);
@@ -50,76 +53,84 @@ namespace StoryInStock
             UIKit.Place(tryTag.rectTransform, 550, 315, 230, 66);
             tryText = UIKit.Label(tryTag.transform, "T", "TRY 1", 36, Color.white); UIKit.Stretch(tryText.rectTransform);
 
-            var cap = UIKit.Box("Caption", rt, Color.white);
-            UIKit.Place(cap.rectTransform, 50, 405, 980, 190);
-            capText = UIKit.Label(cap.transform, "T", "Type the number on the screen, then press the green button.", 40, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleLeft, true);
-            UIKit.Place(capText.rectTransform, 30, 10, 920, 170);
+            var cap = UIKit.Box("Caption", rt, new Color(1f, 1f, 1f, 0.85f));
+            UIKit.Place(cap.rectTransform, 50, 400, 980, 140);
+            capText = UIKit.Label(cap.transform, "T", "Type the number on the screen, then press CALL.", 38, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleLeft, true);
+            UIKit.Place(capText.rectTransform, 30, 8, 920, 124);
 
-            var body = UIKit.Box("Body", rt, UIKit.Coal);
-            UIKit.Place(body.rectTransform, 40, 620, 1000, 1240);
+            // the painted phone (Resources/Phone/phone): its own screen and keys, with invisible buttons on the keys
+            phone = UIKit.Node("Phone", rt); UIKit.Place(phone, 540 - PhoneW / 2, 556, PhoneW, PhoneW * 1600f / 758f);
+            var pi = phone.gameObject.AddComponent<RawImage>(); pi.texture = Resources.Load<Texture2D>("Phone/phone"); pi.raycastTarget = false;
 
-            var lcd = UIKit.Box("Lcd", body.transform, UIKit.Cream);
-            UIKit.Place(lcd.rectTransform, 20, 20, 960, 400);
-            var l1 = UIKit.Label(lcd.transform, "L1", "DIAL THIS NUMBER", 28, UIKit.Hex("8A7358"));
-            UIKit.Place(l1.rectTransform, 0, 12, 960, 36);
-            targetText = UIKit.Label(lcd.transform, "Target", "", 96, UIKit.Ink);
-            UIKit.Place(targetText.rectTransform, 0, 46, 960, 110);
-
-            fuseBar = UIKit.Box("Fuse", lcd.transform, UIKit.Hex("E8DCC8")).gameObject;
-            UIKit.Place(fuseBar.GetComponent<RectTransform>(), 60, 164, 840, 14);
+            // on the green screen: the number to dial under DIAL THIS NUMBER, the typed one under YOUR NUMBER
+            targetText = UIKit.Label(phone, "Target", "", 62, UIKit.Ink);
+            OnPhone(targetText.rectTransform, 0.12f, 0.26f, 0.76f, 0.075f);
+            fuseBar = UIKit.Box("Fuse", phone, new Color(0f, 0f, 0f, 0.15f)).gameObject;
+            OnPhone(fuseBar.GetComponent<RectTransform>(), 0.2f, 0.338f, 0.6f, 0.01f);
             fuseFill = UIKit.Box("Fill", fuseBar.transform, UIKit.Plum);
             UIKit.Stretch(fuseFill.rectTransform);
             fuseFill.type = Image.Type.Filled; fuseFill.fillMethod = Image.FillMethod.Horizontal; fuseFill.fillAmount = 1f;
+            typedText = UIKit.Label(phone, "Typed", "", 62, UIKit.Hex("7A1F1F"));
+            OnPhone(typedText.rectTransform, 0.12f, 0.385f, 0.76f, 0.075f);
+            msgText = UIKit.Label(phone, "Msg", "", 26, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
+            OnPhone(msgText.rectTransform, 0.14f, 0.462f, 0.72f, 0.036f);
 
-            var peek = UIKit.Btn(lcd.transform, "Peek", "SHOW NUMBER", UIKit.Plum, Color.white, 30);
-            UIKit.Place(peek.GetComponent<RectTransform>(), 330, 186, 300, 56);
+            var peek = UIKit.Btn(rt, "Peek", "SHOW NUMBER", UIKit.Plum, Color.white, 30);
+            UIKit.Place(peek.GetComponent<RectTransform>(), 800, 315, 240, 66);
             peek.onClick.AddListener(delegate { if (!locked && !host.Paused) StartFuse(4f); });
             peekBtn = peek.gameObject;
 
-            var l2 = UIKit.Label(lcd.transform, "L2", "YOUR NUMBER", 28, UIKit.Hex("8A7358"));
-            UIKit.Place(l2.rectTransform, 0, 244, 960, 36);
-            typedText = UIKit.Label(lcd.transform, "Typed", "", 96, UIKit.Plum);
-            UIKit.Place(typedText.rectTransform, 0, 276, 960, 110);
-
-            msgText = UIKit.Label(body.transform, "Msg", "", 34, UIKit.Cream);
-            UIKit.Place(msgText.rectTransform, 20, 428, 960, 70);
-
-            // keypad 3 x 4
-            string[] ks = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "CALL" };
-            for (int i = 0; i < 12; i++)
-            {
-                string k = ks[i];
-                int c = i % 3, r = i / 3;
-                Color bg = k == "DEL" ? UIKit.Smoke : k == "CALL" ? UIKit.Leaf : Color.white;
-                Color fg = (k == "DEL" || k == "CALL") ? Color.white : UIKit.Ink;
-                var b = UIKit.Btn(body.transform, "Key" + k, k, bg, fg, (k == "DEL" || k == "CALL") ? 44 : 78);
-                UIKit.Place(b.GetComponent<RectTransform>(), 20 + c * 324, 510 + r * 180, 312, 168);
-                keyImgs[k] = b.GetComponent<Image>();
-                string kk = k;
-                b.onClick.AddListener(delegate { OnKey(kk); });
-            }
+            // the keys, where they are painted (fractions of the phone picture): a soft glow shows the next one
+            AddKey("1", 0.18f, 0.665f); AddKey("2", 0.5f, 0.672f); AddKey("3", 0.8f, 0.665f);
+            AddKey("4", 0.18f, 0.755f); AddKey("5", 0.5f, 0.762f); AddKey("6", 0.8f, 0.755f);
+            AddKey("7", 0.18f, 0.845f); AddKey("8", 0.5f, 0.852f); AddKey("9", 0.8f, 0.845f);
+            AddKey("0", 0.5f, 0.935f);
+            AddKey("CALL", 0.19f, 0.56f); AddKey("DEL", 0.79f, 0.56f);
             goImg = keyImgs["CALL"];
+            var callTag = UIKit.Label(phone, "CallTag", "CALL", 30, Color.white); OnPhone(callTag.rectTransform, 0.05f, 0.605f, 0.28f, 0.03f);
 
-            // calling overlay (covers the whole phone body)
-            var ov = UIKit.Box("Calling", body.transform, new Color(0.14f, 0.14f, 0.14f, 0.97f));
-            UIKit.Stretch(ov.rectTransform);
+            // calling overlay (covers the phone)
+            var ov = UIKit.Box("Calling", phone, new Color(0.14f, 0.14f, 0.14f, 0.97f));
+            OnPhone(ov.rectTransform, 0.06f, 0.07f, 0.88f, 0.9f);
             calling = ov.gameObject;
             ring1 = MakeRing(ov.transform); ring2 = MakeRing(ov.transform);
             var av = UIKit.Dot("Avatar", ov.transform, UIKit.Plum);
-            UIKit.Place(av.rectTransform, 380, 320, 240, 240);
+            UIKit.Place(av.rectTransform, 160, 300, 240, 240);
             var j = UIKit.Label(av.transform, "J", "J", 120, Color.white); UIKit.Stretch(j.rectTransform);
-            callStatus = UIKit.Label(ov.transform, "Status", "Calling Jieying...", 60, Color.white);
-            UIKit.Place(callStatus.rectTransform, 40, 640, 920, 100);
+            callStatus = UIKit.Label(ov.transform, "Status", "Calling Jieying...", 52, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter, true);
+            UIKit.Place(callStatus.rectTransform, 20, 600, 520, 140);
             callResultImg = UIKit.Box("Result", ov.transform, UIKit.Alarm);
-            UIKit.Place(callResultImg.rectTransform, 260, 780, 480, 96);
-            callResult = UIKit.Label(callResultImg.transform, "T", "NO ANSWER", 48, Color.white); UIKit.Stretch(callResult.rectTransform);
+            UIKit.Place(callResultImg.rectTransform, 60, 780, 440, 96);
+            callResult = UIKit.Label(callResultImg.transform, "T", "NO ANSWER", 44, Color.white); UIKit.Stretch(callResult.rectTransform);
             calling.SetActive(false);
         }
+
+        const float PhoneW = 640f;
+        RectTransform phone;
+
+        /// <summary>Places r on the phone picture, in fractions of its width and height (from the top left).</summary>
+        void OnPhone(RectTransform r, float x, float y, float w, float h)
+        {
+            var size = phone.sizeDelta;
+            UIKit.Place(r, x * size.x, y * size.y, w * size.x, h * size.y);
+        }
+
+        /// <summary>An invisible button over a painted key (centre in fractions of the picture), glowing when it is the one to press.</summary>
+        void AddKey(string k, float cx, float cy)
+        {
+            var b = UIKit.Btn(phone, "Key" + k, "", Color.white, Color.white, 10);
+            var img = b.GetComponent<Image>(); img.sprite = UIKit.Round(); img.color = Clear;
+            float w = k == "CALL" || k == "DEL" ? 0.3f : 0.27f, h = 0.075f;
+            OnPhone(b.GetComponent<RectTransform>(), cx - w / 2f, cy - h / 2f, w, h);
+            keyImgs[k] = img;
+            b.onClick.AddListener(delegate { OnKey(k); });
+        }
+        static readonly Color Clear = new Color(1f, 1f, 1f, 0f);
 
         RectTransform MakeRing(Transform parent)
         {
             var d = UIKit.Dot("Ring", parent, new Color(UIKit.Plum.r, UIKit.Plum.g, UIKit.Plum.b, 0.5f));
-            UIKit.Place(d.rectTransform, 380, 320, 240, 240);
+            UIKit.Place(d.rectTransform, 160, 300, 240, 240);
             d.raycastTarget = false;
             return d.rectTransform;
         }
@@ -147,9 +158,9 @@ namespace StoryInStock
             });
             typedText.text = Format(delegate (int i)
             {
-                return i < typed.Length ? typed[i].ToString() : "<color=#D8CBB8>_</color>";
+                return i < typed.Length ? typed[i].ToString() : "<color=#6E8F62>_</color>";
             });
-            msgText.text = msgBad ? "<color=#FF8A78>" + msg + "</color>" : msg;
+            msgText.text = msgBad ? "<color=#B3261E>" + msg + "</color>" : msg;
             fuseBar.SetActive(hard); peekBtn.SetActive(hard);
         }
 
@@ -168,7 +179,7 @@ namespace StoryInStock
             if (k == "DEL") { if (typed.Length > 0) typed = typed.Substring(0, typed.Length - 1); SetMsg("", false); return; }
             if (k == "CALL") { Call(); return; }
 
-            host.Tone(StoryGame.DtmfLow(k), StoryGame.DtmfHigh(k), 0.11f, 0.05f);
+            host.Tone(StoryGame.DtmfLow(k), StoryGame.DtmfHigh(k), 0.11f, 0.05f); Motion.Buzz(25);   // a key you can feel
             if (typed.Length >= number.Length) return;
             if (!hard && k[0] != number[typed.Length])
             {
@@ -192,14 +203,14 @@ namespace StoryInStock
         {
             // glow on the key to press (easy) or on CALL when the number is complete
             float p = (Mathf.Sin(Time.unscaledTime * 6f) + 1f) * 0.5f;
-            Color glow = Color.Lerp(Color.white, UIKit.Hex("C9B6FF"), p);
+            Color glow = new Color(1f, 0.92f, 0.35f, 0.35f + 0.35f * p);   // a warm glow over the painted key
             foreach (var kv in keyImgs)
             {
                 if (kv.Key == "DEL" || kv.Key == "CALL") continue;
                 bool hint = !hard && !locked && typed.Length < number.Length && kv.Key[0] == number[typed.Length];
-                kv.Value.color = hint ? glow : Color.white;
+                kv.Value.color = hint ? glow : Clear;
             }
-            goImg.color = (!hard && !locked && typed.Length == number.Length) ? Color.Lerp(UIKit.Leaf, UIKit.Hex("8CF08E"), p) : UIKit.Leaf;
+            goImg.color = (!locked && typed.Length == number.Length) ? new Color(0.55f, 0.94f, 0.56f, 0.4f + 0.4f * p) : Clear;
 
             if (hard && !masked && !host.Paused)
             {
@@ -272,7 +283,7 @@ namespace StoryInStock
                 if (!host.Paused)
                 {
                     t += Time.unscaledDeltaTime;
-                    if (t > beeps * 1.1f && beeps < 3) { host.Tone(440, 480, 0.42f, 0.05f); beeps++; }
+                    if (t > beeps * 1.1f && beeps < 3) { host.Tone(440, 480, 0.42f, 0.05f); Motion.Buzz(120); beeps++; }   // it rings
                     Pulse(ring1, t); Pulse(ring2, t + 0.8f);
                 }
                 yield return null;
@@ -282,12 +293,12 @@ namespace StoryInStock
             if (result == "answered")
             {
                 callResultImg.color = UIKit.Leaf; callResult.text = "CONNECTED"; callStatus.text = "She answered";
-                host.Tone(880, 1320, 0.5f, 0.07f);
+                host.Tone(880, 1320, 0.5f, 0.07f); Motion.Buzz(300);
             }
             else
             {
                 callResultImg.color = UIKit.Alarm; callResult.text = result == "declined" ? "CALL DECLINED" : "NO ANSWER"; callStatus.text = "Call ended";
-                host.Tone(300, 0, 0.5f, 0.06f);
+                host.Tone(300, 0, 0.5f, 0.06f); Motion.Buzz(90);
             }
             yield return host.Wait(2.1f);
             calling.SetActive(false);

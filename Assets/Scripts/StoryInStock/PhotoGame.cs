@@ -305,7 +305,7 @@ namespace StoryInStock
                 cover.sizeDelta = new Vector2(0, 960f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t))));
                 yield return null;
             }
-            host.Tone(880, 1320, 0.35f, 0.06f);
+            host.Tone(880, 1320, 0.35f, 0.06f); Motion.Buzz(200);
         }
 
         // ---------- live camera ----------
@@ -339,7 +339,7 @@ namespace StoryInStock
                 {
                     px = SketchStyle.Read(cam, 960, out pw, out ph);
                     px = SketchStyle.Orient(px, ref pw, ref ph, cam.videoRotationAngle, cam.videoVerticallyMirrored);
-                    host.Tone(1500, 0, 0.06f, 0.07f);
+                    host.Tone(1500, 0, 0.06f, 0.07f); Motion.Buzz(60);   // the shutter
                     StopCam();
                     yield break;
                 }

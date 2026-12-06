@@ -141,7 +141,7 @@ namespace StoryInStock
         [Range(0f, 1f)] public float homeAmbienceVolume = 0.5f;
         RawImage propImg; AspectRatioFitter propFit; float propT;
         // sub games + notes
-        RestockGame restock;
+        RestockGame restock, restockCabinet;
         DialGame dial;
         FishGame fishGame; ChopGame chopGame; PhoneGame phoneGame; WalkGame walkGame;
         readonly Dictionary<string, int> recallTries = new Dictionary<string, int>();
@@ -196,6 +196,10 @@ namespace StoryInStock
             if (sfx == null) return;
             float dur = Mathf.Clamp(ms / 1000f, 0.04f, 0.7f);
             bool big = ms >= 150;
+            rumbleT = Mathf.Max(rumbleT, dur); rumbleAmp = Mathf.Max(rumbleAmp, big ? 14f : 5f);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            return; // on the phone the motor really buzzes: no buzzing sound on top, only the small shake
+#endif
             const int rate = 44100;
             int n = Mathf.CeilToInt(rate * dur);
             var data = new float[n];
@@ -213,7 +217,6 @@ namespace StoryInStock
             clip.SetData(data, 0);
             sfx.PlayOneShot(clip, big ? 0.55f : 0.35f);
             Destroy(clip, dur + 1f);
-            rumbleT = Mathf.Max(rumbleT, dur); rumbleAmp = Mathf.Max(rumbleT > dur ? rumbleAmp : 0f, big ? 14f : 5f);
         }
 
         void Start()
@@ -246,6 +249,8 @@ namespace StoryInStock
             dial = new DialGame(this, stage); screens[Scr.Dial] = dial.root;
             photo = new PhotoGame(this, stage); screens[Scr.Photo] = photo.root;
             restock = new RestockGame(this, stage, stageLib);
+            restockCabinet = new RestockGame(this, stage, stageLib, true);   // the cabinet behind you (@restock cabinet)
+            restockCabinet.root.SetActive(false);
             fishGame = new FishGame(this, stage); screens[Scr.Fish] = fishGame.root;
             walkGame = new WalkGame(this, stage); screens[Scr.Walk] = walkGame.root;
             chopGame = new ChopGame(this, stage); screens[Scr.Chop] = chopGame.root;
@@ -293,8 +298,8 @@ namespace StoryInStock
                 artBg.gameObject.SetActive(false); artTint.gameObject.SetActive(false); chn.gameObject.SetActive(false);
             }
             // a close-up card for @prop (the phone, the glasses...)
-            var pc = UIKit.Box("Prop", art, new Color(1f, 0.97f, 0.9f, 0.92f)); UIKit.Place(pc.rectTransform, 40, 1030, 300, 300); pc.raycastTarget = false;
-            var pin0 = UIKit.Node("Inside", pc.transform); UIKit.Stretch(pin0); pin0.offsetMin = new Vector2(28, 28); pin0.offsetMax = new Vector2(-28, -28);
+            var pc = UIKit.Box("Prop", art, Color.clear);   // no card behind it: just the object, floating close to the camera UIKit.Place(pc.rectTransform, 270, 560, 540, 540);   // big and in the middle: a real close-up pc.raycastTarget = false;
+            var pin0 = UIKit.Node("Inside", pc.transform); UIKit.Stretch(pin0); pin0.offsetMin = new Vector2(40, 40); pin0.offsetMax = new Vector2(-40, -40);
             var pp = UIKit.Node("Picture", pin0); UIKit.Stretch(pp);
             propImg = pp.gameObject.AddComponent<RawImage>(); propImg.raycastTarget = false;
             propFit = pp.gameObject.AddComponent<AspectRatioFitter>(); propFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
@@ -430,10 +435,33 @@ namespace StoryInStock
         {
             var clip = voiceOver ? Resources.Load<AudioClip>("Audio/Guide/" + key) : null;
             if (clip == null) return 0f;
-            guide.Stop(); guide.clip = clip; guide.Play();
+            guide.Stop(); guide.clip = clip; guide.volume = 0.8f; guide.Play();
             return clip.length;
         }
         public void StopGuide() { guide.Stop(); }
+
+        // nudges: short remarks during a game ("Faster!", "Lift up"). Softer than the instructions, never over another
+        // clip, the same remark at most every NudgeSame seconds, any remark at most every NudgeGap seconds.
+        public static float NudgeGap = 6f, NudgeSame = 20f, NudgeVolume = 0.45f;
+        readonly Dictionary<string, float> nudgedAt = new Dictionary<string, float>();
+        float lastNudge = -99f;
+        public void Nudge(string key)
+        {
+            if (!voiceOver || guide.isPlaying) return;
+            float now = Time.unscaledTime;
+            if (now - lastNudge < NudgeGap) return;
+            float at; if (nudgedAt.TryGetValue(key, out at) && now - at < NudgeSame) return;
+            var clip = Resources.Load<AudioClip>("Audio/Guide/" + key);
+            if (clip == null) return;
+            lastNudge = now; nudgedAt[key] = now;
+            guide.clip = clip; guide.volume = NudgeVolume; guide.Play();
+            StartCoroutine(GuideVolumeBack(clip.length));
+        }
+        IEnumerator GuideVolumeBack(float after)
+        {
+            yield return new WaitForSecondsRealtime(after + 0.05f);
+            if (!guide.isPlaying) guide.volume = 1f;
+        }
 
         void ClearSubtitle()
         {
@@ -590,8 +618,12 @@ namespace StoryInStock
             var tag = UIKit.Box("Tag", root.transform, UIKit.Plum);
             UIKit.Place(tag.rectTransform, 300, 510, 480, 84);
             endTag = UIKit.Label(tag.transform, "T", "ENDING 1", 46, Color.white); UIKit.Stretch(endTag.rectTransform);
-            var ch = UIKit.Node("Chen", root.transform); UIKit.Place(ch, 340, 620, 400, 770);
-            var raw = ch.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
+            // the person whose story just ended (set in DoEnd)
+            var ch = UIKit.Node("Who", root.transform); UIKit.Place(ch, 190, 620, 700, 770);
+            var pn = UIKit.Node("Picture", ch); UIKit.Stretch(pn);
+            var raw = pn.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
+            endFit = pn.gameObject.AddComponent<AspectRatioFitter>(); endFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            endPic = raw;
             raw.texture = uncleChen; raw.uvRect = uncleChenCrop; raw.enabled = uncleChen != null;
             endTx = UIKit.Label(root.transform, "Text", "", 42, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
             UIKit.Place(endTx.rectTransform, 80, 1400, 920, 180);
@@ -764,7 +796,7 @@ namespace StoryInStock
         void GiveCandy()
         {
             var all = Resources.LoadAll<Texture2D>("Candy");
-            Tone(1046f, 1568f, 0.35f, 0.07f);
+            Tone(1046f, 1568f, 0.35f, 0.07f); Motion.Buzz(60);
             if (candyCard == null)
             {
                 var veil = UIKit.Node("Candy", stage); UIKit.Stretch(veil);
@@ -1019,7 +1051,7 @@ namespace StoryInStock
         void BuildHud()
         {
             var h = UIKit.Node("Hud", stage); UIKit.Stretch(h); hud = h.gameObject;
-            var a = UIKit.Btn(h, "TextSize", "A+", UIKit.Glass, UIKit.Ink, 62);
+            var a = UIKit.Btn(h, "TextSize", "A+", UIKit.HudGlass, UIKit.Ink, 62);
             UIKit.Place(a.GetComponent<RectTransform>(), 29, 51, 140, 140);
             aTxt = UIKit.LabelOf(a);
             Destroy(aTxt.GetComponent<ScaledText>()); // the button itself keeps its size
@@ -1032,11 +1064,11 @@ namespace StoryInStock
                 UIKit.ApplyScale(stage.root); // every text on screen: story, store, mini games, menus
                 StartCoroutine(ScrollEnd());
             });
-            voBtn = UIKit.Btn(h, "Voice", "", UIKit.Glass, UIKit.Ink, 10);
+            voBtn = UIKit.Btn(h, "Voice", "", UIKit.HudGlass, UIKit.Ink, 10);
             UIKit.Place(voBtn.GetComponent<RectTransform>(), 179, 51, 140, 140);
             voIcon = Icon(voBtn.transform, "icon_sound_on", 30);
             voBtn.onClick.AddListener(delegate { voiceOver = !voiceOver; if (!voiceOver) { voice.Stop(); guide.Stop(); } RefreshVoice(); Toast(voiceOver ? "Voice on" : "Voice off", 1.2f); });
-            var sp = UIKit.Btn(h, "Speed", "", UIKit.Glass, UIKit.Ink, 10);
+            var sp = UIKit.Btn(h, "Speed", "", UIKit.HudGlass, UIKit.Ink, 10);
             UIKit.Place(sp.GetComponent<RectTransform>(), 329, 51, 140, 140);
             Icon(sp.transform, "icon_speed", 34).rectTransform.parent.GetComponent<RectTransform>().offsetMax = new Vector2(-34, -22);
             speedTxt = UIKit.Label(sp.transform, "Badge", "1x", 34, UIKit.Ink, FontStyle.Bold, TextAnchor.LowerCenter);
@@ -1050,13 +1082,25 @@ namespace StoryInStock
                 if (vp != null) vp.playbackSpeed = PlaySpeed;
             });
 
-            var cb = UIKit.Btn(stage, "Corner", "", UIKit.Glass, Color.white, 10);
+            var cb = UIKit.Btn(stage, "Corner", "", UIKit.HudGlass, Color.white, 10);
             UIKit.Place(cb.GetComponent<RectTransform>(), 879, 51, 159, 159);
             cornerGo = cb.gameObject; cornerImg = cb.GetComponent<Image>();
             cPause = Icon(cb.transform, "icon_pause", 40).transform.parent.gameObject;
             cPlay = Icon(cb.transform, "icon_play", 40).transform.parent.gameObject;
             cBack = Icon(cb.transform, "icon_exit", 38).transform.parent.gameObject;
             cb.onClick.AddListener(OnCorner);
+            // with almost no background behind them, the black icons get a soft light edge so they still read on dark scenes
+            foreach (var root in new Transform[] { h, cb.transform })
+            {
+                foreach (var g in root.GetComponentsInChildren<RawImage>(true)) Glow(g);
+                foreach (var g in root.GetComponentsInChildren<Text>(true)) Glow(g);
+            }
+        }
+
+        static void Glow(Graphic g)
+        {
+            if (g.GetComponent<Outline>() != null) return;
+            var o = g.gameObject.AddComponent<Outline>(); o.effectColor = new Color(1f, 1f, 1f, 0.45f); o.effectDistance = new Vector2(2.5f, -2.5f);
         }
 
         /// <summary>An icon from Resources/UI, kept in proportion inside its parent.</summary>
@@ -1087,7 +1131,7 @@ namespace StoryInStock
         {
             cornerMode = m;
             cPause.SetActive(m == Corner.Pause); cPlay.SetActive(m == Corner.Play); cBack.SetActive(m == Corner.Back);
-            cornerImg.color = UIKit.Glass;
+            cornerImg.color = UIKit.HudGlass;
         }
 
         void BuildToast()
@@ -1262,6 +1306,7 @@ namespace StoryInStock
             if (vp != null) vp.Stop();
             CloseCinematics();
             if (hub != null) hub.Hide();
+            FocusFor(label);
             skip = false; ended = false;
             if (stageView != null) stageView.ResetAll();
             StartCoroutine(RunStory(idx));
@@ -1286,6 +1331,13 @@ namespace StoryInStock
 
         /// <summary>Jump the story to a @label (for editor tools and testing, e.g. "store").</summary>
         public void Jump(string label) { JumpTo(label); }
+        /// <summary>For testing in the editor: the same as a tap (next line), and presses an action button if one is waiting.</summary>
+        public void TestSkip() { skip = true; testPress = true; }
+        bool testPress;
+        /// <summary>For testing in the editor: shows the fishing game and starts it.</summary>
+        public void TestFish(string mode) { StopAllCoroutines(); Show(Scr.Fish); StartCoroutine(fishGame.Run(mode)); }
+        /// <summary>For testing in the editor: shows the chopping game and starts it.</summary>
+        public void TestChop(float seconds) { StopAllCoroutines(); Show(Scr.Chop); StartCoroutine(chopGame.Run(seconds)); }
         /// <summary>For testing in the editor: shows the walk game and starts it.</summary>
         public WalkGame TestWalk(string mode) { StopAllCoroutines(); Show(Scr.Walk); StartCoroutine(walkGame.Run(mode)); return walkGame; }
 
@@ -1411,7 +1463,7 @@ namespace StoryInStock
         void Goto(string label)
         {
             int idx;
-            if (script.labels.TryGetValue(label, out idx)) jump = idx;
+            if (script.labels.TryGetValue(label, out idx)) { jump = idx; FocusFor(label); }
             else { Debug.LogError("[StoryInStock] Missing label: " + label); ended = true; }
         }
 
@@ -1486,7 +1538,6 @@ namespace StoryInStock
                 case BK.Line:
                 {
                     if (current != Scr.Talk) Show(Scr.Talk);
-                    if (FocusOf(b.who) != null) storyFocus = FocusOf(b.who);
                     AddLine(b);
                     var clip = voiceOver ? Resources.Load<AudioClip>("VO/" + b.id.ToString("000")) : null;
                     float auto = 1.7f + b.text.Length * 0.05f;
@@ -1506,11 +1557,14 @@ namespace StoryInStock
                     break;
                 case BK.Button:
                 {
-                    var btn = UIKit.Btn(subButtons, "Action", b.text, UIKit.Plum, Color.white, 52);
-                    UIKit.Stretch(btn.GetComponent<RectTransform>());
+                    // under the subtitle, so it never covers who is on stage (e.g. the cat on the counter)
+                    var btn = UIKit.Btn(subButtons, "Action", b.text, UIKit.Plum, Color.white, 46);
+                    UIKit.Place(btn.GetComponent<RectTransform>(), 100, 500, 600, 120);
                     bool pressed = false;
                     btn.onClick.AddListener(delegate { pressed = true; });
-                    while (!pressed) yield return null;
+                    testPress = false;
+                    while (!pressed && !testPress) yield return null;
+                    Motion.Buzz(40);
                     Destroy(btn.gameObject);
                     break;
                 }
@@ -1658,7 +1712,7 @@ namespace StoryInStock
                 }
                 case BK.Unlock:
                     PhotoStore.Unlock(b.key);
-                    Tone(784f, 1175f, 0.45f, 0.08f);
+                    Tone(784f, 1175f, 0.45f, 0.08f); Motion.Buzz(300);
                     Toast("NEW STORY UNLOCKED: " + b.text, 3.4f);
                     break;
                 case BK.If:
@@ -1670,7 +1724,16 @@ namespace StoryInStock
                     break;
                 case BK.Restock:
                     Show(Scr.Stock);
-                    yield return restock.Run(b.key);
+                    if (b.key == "cabinet")
+                    {
+                        // the shelves behind you: same game, the cabinet's own wall, boards and products
+                        restock.root.SetActive(false);
+                        restockCabinet.root.transform.SetSiblingIndex(restock.root.transform.GetSiblingIndex());
+                        restockCabinet.root.SetActive(true);
+                        yield return restockCabinet.Run("cabinet");
+                        restockCabinet.root.SetActive(false);
+                    }
+                    else yield return restock.Run(b.key);
                     break;
                 case BK.Task:
                     if (b.key == "done") { int n; if (int.TryParse(b.text, out n) && n >= 0 && n < tasks.Count) tasks[n].d = true; }
@@ -1725,7 +1788,8 @@ namespace StoryInStock
             }
             for (int k = 0; k < n; k++) selCard[k].anchoredPosition = home[k];
             while (picked < 0) yield return null;
-            // the chosen one pops out of the shelf; the screen takes its colour
+            // the chosen one pops out of the shelf; the screen takes its colour (and the phone answers the tap)
+            Motion.Buzz(60);
             Tone(660f, 990f, 0.15f, 0.05f);
             Color[] tints = { UIKit.Hex("8BA6CC"), UIKit.Hex("E3A07A"), UIKit.Hex("9CC79A") };
             var mid = new Vector2(540f, selCard[picked].anchoredPosition.y);
@@ -1740,6 +1804,15 @@ namespace StoryInStock
             }
             yield return Wait(0.35f);
             Goto(labels[Mathf.Min(picked, labels.Length - 1)]);
+        }
+
+        /// <summary>Whose story this is, set by where the story starts (not by who spoke last: Miss Cathy has one line in
+        /// Uncle Chen's story, and she must not show up on his choice or end screen).</summary>
+        void FocusFor(string label)
+        {
+            if (label.StartsWith("chen") || label == "chapter1" || label == "call") storyFocus = "chen";
+            else if (label.StartsWith("cat_part")) storyFocus = "snow";
+            else if (label.StartsWith("austin_part")) storyFocus = "austin";
         }
 
         static string FocusOf(string who)
@@ -1758,8 +1831,28 @@ namespace StoryInStock
             if (tex != null) selFit.aspectRatio = tex.width * uv.width / Mathf.Max(1f, tex.height * uv.height);
         }
 
+        RawImage endPic; AspectRatioFitter endFit;
+
+        /// <summary>The end screen shows the person of this story (their "default" picture), not always Uncle Chen.</summary>
+        void ShowEndFace()
+        {
+            Texture tex = null; Rect uv = new Rect(0, 0, 1, 1);
+            string who = string.IsNullOrEmpty(storyFocus) ? "chen" : storyFocus == "snow" ? "cathy" : storyFocus;
+            if (stageLib != null)
+            {
+                foreach (var e in stageLib.Group("char", who))
+                    if (e.texture != null && (tex == null || e.layer.EndsWith("@default"))) { tex = e.texture; uv = e.crop; }
+            }
+            if (tex == null && who == "chen" && uncleChen != null) { tex = uncleChen; uv = uncleChenCrop; }
+            if (tex == null && stageView != null) stageView.Picture(who, out tex, out uv);
+            endPic.texture = tex; endPic.uvRect = uv; endPic.enabled = tex != null;
+            if (tex != null) endFit.aspectRatio = tex.width * uv.width / Mathf.Max(1f, tex.height * uv.height);
+        }
+
         IEnumerator DoEnd(Beat b)
         {
+            ShowEndFace();
+            ShelfDecor.ChaptersDone++;   // the store gets new stock on its shelves
             endTag.text = "ENDING " + b.num;
             endTx.text = b.text;
             endAgain.text = "TRY THE OTHER CHOICE";

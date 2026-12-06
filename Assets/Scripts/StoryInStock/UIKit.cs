@@ -68,6 +68,8 @@ namespace StoryInStock
         public static readonly Color Blue = Hex("5C9AF0");
         /// <summary>See-through white for buttons that sit over the picture (A+, VO, speed, pause, arrows).</summary>
         public static readonly Color Glass = new Color(1f, 1f, 1f, 0.6f);
+        /// <summary>The top buttons (A+, sound, speed, pause): only a faint glass behind the icon, so the picture stays clear.</summary>
+        public static readonly Color HudGlass = new Color(1f, 1f, 1f, 0.16f);
         public static readonly Color GlassSmoke = new Color(0.6f, 0.53f, 0.59f, 0.6f);
 
         // ---------- generated sprites ----------
