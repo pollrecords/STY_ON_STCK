@@ -34,6 +34,7 @@
 // Always the player's own eyes: the player is never seen, only their hands.
 // The poster board: Stage/Backgrounds/posters (00_wall, 20_posters with the HELP WANTED notice at the end, 90_rail).
 // @cam to x y zoom secs aims anywhere: x -1 left .. 1 right, y -1 bottom .. 1 top, zoom 1 = the whole picture.
+@label intro
 @music erhu
 @shot posters | none | rainy | to -0.6 0.7 1.3 0
 @fx rain
