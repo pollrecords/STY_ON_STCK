@@ -32,6 +32,9 @@ namespace StoryInStock
         /// <summary>Products that are on the store's shelves (keys snack0, snack1, jar0, jar1, box0, box1).</summary>
         public static readonly HashSet<string> Stocked = new HashSet<string>();
         public static bool IsStocked(string key) { return Stocked.Contains(key); }
+        // Play mode here starts without a domain reload, so empty the shelves on every start.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStock() { Stocked.Clear(); }
 
         public readonly GameObject root;
         readonly StoryGame host;
@@ -277,6 +280,16 @@ namespace StoryInStock
         {
             countText.text = placed + " of 6 on the shelves";
         }
+
+        // Test hook (editor tests): press START, put every product on its shelf, press DONE.
+        public void TestStockAll()
+        {
+            started = true;
+            foreach (var it in items)
+                foreach (var s in slots)
+                    if (!it.placed && !s.filled && it.cat == s.cat) { Place(it, s); break; }
+        }
+        public void TestAck() { ack = true; }
 
         // ---------- flow ----------
         public IEnumerator Run(string mode)

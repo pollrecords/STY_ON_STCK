@@ -1333,6 +1333,7 @@ namespace StoryInStock
         public void Jump(string label) { JumpTo(label); }
         /// <summary>For testing in the editor: the same as a tap (next line), and presses an action button if one is waiting.</summary>
         public void TestSkip() { skip = true; testPress = true; }
+        public RestockGame TestRestock(bool cabinet) { return cabinet ? restockCabinet : restock; }
         bool testPress;
         /// <summary>For testing in the editor: shows the fishing game and starts it.</summary>
         public void TestFish(string mode) { StopAllCoroutines(); Show(Scr.Fish); StartCoroutine(fishGame.Run(mode)); }
