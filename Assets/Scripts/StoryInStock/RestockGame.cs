@@ -182,13 +182,13 @@ namespace StoryInStock
         void MakeItem(Transform parent, int product, int i)
         {
             int cat = product / 2;
-            if (Stocked.Contains(Keys[cat] + (product % 2))) return; // already on the shelf
             int col = i % 3, row = i / 3;
             var bg = UIKit.Box("Item" + i, parent, ItemBg);
             UIKit.Place(bg.rectTransform, 60 + col * 330, 1530 + row * 176, 300, 160);
             var art = Picture(bg.transform, products[product], 1f);
             art.rectTransform.offsetMin = new Vector2(20, 12); art.rectTransform.offsetMax = new Vector2(-20, -12);
             var it = new Item { cat = cat, rt = bg.rectTransform, bg = bg, tex = products[product] };
+            if (Stocked.Contains(Keys[cat] + (product % 2))) { it.placed = true; bg.gameObject.SetActive(false); } // already on the shelf
             var d = bg.gameObject.AddComponent<DragItem>();
             d.index = i; it.drag = d;
             d.onClick = delegate { Select(it == selected ? null : it); };
@@ -291,7 +291,33 @@ namespace StoryInStock
         }
         public void TestAck() { ack = true; }
 
+        /// <summary>After a story the customers have bought everything: the shelves are empty and the crate is full again.</summary>
+        public void Empty()
+        {
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var s = slots[i];
+                s.filled = false; Stocked.Remove(s.key);
+                var tex = products[s.cat * 2 + i % 2];
+                s.art.texture = tex; s.art.color = tex != null ? new Color(1f, 1f, 1f, 0.22f) : new Color(0.6f, 0.45f, 0.35f, 0.22f);
+                var fit = s.art.GetComponent<AspectRatioFitter>();
+                if (fit != null && tex != null) fit.aspectRatio = tex.width / (float)tex.height;
+            }
+            foreach (var it in items) { it.placed = false; it.rt.gameObject.SetActive(true); it.bg.color = ItemBg; }
+            placed = 0; selected = null;
+            Refresh();
+        }
+
+        static void Card(GameObject card, string title, string body, string button)
+        {
+            var tx = card.GetComponentsInChildren<Text>(true);
+            if (tx.Length < 3) return;
+            tx[0].text = title; tx[1].text = body; tx[2].text = button;
+        }
+
         // ---------- flow ----------
+        // mode: tutorial (the intro, your friend shows you) | free (during a story) | cabinet (the intro's cabinet)
+        //       after (back to the store after a story: everything sold, fill it again)
         public IEnumerator Run(string mode)
         {
             if (Complete) yield break;
@@ -299,15 +325,23 @@ namespace StoryInStock
                 ? "Your friend shows you: put each product on the shelf with its name."
                 : "Tap a product in the crate, then tap its shelf. Or drag it there.";
             started = false; ack = false;
-            if (!cabinet)
+            if (mode == "after")
+            {
+                Card(intro, "RESTOCK TIME", cabinet ? "The customers bought everything in the cabinet behind the counter. Fill it again before the next visitor."
+                                                    : "The customers bought everything on your shelves. Fill them again before the next visitor.", "START");
+                Card(done, "ALL STOCKED!", "The store is ready again. Let's see who comes in next.", "BACK TO THE STORE");
+            }
+            else if (cabinet)
+            {
+                Card(intro, "THE CABINET", "Now the cabinet behind you. Snacks, cakes and sweets: each on the shelf with its name.", "START");
+                Card(done, "ALL STOCKED!", "Every shelf in the store is full. It looks like a real shop now.", "DONE");
+            }
+            else
             {
                 // the intro (tutorial) goes on to the cabinet; later the customers are waiting
-                var tx = done.GetComponentsInChildren<Text>(true);
-                if (tx.Length >= 3)
-                {
-                    tx[1].text = mode == "tutorial" ? "The shelves look lovely. Now the cabinet behind you." : "The shelves look lovely. Someone is waiting at the counter.";
-                    tx[2].text = mode == "tutorial" ? "NEXT" : "GREET THE CUSTOMER";
-                }
+                Card(intro, "YOUR SHELVES", "New stock has arrived. Put each product on the shelf with its name.", "START");
+                Card(done, "SHELVES FULL!", mode == "tutorial" ? "The shelves look lovely. Now the cabinet behind you." : "The shelves look lovely. Someone is waiting at the counter.",
+                     mode == "tutorial" ? "NEXT" : "GREET THE CUSTOMER");
             }
             intro.SetActive(true);
             while (!started) yield return null;

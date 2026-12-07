@@ -56,6 +56,12 @@ namespace StoryInStock
         public float Hush = 1f;
         float hush = 1f;
 
+        /// <summary>All music and ambience, under the voices (1 = as the script asks).</summary>
+        public static float Background = 0.7f;
+        /// <summary>How far the music and the ambience dip while someone speaks, so every word is clear.</summary>
+        public static float SongUnderVoice = 0.22f, AirUnderVoice = 0.35f;
+        float airDuck = 1f;
+
         public void StopMusic() { songVol = 0f; }
         public void StopAmbience() { airVol = 0f; }
 
@@ -64,7 +70,9 @@ namespace StoryInStock
             float dt = Time.unscaledDeltaTime;
             bool talking = false;
             foreach (var v in voices) if (v != null && v.isPlaying) talking = true;
-            duck = Mathf.MoveTowards(duck, talking ? 0.45f : 1f, dt * 2f);
+            // down quickly when a line starts, back up gently after it
+            duck = Mathf.MoveTowards(duck, talking ? SongUnderVoice : 1f, dt * (talking ? 3f : 1.2f));
+            airDuck = Mathf.MoveTowards(airDuck, talking ? AirUnderVoice : 1f, dt * (talking ? 3f : 1.2f));
             songLevel = Mathf.MoveTowards(songLevel, songVol, dt * 0.35f);
             airLevel = Mathf.MoveTowards(airLevel, airVol, dt * 0.35f);
             muffle = Mathf.MoveTowards(muffle, outside ? 1f : 0f, dt * 0.5f);
@@ -72,8 +80,8 @@ namespace StoryInStock
             if (lp != null) { lp.enabled = muffle > 0.01f; lp.cutoffFrequency = Mathf.Lerp(22000f, 1800f, Mathf.Sqrt(muffle)); }
             float through = lp != null ? 1f : Mathf.Lerp(1f, 0.6f, muffle);  // no filter: "outside" is just softer
             hush = Mathf.MoveTowards(hush, Hush, dt * 1.5f);
-            song.volume = songLevel * duck * hush * through;
-            air.volume = airLevel * Mathf.Lerp(0.5f, 1f, hush);
+            song.volume = songLevel * duck * hush * through * Background;
+            air.volume = airLevel * Mathf.Lerp(0.5f, 1f, hush) * airDuck * Background;
             old.volume = Mathf.MoveTowards(old.volume, 0f, dt * 0.35f);
             if (old.isPlaying && old.volume <= 0f) old.Stop();
             if (song.isPlaying && songVol <= 0f && songLevel <= 0f) song.Stop();
