@@ -9,7 +9,11 @@ namespace StoryInStock
         Scene, Char, Badge, Line, Dir, Button, FadeOut, FadeIn, Wait, Cine, Video,
         Music, Sfx, Select, Choice, Goto, Dial, Restock, End, Task,
         Photo, ShowPhoto, Unlock, If, Stage, Cinematic, Hub,
-        Fish, Chop, Ivr, PhoneNote, Recall, Ambience, Prop, Trans, Memorize, Walk
+        Fish, Chop, Ivr, PhoneNote, Recall, Ambience, Prop, Trans, Memorize, Walk,
+        // the exhibition version: narrator stings, phone gestures, the keepsake card and the visitor's turn
+        Gesture, Hold, Headline, Keepsake, Question, Pass, Pick, Attract, Reset, Sting, Next, IfExhibit,
+        // episodes: a cliffhanger sends you back to the store; the customer picks up there next time
+        Episode, Tbc
     }
 
     /// <summary>One step of the story. The story is a flat list of these, played top to bottom.</summary>
@@ -24,6 +28,7 @@ namespace StoryInStock
         public string[] labels;
         public DialSpec dial;
         public int id; // running number of spoken lines, used to find voice-over clips (Resources/VO/001.wav)
+        public string voice = ""; // "@voice name" before a line: plays Resources/VO/name with it (wins over the number)
     }
 
     public class DialRound
@@ -37,6 +42,7 @@ namespace StoryInStock
     public class DialSpec
     {
         public bool hard;
+        public bool read;                  // "@dial read": the number is hidden and Uncle Chen reads it out loud, group by group
         public string number = "5550142";
         public int[] groups = { 3, 4 };
         public List<Beat> pre = new List<Beat>();
@@ -55,6 +61,7 @@ namespace StoryInStock
         {
             switch (code)
             {
+                case "T": return "Narrator";
                 case "C": return "Uncle Chen";
                 case "P": return "Player";
                 case "J": return "Jieying";
@@ -80,6 +87,7 @@ namespace StoryInStock
         {
             switch (code)
             {
+                case "T": return UIKit.Hex("2B2233");
                 case "C": return UIKit.Hex("F2896B");
                 case "P": return UIKit.Hex("9B6FD6");
                 case "J": return UIKit.Hex("4B4BE8");
@@ -95,6 +103,111 @@ namespace StoryInStock
                 case "X": return UIKit.Hex("C77DA8");
                 default: return UIKit.Hex("6E6259");
             }
+        }
+    }
+
+    /// <summary>Story text with *stars* around the words to highlight (the AI-story captions).</summary>
+    public static class Caption
+    {
+        /// <summary>The words without the stars (for the history log and the small captions).</summary>
+        public static string Plain(string s) { return string.IsNullOrEmpty(s) ? "" : s.Replace("*", ""); }
+
+        /// <summary>
+        /// Rich text for a caption: *starred* words in the highlight colour, and only the first 'part' (0..1) visible,
+        /// word by word (the rest is kept invisible so the text does not jump while it types out).
+        /// </summary>
+        public static string Styled(string raw, float part, string hi)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string plain = Plain(raw);
+            int n = Mathf.CeilToInt(plain.Length * Mathf.Clamp01(part));
+            if (n < plain.Length) { int sp = plain.IndexOf(' ', n); n = sp < 0 ? plain.Length : sp; }
+            var sb = new System.Text.StringBuilder();
+            bool high = false; int seen = 0;
+            var seg = new System.Text.StringBuilder();
+            System.Action<bool, bool> flush = delegate (bool h, bool visible)
+            {
+                if (seg.Length == 0) return;
+                if (!visible) sb.Append("<color=#00000000>").Append(seg).Append("</color>");
+                else if (h) sb.Append("<color=#").Append(hi).Append(">").Append(seg).Append("</color>");
+                else sb.Append(seg);
+                seg.Length = 0;
+            };
+            bool vis = true;
+            foreach (char c in raw)
+            {
+                if (c == '*') { flush(high, vis); high = !high; continue; }
+                bool v = seen < n;
+                if (v != vis) { flush(high, vis); vis = v; }
+                seg.Append(c); seen++;
+            }
+            flush(high, vis);
+            return sb.ToString();
+        }
+
+        /// <summary>The narrator's recorded line for this text: Resources/VO/narrator/(key).</summary>
+        public static string VoKey(string text)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in text.ToLowerInvariant())
+            {
+                if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) sb.Append(ch);
+                else if (sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
+            }
+            string k = sb.ToString();
+            if (k.Length > 60) k = k.Substring(0, 60);
+            return k.Trim('_');
+        }
+
+        static System.Text.RegularExpressions.Regex keyRx;
+
+        /// <summary>Words to highlight by themselves (Resources/Story/keywords.txt), longest first.</summary>
+        public static void SetKeywords(IEnumerable<string> words)
+        {
+            var list = new List<string>();
+            foreach (var w in words) { string t = w.Trim(); if (t.Length > 0 && !t.StartsWith("//")) list.Add(t); }
+            list.Sort((a, b) => b.Length.CompareTo(a.Length));
+            if (list.Count == 0) { keyRx = null; return; }
+            var parts = new List<string>();
+            foreach (var w in list) parts.Add(System.Text.RegularExpressions.Regex.Escape(w).Replace("'", "['’]"));
+            keyRx = new System.Text.RegularExpressions.Regex(@"(?<![\w*])(" + string.Join("|", parts.ToArray()) + @")(?![\w*])",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        }
+
+        /// <summary>Stars the story's keywords in a line that has none of its own (at most 3), so they light up.</summary>
+        public static string AutoStar(string text)
+        {
+            if (keyRx == null || string.IsNullOrEmpty(text) || text.IndexOf('*') >= 0) return text;
+            int n = 0;
+            return keyRx.Replace(text, m => ++n <= 3 ? "*" + m.Value + "*" : m.Value);
+        }
+
+        /// <summary>The clip name for a character's line (VO/player, VO/chen, VO/austin): the first words, then a hash of
+        /// the whole line, so two long lines that start the same never share a clip. Same as make_vo.py's voice_key.</summary>
+        public static string VoiceKey(string text)
+        {
+            string full = VoKeyFull(text);
+            uint h = 2166136261;
+            foreach (char ch in full) { h ^= ch; h *= 16777619; }
+            string head = full.Length > 40 ? full.Substring(0, 40).Trim('_') : full;
+            return head + "_" + h.ToString("x8");
+        }
+
+        static string VoKeyFull(string text)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in text.ToLowerInvariant())
+            {
+                if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) sb.Append(ch);
+                else if (sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
+            }
+            return sb.ToString().Trim('_');
+        }
+
+        /// <summary>The voice folder of a speaker who has generated lines, or null.</summary>
+        public static string VoiceFolder(string who)
+        {
+            switch (who) { case "P": return "player"; case "C": return "chen"; case "A": return "austin"; default: return null; }
         }
     }
 
@@ -117,19 +230,23 @@ namespace StoryInStock
             DialRound round = null;
             List<Beat> sink = null;
             int voId = 0;
+            string nextVoice = "";
 
             foreach (var raw in src.Replace("\r", "").Split('\n'))
             {
                 string line = raw.Trim().Replace('\'', '’');
                 if (line.Length == 0 || line.StartsWith("//") || line == ".") continue;
 
+                if (line.StartsWith("@voice ")) { nextVoice = line.Substring(7).Trim(); continue; }
                 if (line[0] != '@')
                 {
                     Beat b;
                     if (line.Length > 2 && line[1] == ':' && char.IsLetter(line[0]))
                     {
-                        voId++;
-                        b = new Beat { kind = BK.Line, who = line.Substring(0, 1), text = line.Substring(2).Trim(), id = voId };
+                        bool narrator = line[0] == 'T';   // the narrator's lines have their own clips (VO/narrator), not a number
+                        if (!narrator) voId++;
+                        b = new Beat { kind = BK.Line, who = line.Substring(0, 1), text = line.Substring(2).Trim(), id = narrator ? 0 : voId, voice = nextVoice };
+                        nextVoice = "";
                     }
                     else
                     {
@@ -301,7 +418,7 @@ namespace StoryInStock
                     {
                         // @dial hard 4155550187 3,3,4
                         var p = rest.Split(' ');
-                        dial = new DialSpec { hard = p[0] == "hard", number = p[1] };
+                        dial = new DialSpec { hard = p[0] == "hard" || p[0] == "read", read = p[0] == "read", number = p[1] };
                         var g = p[2].Split(',');
                         dial.groups = new int[g.Length];
                         for (int i = 0; i < g.Length; i++) dial.groups[i] = int.Parse(g[i]);
@@ -322,6 +439,65 @@ namespace StoryInStock
                         s.beats.Add(new Beat { kind = BK.Dial, dial = dial });
                         dial = null; round = null; sink = null;
                         break;
+                    // ---------- the exhibition version ----------
+                    // @gesture give|take|reach | what to do | button words     a phone movement (with a big button instead)
+                    case "gesture":
+                    {
+                        var p = rest.Split('|');
+                        s.beats.Add(new Beat { kind = BK.Gesture, key = p[0].Trim(), text = p.Length > 1 ? p[1].Trim() : "",
+                                               options = new[] { p.Length > 2 ? p[2].Trim() : "DONE" } });
+                        break;
+                    }
+                    // @hold on | words   ...   @hold off      the lines only go on while the phone is held steady
+                    case "hold":
+                    {
+                        var p = rest.Split('|');
+                        s.beats.Add(new Beat { kind = BK.Hold, key = p[0].Trim(), text = p.Length > 1 ? p[1].Trim() : "" });
+                        break;
+                    }
+                    case "headline": s.beats.Add(new Beat { kind = BK.Headline, text = rest }); break;     // @headline The *title* at the top | off
+                    // @keepsake Title | Moral | What to do today      the card the visitor keeps at the end
+                    case "keepsake":
+                    {
+                        var p = rest.Split('|');
+                        s.beats.Add(new Beat { kind = BK.Keepsake, options = new[] { p[0].Trim(), p.Length > 1 ? p[1].Trim() : "", p.Length > 2 ? p[2].Trim() : "" } });
+                        break;
+                    }
+                    case "question": s.beats.Add(new Beat { kind = BK.Question, text = rest }); break;     // the visitor's own question at the end
+                    // @pass Big words | smaller words     "pass the phone to a friend" card
+                    case "pass":
+                    {
+                        var p = rest.Split('|');
+                        s.beats.Add(new Beat { kind = BK.Pass, key = p[0].Trim(), text = p.Length > 1 ? p[1].Trim() : "" });
+                        break;
+                    }
+                    // @pick who=label=Title | who=label=Title ...     choose today's customer
+                    case "pick":
+                    {
+                        var p = rest.Split('|');
+                        var who = new List<string>(); var labs = new List<string>(); var titles = new List<string>();
+                        foreach (var part in p)
+                        {
+                            var q = part.Split(new[] { '=' }, 3);
+                            if (q.Length < 3) continue;
+                            who.Add(q[0].Trim()); labs.Add(q[1].Trim()); titles.Add(q[2].Trim());
+                        }
+                        s.beats.Add(new Beat { kind = BK.Pick, key = string.Join(",", who.ToArray()), labels = labs.ToArray(), options = titles.ToArray() });
+                        break;
+                    }
+                    case "attract": s.beats.Add(new Beat { kind = BK.Attract }); break;                    // the title screen: wait for "tap to start"
+                    case "reset": s.beats.Add(new Beat { kind = BK.Reset }); break;                        // a new visitor: forget the last one
+                    case "sting": s.beats.Add(new Beat { kind = BK.Sting, key = rest }); break;            // @sting hook|twist|moral
+                    case "next": s.beats.Add(new Beat { kind = BK.Next, key = rest }); break;              // @next chen2: the end screen offers the next chapter
+                    case "episode": s.beats.Add(new Beat { kind = BK.Episode, num = F(rest, 1f) }); break;  // @episode 2: the number shown in the store and on screen
+                    // @tbc label | teaser      "to be continued": back to the store; this customer's story goes on at label next time
+                    case "tbc":
+                    {
+                        var p = rest.Split('|');
+                        s.beats.Add(new Beat { kind = BK.Tbc, key = p[0].Trim(), text = p.Length > 1 ? p[1].Trim() : "" });
+                        break;
+                    }
+                    case "ifexhibit": s.beats.Add(new Beat { kind = BK.IfExhibit, key = rest }); break;    // @ifexhibit label: jump there in the exhibition version
                     default:
                         Debug.LogWarning("[StoryInStock] Unknown command: @" + cmd);
                         break;

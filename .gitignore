@@ -122,3 +122,6 @@ ArtSource/
 
 # Phone test builds (Story in Stock > Phone)
 /Builds/
+
+# keepsake cards saved while testing in the editor
+/Keepsakes/

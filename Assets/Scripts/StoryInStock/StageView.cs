@@ -498,11 +498,12 @@ namespace StoryInStock
             string key = StageLibrary.Norm(p[0]);
             if (key == "" || key == "none") return;
             string slot = p.Length > 1 && p[1].Length > 0 ? p[1] : "center";
-            float scale = 1f; bool flip = false, sized = false, lifted = false; string pose = null; float lift = 0f;
+            float scale = 1f; bool flip = false, noflip = false, sized = false, lifted = false; string pose = null; float lift = 0f;
             for (int i = 2; i < p.Length; i++)
             {
                 string e = p[i].ToLowerInvariant(); float f = 1f;
                 if (e == "flip") flip = true;
+                else if (e == "noflip") noflip = true;   // turn a mirrored character back
                 else if (e.StartsWith("up") && e.Length > 2 && P(e.Substring(2), ref f)) { lift = f; lifted = true; }   // up-300 = lower (behind a boat's edge)
                 else if (P(e, ref f)) { scale = f; sized = true; }
                 else pose = e;
@@ -513,6 +514,7 @@ namespace StoryInStock
             {
                 a.tx = x; a.ta = 1f; if (pose != null) a.pose = pose;
                 if (flip) a.flip = true;
+                if (noflip) a.flip = false;
                 if (lifted) a.tlift = lift;
                 if (sized) a.hTarget = lib.actorHeight * scale;
                 RefreshLayers(a);
@@ -982,6 +984,18 @@ namespace StoryInStock
                     sway = Mathf.Sin(time * 0.9f + i) * 3.2f * c2 + Noise(time * 0.5f, i + 21f) * 2.5f * c2;
                     shift = Noise(time * 0.35f, i + 4f) * 10f * c2;
                     if (a.talking) bob += Mathf.Abs(Mathf.Sin(time * 7f)) * 10f;   // a meow: little lifts of the head
+                    // sitting or lying down: no little hops. Trembling (cold, scared): a fast, small shiver
+                    if (a.pose.StartsWith("tremble") || a.pose == "lie")
+                    {
+                        bob = a.talking ? Mathf.Abs(Mathf.Sin(time * 7f)) * 6f : 0f;
+                        breathe = 1f + Mathf.Sin(time * (a.pose == "lie" ? 1.6f : 3.2f) + i) * 0.018f;
+                        sway *= 0.4f;
+                    }
+                    if (a.pose.StartsWith("tremble"))
+                    {
+                        shift += (Mathf.Sin(time * 47f) * 2.6f + Mathf.Sin(time * 29f + 1.3f) * 1.6f) * c2;
+                        sway += Mathf.Sin(time * 53f) * 0.7f;
+                    }
                 }
                 float lean = a.talking ? 1f + 0.012f * calm : 1f;
                 a.rt.anchoredPosition = new Vector2(a.x + shift, lib.footY + a.lift + bob + rock * 0.7f - (1f - a.a) * 30f);

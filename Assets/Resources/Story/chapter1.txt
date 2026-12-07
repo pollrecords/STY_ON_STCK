@@ -15,6 +15,16 @@
 //             @memorize NUMBER | seconds   (show the number, hide it, the player types it back: a memory exercise)
 //             @recall NUMBER | right_label | wrong1, wrong2, wrong3   (dial from memory; each wrong try plays the next wrong label)
 //             @prop phone|glasses|note|erhu|off   (a close-up of an object, pictures in Resources/Props)
+//  EXHIBITION (the AI-story version, see StoryGame.Exhibit.cs):
+//             T: narrator line (voice: Resources/VO/narrator, made with Piper)   *stars* highlight words in the captions
+//             @headline The *title* on top | off     @sting hook|twist|moral     @gesture give|take|reach | what to do | BUTTON
+//             @hold on | words ... @hold off   (the lines only go on while the phone is held steady)
+//             @dial read NUMBER 3,3,4   (Uncle Chen reads the number out loud)   @pass Big words | small words   (pass the phone)
+//             @keepsake Title | Moral | What to do today    @question The visitor's question    @next label (next chapter)
+//             @reset   @attract   @pick who=label=Title | ...   @ifexhibit label (jump there in the exhibition only)
+//  EPISODES:  @episode N   (shown in the store over the customer, with the @headline after it)
+//             @tbc label | teaser   "to be continued": a cliffhanger card, then back to the store. Tapping the
+//             same customer again plays from label. Each episode starts with @episode, @headline, @scene and @shot.
 //  UNCLE CHEN POSES (@pose chen ...): default erhu money sorry thanks ask wait call message cry after surprise smile tired note
 //  STAGE (the moving picture above the subtitles):
 //    @shot background | who:slot who:slot | light | camera     one line sets the whole shot ("-" keeps, "none" empties)
@@ -105,14 +115,20 @@ P: I think it's time I open the door.
 // ---------------------------------------------------------------- CHAPTER 1 - UNCLE CHEN (checkout, then the call)
 // Each customer's stories play in order when you tap them in the store: chen, then chen2, then chen3.
 @label chen
+@episode 1
 @scene salmon Chapter 1|UNCLE CHEN
 @shot store | none | rainy | wide 0
 @fx rain
 @bars on
 @music erhu 0.5
 @ambience ambience 0.35
+@headline The old man who *couldn't call* his daughter
+@question Is there someone you miss? Leave them a message, like Uncle Chen did.
 @cast chen:center:erhu
 @cam hands chen 2.5
+@sting hook
+T: Every day, an old man played the *erhu* outside a little store.
+T: Everyone thought he was *poor*. Nobody knew who he *really* was.
 (An old man with an erhu appears.)
 @cam torso chen 1.2
 P: Welcome to the store, let me know if you need any help.
@@ -144,6 +160,7 @@ C: I'm so sorry, I don't have enough... I'll go put these back.
 
 @label say_nothing
 @light sad 0.5
+T: He put the snack back. *Nobody* said a word.
 @fadeout 0.6
 @pose chen erhu
 @music erhu 0.9
@@ -157,10 +174,12 @@ C: I'm so sorry, I don't have enough... I'll go put these back.
 @fx dust
 @cam torso chen
 P: It's okay, don't worry about it. It's just 7 NTD.
+@gesture give | Push your phone *forward* to hand him the coins! | GIVE THE COINS
 @sfx cash
 @pose chen thanks
 @cam face chen
 C: Oh, you're so kind... no one ever does that for me.
+T: Seven dollars. The first time in years *anyone* had helped him.
 @fadeout 0.6
 @pose chen erhu
 @music erhu 0.9
@@ -177,12 +196,18 @@ C: Oh, you're so kind... no one ever does that for me.
 // N = Snow (the cat)   L = Cat Lady (Miss Cathy; @pose cathy default = holding Snow, @pose cathy alone)
 // The walk home is the @walk mini game: walk on the spot with the phone, turn your body at each corner.
 @label cat_part
+@episode 1
 @scene salmon Chapter 1|THE CAT LADY
+@headline She bought cat food every day. Then one day, she *didn't come*.
+@question Did you ever have a pet? Tell us about them.
 @music erhu 0.3
 @ambience ambience 0.3
 @shot counter | none | day | wide 0
 @fx dust
 @bars on
+@sting hook
+T: Every day, a woman bought the same can of *cat food*.
+T: Then one day, she *didn't come*. But her cat did.
 // the cat stays where it lands: the CAMERA goes to it (@cam level = down at the cat's height, the cat in the middle)
 @cast snow:220:0.3:up130
 (A cat suddenly jumps onto the shop counter.)
@@ -192,7 +217,7 @@ C: Oh, you're so kind... no one ever does that for me.
 @cam chest snow 1
 N: Meow!
 P: Whoa! Where did you come from, little guy?
-@button PICK UP THE CAT
+@gesture take | Reach out and *pick up* the cat! | PICK UP THE CAT
 // your own hands come up and hold the cat in front of you
 @hands hold
 @cast snow:220:0.36:up330
@@ -222,7 +247,7 @@ P: ...
 P: I probably shouldn't get attached to anything again...
 (He gives the cat a small smile.)
 P: So take care of yourself, little friend.
-@cast snow:farleft:0.22
+@cast snow:farleft:0.22:run
 @cam wide 2
 (The player returns inside.)
 @music erhu 0.3
@@ -240,35 +265,49 @@ N: Meow...
 @cam shake 0.25
 N: Meow...
 P: Hm?
+@tbc cat_door | Closing time... and a *meow* at the door.
+
+@label cat_door
+@episode 2
+@headline Closing time. And a *meow* at the door.
+@scene salmon Chapter 1|THE CAT LADY
+@shot shelves | none | dusk | wide 0
+@bars on
+@music erhu 0.3
+@ambience ambience 0.3
+T: The cat was gone. Or so he *thought*.
+N: Meow...
 @button CHECK THE SOUND
 @cam panright 0.7
 @trans wipe
 @shot doorway | none | dusk | wide 0
 @cam pushin 2
 (The player opens the door and walks outside.)
-@shot store | snow:farleft:0.2 | dusk | medium 0
+@shot store | snow:farleft:0.2:tremble | dusk | medium 0
 @cam level snow 2.5
 (The same cat is lying near the shop, curled into a ball and trembling from the cold.)
 P: Little guy?!
 (The player rushes over.)
 P: Why are you still here?
 (The cat suddenly gets up and runs inside the shop.)
-@cast snow:farright:0.2
+@cast snow:farright:0.2:run:flip
 @cam wide 1
 P: Hey--wait!
 @trans wipe
-@shot counter | snow:farright:0.28:up130 | dusk | wide 0
+@shot counter | snow:farright:0.28:up130:run:flip | dusk | wide 0
 @cam medium snow 1.5
 (The cat runs around for a moment before squeezing itself into a corner of the counter.)
-@cast snow:farleft:0.28:up130
+@cast snow:farleft:0.28:up130:run:noflip
 @cam medium snow 1.2
 @cam level snow 1.5
+@pose snow tremble
 (The player kneels beside it.)
 P: Why didn't you go home?
 (The cat stays curled up in the corner.)
 P: Feeling warmer in here?
 N: Meow...
 P: Yeah... I thought so.
+@pose snow lie
 @cam wide 1.5
 (The player looks toward the front door.)
 P: I'm about to close the shop, though.
@@ -287,6 +326,7 @@ P: Suits you.
 (The player reads the address on the back.)
 P: And you live... actually, that's not too far from here.
 P: Alright, Snow. I guess I'm taking you home.
+@pose snow default
 N: Meow!
 P: Let me check the map first.
 @button OPEN MAP
@@ -312,13 +352,15 @@ P: Then we turn here... And one more turn...
 (Snow follows beside him. The player looks up.)
 P: This should be it.
 (Suddenly--)
-@cast snow:right:0.22 cathy:left:alone
+// Miss Cathy: @pose cathy saw (sees her cat), run (rushes over), default (with Snow), alone
+@cast snow:right:0.22 cathy:left:saw
 L: Snow?!
+@pose cathy run
 (An older woman rushes toward them.)
 @cam torso cathy
 L: Snow! My baby!
 (Snow runs toward her.)
-@cast snow:left:0.22 cathy:left:alone
+@cast snow:left:0.22:run cathy:left:run
 @cam medium cathy 1
 @exit snow
 @pose cathy default
@@ -335,6 +377,10 @@ P: Well... I guess my job's done.
 P: Stay safe, little guy.
 @hands down
 (Snow continues looking back at him as they disappear down the street.)
+@sting moral
+T: Snow found her way home. And maybe, so did *he*.
+T: Sometimes the one who needs saving... is the one *doing* the saving.
+@keepsake Snow | Sometimes the one who needs saving is the one *doing* the saving. | Go for a walk with someone today.
 @end 1 You walked Snow home the long way. The cat kept looking back at you.
 
 @label cat_hard
@@ -359,14 +405,16 @@ P: Whoa! Okay, okay. I get it.
 @button KNOCK ON THE DOOR
 (Knock. Knock.)
 (After a short wait, the door opens. An older woman appears.)
-@cast snow:center:0.3:up300 cathy:left:alone
+@cast snow:center:0.3:up300 cathy:left:saw
 @cam torso cathy
 P: Hello, ma'am. Sorry to bother you. Is this your ca--
 L: Snow?!
+@gesture give | Push the phone *forward* to give Snow back! | GIVE SNOW BACK
 @exit snow
 @hands down
 @pose cathy default
 (She immediately takes Snow from the player's arms.)
+@pass You're Miss Cathy now! | Hand the phone to a friend. They read *Miss Cathy's* lines out loud.
 L: Oh, you poor thing! You must've been freezing out there.
 (She hugs Snow tightly, then turns toward the house.)
 L: Come on. Let's get you inside.
@@ -384,6 +432,10 @@ P: Wait... isn't she the lady who always buys cat food from my shop?
 P: Huh... that was actually a pretty nice walk. Maybe I should walk more often.
 (The player stretches his shoulders.)
 P: And... that really was a cute cat.
+@sting moral
+T: A lost cat. A long walk. A *thank you* at the door.
+T: Sometimes the one who needs saving... is the one *doing* the saving.
+@keepsake Snow | Sometimes the one who needs saving is the one *doing* the saving. | Go for a walk with someone today.
 @end 2 You took the shortcut and brought Snow to her door. The cat lady from your shop says thanks.
 
 
@@ -402,6 +454,7 @@ C: Even with these glasses, I can barely see the buttons clearly anymore.
 // he gives you his phone: his hands with the phone, then your hands taking it, then the phone close up
 @cam hands chen 1
 (He holds his old phone out to you.)
+@gesture take | Reach out and *take* his phone! | TAKE THE PHONE
 @hands give
 @prop phone
 (You take the phone from him.)
@@ -410,33 +463,48 @@ C: Even with these glasses, I can barely see the buttons clearly anymore.
 
 @pose chen wait
 @label effort
-@select attempt_path | best_path
-
-// ---------------------------------------------------------------- ATTEMPT (easy)
-@label attempt_path
-@dial easy 5550142 3,4
+// Uncle Chen reads his daughter's number out loud; the first call is declined
+@dial read 4155550187 3,3,4
 @pre
-P: Alright, let me give it a try.
-@round declined
+P: Sure. I'll do my best.
+@round declined 8
+(The player attempts the call.)
 @enddial
-@scene blue Chapter 1|ATTEMPT
 @shot store | chen:center:wait | sad | torso chen
-(The call is declined.)
+C: It's alright. She's probably busy. We don't have to--
+T: Would *you* give up now?
+@choice LEAVE A MESSAGE=attempt_path | ONE MORE TIME=best_path
+
+// ---------------------------------------------------------------- A VOICE MESSAGE
+@label attempt_path
+@scene blue Chapter 1|A VOICE MESSAGE
+@shot store | chen:center:wait | sad | torso chen
 P: Ah... sorry. Maybe she's busy right now. But you can leave her a voice message. She can listen to it when she has time.
 @cam face chen
 C: A voice message...?
 P: Yeah. Here, just speak into the phone.
-@button HAND THE PHONE BACK
 @pose chen after
 @trans dip
 @cam hands chen
 @hands give
-(The player hands the phone back to Uncle Chen.)
+(The player holds the phone up for Uncle Chen.)
 @pose chen ask
 @hands down
 @cam face chen
 (Uncle Chen hesitates for a few seconds.)
+@tbc chen_message | Ten years of silence. What will he *say* to her?
+
+@label chen_message
+@episode 2
+@headline Ten years of silence. One *voice message*.
+@scene blue Chapter 1|A VOICE MESSAGE
+@shot store | chen:center:ask | sad | face chen
+@bars on
+@music erhu 0.3
+@ambience ambience 0.3
+T: She didn't pick up. So the old man would leave her a *message*.
 @badge RECORDING
+@hold on | Hold the phone up and *steady* while he speaks.
 @pose chen message
 @music erhu 0.4
 @trans dip
@@ -463,6 +531,7 @@ C: If you ever want to come home... you can. This time, I won't be too busy.
 @cam wide 0
 C: I'll be here. Waiting for you.
 [VOICE MESSAGE ENDS]
+@hold off
 @pose chen after
 @badge none
 @light warm 3
@@ -487,31 +556,38 @@ P: Wow. That was... a good feeling...
 
 // ---------------------------------------------------------------- TRY YOUR BEST (hard)
 @label best_path
-@dial hard 4155550187 3,3,4
-@pre
-P: Sure. I'll do my best.
-@round noanswer 8
-(The player attempts the call.)
-@after
+P: One more time.
+@dial easy 4155550187 3,3,4
 @round noanswer 6
 (The player tries again.)
-@after
-C: It's alright. She's probably busy. We don't have to--
-P: One more time.
 @round answered 5
 (The player calls again.)
 @enddial
 @scene salmon Chapter 1|TRY YOUR BEST
 @shot store | chen:center:wait | day | torso chen
 @badge IN LINE
+@sting twist
 J: Hello? Chen Jieying speaking.
 P: She answered.
+@tbc chen_answered | After ten years... his daughter *answered*.
+
+@label chen_answered
+@episode 2
+@headline After ten years, his daughter *answered*.
+@scene salmon Chapter 1|TRY YOUR BEST
+@shot store | chen:center:wait | day | torso chen
+@bars on
+@ambience ambience 0.3
+@badge IN LINE
+T: Ten years of silence. And then, a voice on the *phone*.
 @trans dip
 @cam hands chen
+@gesture give | Push the phone *forward* to give it to Uncle Chen! | GIVE HIM THE PHONE
 @hands give
 (The player hands him the phone.)
 @pose chen call
 @hands down
+@pass You're Jieying now! | Hand the phone to a friend. They read *Jieying's* lines out loud.
 @cam face chen
 C: Jieying...?
 (Silence on the other end.)
@@ -638,6 +714,11 @@ P: I-- I will try my best!
 @shot store | chen:center:wait | sad | torso chen
 @fadein 0.8
 P: I don't fully remember the number after all those years...
+@sting moral
+T: He wasn't *poor*. He was *lonely*.
+T: Sometimes one message is all it takes.
+@keepsake The old man who couldn't call his daughter | He wasn't *poor*. He was *lonely*. | Call someone you miss today.
+@next chen2
 @end 1 You helped him leave a voice message. Now Jieying has something to listen to when she has time.
 
 @label flashback1_b
@@ -654,33 +735,52 @@ P: I-- I will try my best!
 @shot store | chen:center:wait | day | torso chen
 @fadein 0.8
 P: I don't fully remember the number after all those years...
+@sting moral
+T: He wasn't *poor*. He was *lonely*.
+T: And next week, his daughter is coming *home*.
+@keepsake The old man who couldn't call his daughter | He wasn't *poor*. He was *lonely*. | Call someone you miss today.
+@next chen2
 @end 2 Jieying answered, and she is coming home after ten years. Kindness did not cost a thing.
 
 // ---------------------------------------------------------------- CHAPTER 1 - AUSTIN, THE FISHERMAN
 // Starts at the counter (plates and bait), then the fishing story. His chapter 2 is austin_part2.
 @label austin_part
+@episode 1
 @scene salmon Chapter 1|THE FISHERMAN
-@music erhu 0.3
+@headline Every morning at six, the same *foreigner* bought bait
+@question Who taught you something you still do today?
+@music fisherman 0.3
 @ambience ambience 0.3
 @shot store | austin:center:buy | day | wide 0
 @fx dust
 @bars on
+@sting hook
+T: Every morning at six, the same foreigner came in to buy *bait*.
+T: Nobody knew why he had come *all this way*.
 (A foreign man comes to the counter with paper plates and a tub of bait.)
 @cam torso austin
+// Austin's recorded voice: Resources/VO/austin_00..05 (@voice name = the clip for the next line)
+@voice austin_00
+A: Hey mate, nice shop you have here.
+@voice austin_01
 A: Just these plates and bait please.
 P: You catch fish? Sorry, my English is not so good...
 @pose austin noworries
 @cam chest austin
+@voice austin_02
 A: No worries mate, and yes, I LOVE fishing. That's why I'm here.
 @pose austin smile
 P: Wow, no idea there was a lot of fishing here.
 @pose austin point
 @cam torso austin
+@voice austin_03
 A: Yes! Even though most people do it for work, here is the place where you catch THE one.
 P: The one?
 @pose austin explain
 @cam face austin
+@voice austin_04
 A: The ONE. Such a unique fish... so pretty and so tasty, is what the locals say.
+@voice austin_05
 A: It's super difficult to catch, since they only appear once every 5 years... So I came all the way here to try and catch it.
 @pose austin lonely
 @cam torso austin 1
@@ -707,12 +807,11 @@ P: Sure. I'll grab my equipment, it's in the back, and I'll see you later.
 @pose austin smile
 @cam face austin
 A: Can't wait!
-(How do you want to fish? EASY uses small, gentle moves. MEDIUM uses bigger moves, and you cook the catch.)
-@choice EASY=austin_easy | MEDIUM=austin_medium
+@goto austin_easy
 
 @label austin_easy
 @scene blue Chapter 1|THE QUEENSTOWN
-@music erhu 0.3
+@music fisherman 0.3
 @ambience Fishing/pond 0.4
 @shot boat | austin:center:point:up-460 | day | wide 0
 @fx glint
@@ -735,6 +834,7 @@ A: When it rumbles, pull back and the fish will come at ya!
 @pose austin smile
 @cam torso austin
 P: Woah, forgot that feeling.
+@gesture give | Push the phone *forward* to hand Austin the fish! | GIVE HIM THE FISH
 A: You are a natural mate! Impressive catch! Haven't seen those skills in a while...
 @hands down
 @pose austin lonely
@@ -748,40 +848,25 @@ P: Ah, noted. Hope he is doing well.
 @pose austin lonely
 @cam eyes austin
 A: Yes... I guess so.
-@light dusk 3
-@trans dip
-@cam wide 0
-A: We should head back to shore before sundown...
-@sfx Fishing/fish_swim
-@fadeout 1
-@shot store | austin:center:wave:up0 | day | torso austin
-@cam handheld off
-@fx off
-@ambience ambience 0.3
-@fadein 1
-A: Thanks for coming along mate. Looking forward to fishing with you soon.
-P: Take care, and come back if you need any more supplies.
-@pose austin smile
-@cam face austin
-A: Will do!
-@end 1 You went fishing with Austin and caught a fish. He seemed less lonely on the way back.
+@tbc austin_medium | "Yes... I guess so." What happened to Austin's *dad*?
 
 @label austin_medium
+@episode 2
+@headline He came all this way for *one fish*. But why?
 @scene blue Chapter 1|THE QUEENSTOWN
-@music erhu 0.3
+@music fisherman 0.3
 @ambience Fishing/pond 0.4
 @shot boat | austin:center:point:up-460 | day | wide 0
 @fx glint
+@bars on
 @cam handheld
-(You and Austin hop into his boat, The Queenstown.)
+T: One fish caught. But Austin's mind was somewhere *else*.
 @cam torso austin
-A: Over here mate, this is my boat: The Queenstown. It's named after my hometown.
-P: Lovely boat.
 @pose austin explain
 @cam chest austin
-A: Well, glad to have you onboard! The water's a bit rougher today, so give it a good swing, like this.
+A: Water's getting a bit rougher now, mate. One more for dinner? Give it a good swing, like this.
 @cine austin_cast | Austin throws his line: one big, wide stretch of the arm. | 3
-P: Haven't done this in a while...
+P: Alright. One more.
 @pose austin tell
 @cam face austin
 A: When it rumbles, pull back quick, and the fish will come at ya!
@@ -791,26 +876,15 @@ A: When it rumbles, pull back quick, and the fish will come at ya!
 @pose austin smile
 @cam torso austin
 P: Woah, forgot that feeling.
-A: You are a natural mate! Impressive catch! Haven't seen those skills in a while...
+@gesture give | Push the phone *forward* to hand Austin the fish! | GIVE HIM THE FISH
 @hands down
-@pose austin lonely
-@cam face austin
-A: Reminds me of the good old ways of fishing... hell, even reminds me a lot of my pops.
-P: Pops?
-@pose austin noworries
-@cam torso austin
-A: Sorry mate, I mean my Dad. I forget that words aren't universal.
-P: Ah, noted. I hope he is doing well.
-@pose austin lonely
-@cam eyes austin
-A: Yes... I guess so.
 @pose austin default
 @cam torso austin
 P: I'll start cutting up the fish so we can have a nice meal.
 @pose austin noworries
 A: Oh, it's fine mate, I can do it later.
 P: It's no problem, really.
-@chop 60
+@chop 20
 @scene blue Chapter 1|THE QUEENSTOWN
 @pose austin point
 @cam chest austin
@@ -831,6 +905,7 @@ P: ....
 @music epic 0.18
 @trans dip
 @cam eyes austin
+@sting twist
 A: He passed away a year or so ago.
 P: I'm really sorry.
 @cam face austin
@@ -840,7 +915,7 @@ A: He really wanted to come. We were just getting his license when his big heart
 A: But I can keep our dream together. I have to.
 P: I'm sure he is proud of you.
 @light warm 3
-@music erhu 0.35
+@music fisherman 0.35
 @pose austin smile
 @cam face austin
 A: Likely. He will be even more so when he helps me catch the big one. Anyways, we should head back soon, but first, let's eat!
@@ -862,6 +937,10 @@ P: Had fun too. Take care, and come back if you need any more supplies.
 @pose austin smile
 @cam face austin
 A: Will do!!
+@sting moral
+T: He wasn't chasing a fish. He was keeping a *promise*.
+T: His father's dream, carried by his son... and now, by a *friend*.
+@keepsake The fisherman | He wasn't chasing a fish. He was keeping a *promise*. | Ask someone about the person who taught them.
 @end 2 You fished, cooked and shared a meal on The Queenstown. Austin told you about his dad, and the big one.
 
 @label austin_deny
@@ -877,12 +956,15 @@ A: Will do!
 @trans dip
 @cam wide 0
 (You feel quite nostalgic about fishing... but you are scared to go fishing again.)
+@sting moral
+T: Sometimes the hardest step... is just saying *yes*.
+@keepsake The fisherman | Sometimes the hardest step is just saying *yes*. | Say yes to one invitation this week.
 @end 3 You stayed at the store. Maybe next time.
 
 // ---------------------------------------------------------------- CHAPTER 2 - THE FISHERMAN (story still being written)
 @label austin_part2
 @scene blue Chapter 2|THE FISHERMAN
-@music erhu 0.3
+@music fisherman 0.3
 @shot - | austin:center | warm | wide
 (Austin is peacefully fishing with an older man. The music is calm, the evening warm.)
 @fadeout 0.4
@@ -893,11 +975,16 @@ A: Will do!
 
 // ---------------------------------------------------------------- CHAPTER 2 - UNCLE CHEN (a ride home)
 @label chen2
+@episode 3
 @scene salmon Chapter 2|A RIDE HOME
+@headline He tried to pay back a kindness. I said *no*.
 @music erhu 0.45
 @shot store | chen:center:default | day | torso chen
 @fx off
 @bars on
+@sting hook
+T: A week later, the old man came back.
+T: This time, he wanted to *pay back* the kindness.
 C: Good afternoon, young man.
 C: If you're not busy... would you mind helping me with this smartphone again?
 P: Sure. What do you need?
@@ -940,7 +1027,18 @@ C: Ah... there it is. Thank you once again.
 P: It's nothing.
 (As the player turns away, Uncle Chen gently grabs their hand.)
 P: Huh?
+@tbc chen2_taxi_b | He grabbed your hand. What is he *giving* you?
+
+@label chen2_taxi_b
+@episode 4
+@headline He tried to *pay back* a kindness.
+@scene salmon Chapter 2|A RIDE HOME
+@shot store | chen:center:default | day | torso chen
+@bars on
+@music erhu 0.4
+T: The taxi was waiting. But the old man wasn't *done* yet.
 @cam hands chen
+@gesture take | Reach out your hand... | TAKE IT
 @hands hold
 (Uncle Chen presses an NT$1,000 bill into the player's palm.)
 P: Wait--
@@ -957,6 +1055,7 @@ C: If someone shows you kindness, you should give something back. That's how the
 (The player looks down at the money.)
 P: Maybe you're right. But...
 @cam hands chen 0.8
+@gesture give | Push the phone *forward* to give the money back! | GIVE IT BACK
 @hands give
 (The player gently places the money back into Uncle Chen's hand.)
 @hands down
@@ -985,18 +1084,21 @@ C: Take care of yourself, young man.
 P: You too, Uncle Chen.
 (Uncle Chen nods and gets into the car.)
 [TAXI DRIVES AWAY]
+@sting moral
+T: He offered *money*. You gave him back something better.
+T: Some kindness can't be *paid back*. And it shouldn't be.
+@keepsake A ride home | Some kindness can't be *paid back*. | Help someone today, and ask for nothing.
+@next chen3
 @end 1 You called him a taxi, and gave the money back. His music was enough.
 
 @label chen2_driver
-@phonenote Uncle Chen's paper:  Chen Group, main line 02 2718 0000.  Ask for TRANSPORT, then CAR SERVICE.  Extension 2048.
-@dial easy 0227180000 2,4,4
+// (the automated phone menu of the full game, @ivr, is left out: the call goes straight through)
+@phonenote Uncle Chen's paper:  Chen Group, car service  02 2718 0000.
+@dial hard 0227180000 2,4,4
 @pre
-(First call: the company's main line.)
+(The number on Uncle Chen's paper.)
 @round answered 3
 @enddial
-@ivr Thank you for calling. Please select the department you wish to contact. | 1  Sales | 2  Customer Service | 3  Transport* | 4  Human Resources
-@ivr Please select from the following services. | 1  Deliveries | 2  Car Service* | 3  Lost and Found
-@ivr Please enter the extension number you wish to contact. | #2048
 @phonenote
 @scene salmon Chapter 2|A RIDE HOME
 @shot store | chen:center:default | day | torso chen
@@ -1025,6 +1127,16 @@ C: You're much better with these things than I am.
 (A dark car pulls up nearby.)
 P: That's... your ride?
 C: Looks like it.
+@tbc chen2_driver_b | A *private driver*... for a poor old man?
+
+@label chen2_driver_b
+@episode 4
+@headline A *private driver* for a poor old man?
+@scene salmon Chapter 2|A RIDE HOME
+@shot store | chen:center:default | day | wide 0
+@bars on
+@music erhu 0.4
+T: A dark car stopped for the old man who couldn't pay for his *snacks*.
 (The driver steps out and opens the rear door.)
 @cam torso chen
 D: Sir.
@@ -1036,6 +1148,7 @@ P: It's nothing.
 @cam hands chen 0.8
 @hands hold
 (Just as before, Uncle Chen gently grabs the player's hand. He presses an NT$1,000 bill into the player's palm.)
+@gesture take | Reach out your hand... | TAKE IT
 @hands down
 @cam face chen
 C: Keep it.
@@ -1052,6 +1165,7 @@ C: Then keep it.
 P: But I already received something from you.
 C: Oh?
 @cam hands chen 0.8
+@gesture give | Push the phone *forward* to give the money back! | GIVE IT BACK
 @hands give
 (The player places the money back into Uncle Chen's hand.)
 @hands down
@@ -1090,14 +1204,24 @@ C: It's been a long time since I've met someone who could refuse money that easi
 @cam eyes chen
 C: Interesting young man...
 [CAR DRIVES AWAY]
+@sting twist
+T: A *private driver*. A company called *Chen Group*.
+T: Who was this old man, *really*?
+@keepsake A ride home | Some kindness can't be *paid back*. | Help someone today, and ask for nothing.
+@next chen3
 @end 2 You got through to his private driver, and gave the money back. Uncle Chen is more than he seems.
 
 // ---------------------------------------------------------------- CHAPTER 3 - UNCLE CHEN (the erhu)
 @label chen3
+@episode 5
 @scene plum Chapter 3|THE ERHU
+@headline They broke the old man's erhu. They had *no idea* who he was.
 @shot store | none | warm | wide 0
 @music erhu
 @bars on
+@sting hook
+T: Someone was about to break the old man's *erhu*.
+T: They thought he was poor. They had *no idea* who he was.
 (The player is inside the shop. Outside, Uncle Chen is playing his erhu. The melody is soft and familiar.)
 (The player stops what he is doing and listens.)
 @tint 0.3
@@ -1151,7 +1275,7 @@ U: Fine. This time, let's make sure you can't play it ever again.
 
 // ---- route 1: the police
 @label chen3_police
-@dial easy 110 3
+@dial hard 110 3
 @pre
 (Emergency call.)
 @round answered 3
@@ -1167,6 +1291,16 @@ U: Police? You think I'm scared of you?
 U: Here. Take this and stop wasting my time.
 (The officers stare at him.)
 U: Well? Take it and get lost.
+@tbc chen3_police_b | He held out his money to the *police*. Will it work?
+
+@label chen3_police_b
+@episode 6
+@headline He tried to *buy off* the police.
+@scene plum Chapter 3|THE ERHU
+@shot store | chen:right | dusk | wide 0
+@bars on
+@music epic 0.25
+T: The bully held out his cash. The officers just *stared*.
 (One officer immediately grabs his arm, and they handcuff him.)
 U: Hey-- what the hell?!
 O: Attempted bribery, on top of assault and property damage.
@@ -1200,7 +1334,7 @@ C: Sometimes helping doesn't mean fighting someone yourself. You called the poli
 (Uncle Chen takes a folded piece of paper out of his pocket.)
 C: Young man. Would you mind giving this to the officer for me? Just something that will make the rest of this... easier to handle.
 P: Uh... alright.
-@button GIVE THE PAPER TO THE OFFICER
+@gesture give | Push the phone *forward* to give the paper to the officer! | GIVE THE PAPER
 @hands give
 P: Excuse me. Uncle Chen asked me to give you this.
 @hands down
@@ -1222,6 +1356,10 @@ P: Take care.
 C: You too.
 @cam wide 0
 (Uncle Chen walks toward the police officers, carrying the broken erhu in his arms.)
+@sting moral
+T: Helping doesn't always mean *fighting*.
+T: Sometimes it means making the *right call*.
+@keepsake The broken erhu | Helping doesn't mean fighting. It means making the *right call*. | Save a number you can call for help.
 @end 1 You called the police. Uncle Chen is safe, and a folded paper changed the officer's face.
 
 // ---- route 2: the driver's number, from memory
@@ -1272,6 +1410,15 @@ P: Uncle Chen is in trouble!
 D: Where are you?
 P: Outside my shop. Hurry!
 D: Stay with him. I'm coming.
+@tbc chen3_driver_b | The driver is on his way. Will he make it *in time*?
+
+@label chen3_driver_b
+@episode 6
+@headline You remembered the number. Now *hold on*.
+@scene plum Chapter 3|THE ERHU
+@shot store | chen:right | dusk | wide 0
+@bars on
+T: You remembered the number. And the driver was *on his way*.
 @trans wipe
 @music epic 0.32
 @cam wide 0
@@ -1315,11 +1462,15 @@ P: I see.
 C: Thank you again, young man.
 P: Anytime.
 (He laughs softly and gets inside.)
+@sting moral
+T: You called his driver only *once*... and you still remembered.
+T: Good things happen. So do bad things. *Friends* make the difference.
+@keepsake The broken erhu | Good things happen. So do bad things. *Friends* make the difference. | Learn one number by heart today.
 @end 2 You remembered the driver's number. Uncle Chen got home safe, broken erhu and all.
 
 // ---- route 3: Jieying
 @label chen3_daughter
-@dial easy 4155550187 3,3,4
+@dial hard 4155550187 3,3,4
 @pre
 P: Jieying... maybe she can help.
 @round answered 3
@@ -1329,6 +1480,16 @@ P: Jieying... maybe she can help.
 @music epic 0.32
 (One black car suddenly turns onto the street. Then another, and another. Six black cars surround the area.)
 P: ...What?
+@tbc chen3_daughter_b | Six black cars. Who *is* this old man?
+
+@label chen3_daughter_b
+@episode 6
+@headline One call to his daughter. *Six black cars*.
+@scene plum Chapter 3|THE ERHU
+@shot store | chen:right | dusk | wide 0
+@bars on
+@music epic 0.32
+T: One call to his daughter... and six black cars *arrived*.
 (The doors open. Several men in black suits step out.)
 U: What the hell is this?!
 (The center car door opens.)
@@ -1348,6 +1509,7 @@ U: Him? He's just some poor old man--
 S: Watch your mouth!
 (The street goes silent.)
 @cam torso chen
+@sting twist
 S: That's Chairman Chen. The founder and CEO of our company.
 U: T-This old man... is Chairman Chen?!
 @trans white
@@ -1408,4 +1570,41 @@ P: See you, Uncle Chen.
 (For just a moment, the memory of his wife's smile becomes clear again.)
 @hands down
 @tint off
+@sting moral
+T: Having money doesn't make someone a *good person*.
+T: It's what you *choose to do* for others that matters.
+@keepsake The old man nobody knew | Having money doesn't make someone a good person. It's what you *choose to do* for others. | Do one kind thing for a stranger today.
 @end 3 Jieying came, and Uncle Chen's secret came out. You kept a piece of the erhu, and a memory came back.
+
+// ================================================================ EXHIBITION (StoryGame.exhibition = on: the game starts here)
+// One phone, one visitor at a time: title screen -> reach up for the notice -> pick a customer -> their story ->
+// keepsake card (save / LINE) -> the visitor's question -> back here. Idle 60 s or staff reset (5 taps, top middle) also come here.
+@label exhibit
+@reset
+@music erhu 0.5
+@ambience ambience 0.3
+@shot posters | none | rainy | to -0.6 0.7 1.3 0
+@fx rain
+@bars on
+@attract
+@sting hook
+T: It was a *rainy*, gloomy day. You walked past a board of posters...
+@cam to 0.4 0.2 1.35 6
+T: ...and suddenly, you stopped.
+@cam to 1 -0.28 2.3 2.5
+(A handwritten notice: "HELP WANTED. Before you successfully remember yourself, you can try to help others remember themselves. This is your chance for a fresh start.")
+P: Could it be time?
+@gesture reach | Stand up and *reach up high* to take the notice! | TAKE THE NOTICE
+@hands up
+@hands hold
+@prop helpwanted
+(You take the notice off the board.)
+@prop off
+@hands down
+@trans dip
+@scene salmon Story in Stock|OPENING TIME
+@shot store | none | rainy | wide 0
+@fx rain
+T: A new shopkeeper. A tiny corner store. And every customer has a *story*.
+@label exhibit_store
+@pick chen=chen=The old man who couldn't call his daughter | austin=austin_part=Every morning at six, the same foreigner bought bait | cathy=cat_part=She bought cat food every day. Then one day, she didn't come.

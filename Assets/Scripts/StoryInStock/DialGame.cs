@@ -26,6 +26,8 @@ namespace StoryInStock
         Image goImg;
 
         bool hard, locked, callRequested, masked;
+        bool read;                 // Uncle Chen reads the number out loud, a group at a time (only that group is shown)
+        int shownFrom, shownTo;    // the digits he has just read
         string number = "", typed = "";
         int[] groups = { 3, 4 };
         float fuseLeft, fuseMax = 1f;
@@ -152,7 +154,7 @@ namespace StoryInStock
         {
             targetText.text = Format(delegate (int i)
             {
-                if (masked) return "•";
+                if (masked) return read && i >= shownFrom && i < shownTo ? number[i].ToString() : "•";
                 bool ok = !hard && i < typed.Length;
                 return ok ? "<color=#2FB232>" + number[i] + "</color>" : number[i].ToString();
             });
@@ -228,18 +230,73 @@ namespace StoryInStock
             {
                 if (token != capToken) yield break;
                 if (b.kind == BK.Line)
-                    capText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(Speakers.Col(b.who)) + ">" + Speakers.Name(b.who) + ":</color> " + b.text;
+                    capText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(Speakers.Col(b.who)) + ">" + Speakers.Name(b.who) + ":</color> " + Caption.Plain(b.text);
                 else
-                    capText.text = "<i>" + b.text + "</i>";
+                    capText.text = "<i>" + Caption.Plain(b.text) + "</i>";
                 yield return host.Wait(1.5f + b.text.Length * 0.045f);
             }
         }
 
+        // ---------- Uncle Chen reads the number ----------
+        /// <summary>Seconds between two digits, and before he reads the same group again when nothing is typed.</summary>
+        public static float DigitGap = 0.9f, ReadAgain = 9f;
+
+        IEnumerator CapsThenRead(List<Beat> caps, int token)
+        {
+            if (caps.Count > 0) yield return PlayCaps(caps, token);
+            if (token != capToken) yield break;
+            capText.text = "Listen: Uncle Chen reads the number. Type it, then press CALL.";
+            yield return host.Wait(2.2f);
+            int last = -1; float again = 0f;
+            while (token == capToken && !locked)
+            {
+                int g = GroupAt(typed.Length);
+                if (g < groups.Length && (g != last || again <= 0f))
+                {
+                    yield return ReadGroup(g, token);
+                    last = g; again = ReadAgain;
+                }
+                if (!host.Paused) again -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+
+        int GroupStart(int g) { int s = 0; for (int i = 0; i < g && i < groups.Length; i++) s += groups[i]; return s; }
+
+        int GroupAt(int idx)
+        {
+            int s = 0;
+            for (int g = 0; g < groups.Length; g++) { if (idx < s + groups[g]) return g; s += groups[g]; }
+            return groups.Length;
+        }
+
+        IEnumerator ReadGroup(int g, int token)
+        {
+            int start = GroupStart(g), end = Mathf.Min(number.Length, start + groups[g]);
+            shownFrom = start; shownTo = start;
+            var said = new StringBuilder();
+            string who = "<color=#" + ColorUtility.ToHtmlStringRGB(Speakers.Col("C")) + ">" + Speakers.Name("C") + ":</color> ";
+            for (int i = start; i < end; i++)
+            {
+                if (token != capToken || locked) yield break;
+                shownTo = i + 1;
+                said.Append(number[i]).Append(i < end - 1 ? "... " : ".");
+                capText.text = who + said;
+                var clip = host.voiceOver ? Resources.Load<AudioClip>("VO/digits/" + number[i]) : null;
+                if (clip != null) host.PlaySound(clip, 1f);
+                Refresh();
+                yield return host.Wait(DigitGap);
+            }
+        }
+
         // ---------- the whole call scene ----------
+        /// <summary>For testing in the editor: the number being dialled.</summary>
+        public string TestNumber { get { return number; } }
+
         public IEnumerator Run(DialSpec spec)
         {
-            hard = spec.hard; number = spec.number; groups = spec.groups;
-            badgeText.text = hard ? "HARD" : "EASY";
+            hard = spec.hard; number = spec.number; groups = spec.groups; read = spec.read;
+            badgeText.text = read ? "LISTEN" : hard ? "HARD" : "EASY";
             badgeImg.color = hard ? UIKit.Orange : UIKit.Blue;
             badgeText.color = hard ? UIKit.Ink : Color.white;
             calling.SetActive(false);
@@ -250,13 +307,16 @@ namespace StoryInStock
                 typed = ""; locked = false; callRequested = false; masked = false;
                 tryText.text = "TRY " + (r + 1);
                 msg = ""; msgBad = false;
-                if (hard) StartFuse(round.hide); else { fuseLeft = fuseMax = 1f; }
+                shownFrom = shownTo = 0;
+                if (read) { masked = true; fuseLeft = 0f; fuseMax = 1f; }
+                else if (hard) StartFuse(round.hide); else { fuseLeft = fuseMax = 1f; }
 
                 var caps = new List<Beat>();
                 if (r == 0) caps.AddRange(spec.pre);
                 caps.AddRange(round.before);
                 int token = ++capToken;
-                if (caps.Count > 0) host.StartCoroutine(PlayCaps(caps, token));
+                if (read) host.StartCoroutine(CapsThenRead(caps, token));
+                else if (caps.Count > 0) host.StartCoroutine(PlayCaps(caps, token));
                 Refresh();
 
                 while (!callRequested) { Tick(); yield return null; }

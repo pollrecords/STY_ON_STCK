@@ -1,0 +1,67 @@
+// Words that light up (yellow) in the subtitles, so the story is easy to follow when reading.
+// One word or phrase per line; longer phrases win. A line that already has *stars* keeps only its own.
+// At most 3 per line. Case doesn't matter.
+Chairman Chen
+Chen Group
+Uncle Chen
+Jieying
+Miss Cathy
+Snow
+Austin
+The Queenstown
+Queenstown
+erhu
+voice message
+message
+smartphone
+phone
+number
+ten years
+next week
+a ticket
+ticket
+daughter
+Dad
+father
+pops
+wife
+home
+miss you
+I'm sorry
+sorry
+forgive
+thank you
+kindness
+kind
+lonely
+alone
+promise
+dream
+friend
+memories
+remember
+forget
+retired
+CEO
+poor
+money
+NT$1,000
+7 NTD
+67 NTD
+taxi
+driver
+police
+paper
+cat food
+collar
+address
+map
+shortcut
+fish
+the one
+bait
+boat
+license
+glasses
+the big one
+passed away

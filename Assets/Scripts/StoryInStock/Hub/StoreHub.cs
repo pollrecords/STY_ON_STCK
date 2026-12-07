@@ -109,6 +109,21 @@ namespace StoryInStock
 
         public void Hide() { cam.enabled = false; }
 
+        [HideInInspector] public bool storiesOnly;
+
+        /// <summary>The exhibition: only customers with a story come in, quickly, and they wait until they are picked.</summary>
+        public void StoriesOnly()
+        {
+            storiesOnly = true;
+            arriveEvery = Mathf.Min(arriveEvery, 1.5f);
+            nextArrival = Mathf.Min(nextArrival, 0.5f);
+            foreach (var c in characters)
+            {
+                if (string.IsNullOrEmpty(c.storyLabel)) c.Leave();
+                else c.patience = 0f;
+            }
+        }
+
         /// <summary>Glide to a view. With Loop on, it goes the short way round (CurrentView + 1 = one view to the left).</summary>
         public void GoTo(int view)
         {
@@ -156,6 +171,7 @@ namespace StoryInStock
                 var c = characters[(nextCustomer + k) % characters.Count];
                 if (c.state != HubCharacter.State.Away) continue;
                 if (!c.CanTalk && !string.IsNullOrEmpty(c.storyLabel)) continue; // their story is finished
+                if (storiesOnly && string.IsNullOrEmpty(c.storyLabel)) continue;
                 if (spots.Count > 0)
                 {
                     var free = FreeSpot();

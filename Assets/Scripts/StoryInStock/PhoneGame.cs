@@ -22,6 +22,8 @@ namespace StoryInStock
         readonly RectTransform optionsRt;
         readonly List<GameObject> optionBtns = new List<GameObject>();
         string typed = "";
+        /// <summary>For testing in the editor: the number to type and the right option (-1 = none).</summary>
+        public string TestWant = ""; public int TestRight = -1;
         int picked = -1;
         bool call;
 
@@ -118,7 +120,7 @@ namespace StoryInStock
             // "#2048" = type a number on the keypad
             if (options.Length == 1 && options[0].StartsWith("#"))
             {
-                string want = options[0].Substring(1).Trim();
+                string want = options[0].Substring(1).Trim(); TestWant = want; TestRight = -1;
                 optionsBox.SetActive(false); keypad.SetActive(true);
                 hintTx.text = "Type the number, then press CALL";
                 typed = ""; call = false;
@@ -151,7 +153,7 @@ namespace StoryInStock
                 b.onClick.AddListener(delegate { if (!host.Paused) picked = idx; });
                 optionBtns.Add(b.gameObject);
             }
-            hintTx.text = "Tap the option that matches the note";
+            hintTx.text = "Tap the option that matches the note"; TestRight = right;
             while (true)
             {
                 picked = -1;
@@ -212,7 +214,7 @@ namespace StoryInStock
         public IEnumerator Memorize(string number, float seconds)
         {
             root.SetActive(true);
-            ClearOptions(); optionsBox.SetActive(false); keypad.SetActive(false);
+            ClearOptions(); optionsBox.SetActive(false); keypad.SetActive(false); TestWant = number; TestRight = -1;
             voice.text = "Remember this number:";
             typedTx.text = Spaced(number); hintTx.text = "";
             host.Guide("memorize");
@@ -242,7 +244,7 @@ namespace StoryInStock
         public IEnumerator Recall(string number, int tries)
         {
             root.SetActive(true);
-            titleTx.text = "FROM MEMORY";
+            titleTx.text = "FROM MEMORY"; TestWant = number; TestRight = -1;
             ClearOptions(); optionsBox.SetActive(false); keypad.SetActive(true);
             // remembered digits: a few at first, more after each wrong number, plus every digit already got right
             int show = Mathf.Clamp(2 + tries * 3, 2, number.Length);
