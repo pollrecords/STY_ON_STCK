@@ -16,3 +16,11 @@ But rest assuered we only limited our AI usage to coding some features and eleme
 
 Credits for assets used: 
 <a href="https://www.flaticon.com/free-icons/arrows" title="arrows icons">Arrows icons created by BizzBox - Flaticon</a>
+
+> Voices engine MIT License:
+> Chatterbox is free to use (MIT licence)
+
+pinggy.io
+localaimaster.com: best local TTS models
+localaimaster.com: Kokoro vs XTTS vs Chatterbox
+aivideosensei.com
