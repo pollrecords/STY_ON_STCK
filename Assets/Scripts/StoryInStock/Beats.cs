@@ -207,7 +207,13 @@ namespace StoryInStock
         /// <summary>The voice folder of a speaker who has generated lines, or null.</summary>
         public static string VoiceFolder(string who)
         {
-            switch (who) { case "P": return "player"; case "C": return "chen"; case "A": return "austin"; default: return null; }
+            switch (who)
+            {
+                case "P": return "player"; case "C": return "chen"; case "A": return "austin";
+                case "J": return "jieying";
+                case "K": case "L": return "cathy";   // Miss Cathy, the cat lady (K at the shop, L at her door)
+                default: return null;
+            }
         }
     }
 

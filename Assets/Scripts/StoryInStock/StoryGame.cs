@@ -845,13 +845,10 @@ namespace StoryInStock
             if (resumed)
             {
                 resumeAt.Remove(who.displayName);          // the next episode of the chapter already started
-                who.done = step >= count;
             }
             else
-            {
-                chapterStep[who.displayName] = step + 1;
-                who.done = step + 1 >= count;              // more chapters to come: they can be talked to again next time
-            }
+                chapterStep[who.displayName] = count > 0 ? (step + 1) % count : 0;   // after the last chapter: back to the first
+            who.done = false;                              // they always come back to the store, to play again
             currentCustomer = who.displayName;
             lastChoiceAt = -1;
             hub.picked = who;

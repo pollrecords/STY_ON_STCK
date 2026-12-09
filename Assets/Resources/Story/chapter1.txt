@@ -226,6 +226,12 @@ P: Whoa! Where did you come from, little guy?
 @cam shake
 P: Hahaha... hey, easy!
 P: It's been a long time since I've played with a cat like this.
+// mini game: keep the phone still while the cat settles in your arms
+@hold on | Hold the phone *steady* so the cat can settle in your arms.
+N: Purrr...
+P: There you go... nice and calm.
+(The cat closes its eyes and purrs against his chest.)
+@hold off
 (The player suddenly goes quiet.)
 @cam pushin snow 4
 P: ...
@@ -241,9 +247,18 @@ P: ...
 (...and then the memory disappears.)
 // setting the cat down: it goes down to the street and the camera goes down with it, as if you crouch
 @cast snow:center:0.28:up0
-@hands down
 @cam level snow 2.2
-(The player gently carries the cat outside and sets it down.)
+(The player gently carries the cat outside.)
+@gesture reach | Reach *down* to set the cat on the ground. | SET IT DOWN
+@hands down
+(He sets it down on the street.)
+N: Meow?
+P: You must be hungry, huh? Wait here.
+(He grabs a can of cat food from the shelf by the door.)
+@gesture give | Push the phone *forward* to give the cat its food! | FEED THE CAT
+N: Meow!
+(The cat eats happily.)
+P: The same food that lady buys every day... funny.
 P: I probably shouldn't get attached to anything again...
 (He gives the cat a small smile.)
 P: So take care of yourself, little friend.
@@ -414,7 +429,6 @@ L: Snow?!
 @hands down
 @pose cathy default
 (She immediately takes Snow from the player's arms.)
-@pass You're Miss Cathy now! | Hand the phone to a friend. They read *Miss Cathy's* lines out loud.
 L: Oh, you poor thing! You must've been freezing out there.
 (She hugs Snow tightly, then turns toward the house.)
 L: Come on. Let's get you inside.
@@ -587,7 +601,6 @@ T: Ten years of silence. And then, a voice on the *phone*.
 (The player hands him the phone.)
 @pose chen call
 @hands down
-@pass You're Jieying now! | Hand the phone to a friend. They read *Jieying's* lines out loud.
 @cam face chen
 C: Jieying...?
 (Silence on the other end.)

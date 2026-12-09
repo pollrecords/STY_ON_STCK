@@ -648,28 +648,20 @@ namespace StoryInStock
             ShowEndFace();
             ShelfDecor.ChaptersDone++;
             LayoutTop();
-            bool more = StoriesLeft();   // someone in the store still has a story (or this customer's next chapter)
             endTag.text = "ENDING " + b.num;
             endTx.text = b.text;
             endAgain.text = "BACK TO THE STORE";
-            endAgain.transform.parent.gameObject.SetActive(more);
-            endRestart.text = "FINISH";
+            // no FINISH button: visitors took it for the end of the game. The customers always come back to the
+            // store (their next chapter, or their story again), and the idle timer resets the game between visitors.
+            endRestart.transform.parent.gameObject.SetActive(false);
             endPick = 0;
             Show(Scr.End);
             while (endPick == 0) yield return null;
-            endAgain.transform.parent.gameObject.SetActive(true);
+            endRestart.transform.parent.gameObject.SetActive(true);
             nextChapter = "";
             yield return DoKeepsake();
-            if (endPick == 1 && more)
-            {
-                // the chapter is done: back to the store, where the customers (and this one's next chapter) wait
-                yield return Fade(1f, 0.5f);
-                Goto(StoreLabel()); ended = false;
-                yield break;
-            }
-            yield return DoQuestion();
             yield return Fade(1f, 0.5f);
-            Goto("exhibit"); ended = false;
+            Goto(StoreLabel()); ended = false;
         }
 
         // ---------- the keepsake card ----------
@@ -688,12 +680,22 @@ namespace StoryInStock
             var bt = UIKit.Label(band.transform, "T", "STORY IN STOCK   ·   " + System.DateTime.Now.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), 36, Color.white);
             UIKit.Stretch(bt.rectTransform);
             var frame = UIKit.Node("Frame", card.transform); UIKit.Place(frame, 200, 140, 500, 520);
-            var pn = UIKit.Node("Picture", frame); UIKit.Stretch(pn);
-            var raw = pn.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false;
-            var fit = pn.gameObject.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            Texture tex; Rect uv;
-            if (FacePicture(visitorWho, out tex, out uv)) { raw.texture = tex; raw.uvRect = uv; fit.aspectRatio = tex.width * uv.width / Mathf.Max(1f, tex.height * uv.height); }
-            else raw.enabled = false;
+            // the keepsake object: Resources/Keepsakes/<who> when the art exists, a placeholder box until then
+            var art = Resources.Load<Texture2D>("Keepsakes/" + visitorWho);
+            if (art != null)
+            {
+                var pn = UIKit.Node("Picture", frame); UIKit.Stretch(pn);
+                var raw = pn.gameObject.AddComponent<RawImage>(); raw.raycastTarget = false; raw.texture = art;
+                var fit = pn.gameObject.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = art.width / Mathf.Max(1f, art.height);
+            }
+            else
+            {
+                var ph = UIKit.Box("Placeholder", frame, UIKit.Hex("EFE7DA")); UIKit.Stretch(ph.rectTransform); ph.raycastTarget = false;
+                var edge = ph.gameObject.AddComponent<Outline>(); edge.effectColor = UIKit.Hex("C9BBA6"); edge.effectDistance = new Vector2(4, -4);
+                var pl = UIKit.Label(ph.transform, "T", "KEEPSAKE\n<size=30>picture coming soon</size>", 44, UIKit.Hex("9C8C78"), FontStyle.Bold, TextAnchor.MiddleCenter, true);
+                UIKit.Stretch(pl.rectTransform); pl.supportRichText = true;
+            }
             var tt = UIKit.Label(card.transform, "Title", title, 52, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
             UIKit.Place(tt.rectTransform, 50, 680, 800, 150);
             tt.resizeTextForBestFit = true; tt.resizeTextMinSize = 34; tt.resizeTextMaxSize = 52;
