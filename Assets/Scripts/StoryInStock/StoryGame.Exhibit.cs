@@ -648,28 +648,20 @@ namespace StoryInStock
             ShowEndFace();
             ShelfDecor.ChaptersDone++;
             LayoutTop();
-            bool more = StoriesLeft();   // someone in the store still has a story (or this customer's next chapter)
             endTag.text = "ENDING " + b.num;
             endTx.text = b.text;
             endAgain.text = "BACK TO THE STORE";
-            endAgain.transform.parent.gameObject.SetActive(more);
-            endRestart.text = "FINISH";
+            // no FINISH button: visitors took it for the end of the game. The customers always come back to the
+            // store (their next chapter, or their story again), and the idle timer resets the game between visitors.
+            endRestart.transform.parent.gameObject.SetActive(false);
             endPick = 0;
             Show(Scr.End);
             while (endPick == 0) yield return null;
-            endAgain.transform.parent.gameObject.SetActive(true);
+            endRestart.transform.parent.gameObject.SetActive(true);
             nextChapter = "";
             yield return DoKeepsake();
-            if (endPick == 1 && more)
-            {
-                // the chapter is done: back to the store, where the customers (and this one's next chapter) wait
-                yield return Fade(1f, 0.5f);
-                Goto(StoreLabel()); ended = false;
-                yield break;
-            }
-            yield return DoQuestion();
             yield return Fade(1f, 0.5f);
-            Goto("exhibit"); ended = false;
+            Goto(StoreLabel()); ended = false;
         }
 
         // ---------- the keepsake card ----------
