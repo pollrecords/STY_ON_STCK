@@ -13,7 +13,9 @@ namespace StoryInStock
         // the exhibition version: narrator stings, phone gestures, the keepsake card and the visitor's turn
         Gesture, Hold, Headline, Keepsake, Question, Pass, Pick, Attract, Reset, Sting, Next, IfExhibit,
         // episodes: a cliffhanger sends you back to the store; the customer picks up there next time
-        Episode, Tbc
+        Episode, Tbc,
+        // the real-world map walk (MapGame.cs) and finding things on the shelves (FindGame.cs)
+        Map, Find
     }
 
     /// <summary>One step of the story. The story is a flat list of these, played top to bottom.</summary>
@@ -79,6 +81,8 @@ namespace StoryInStock
                 case "R": return "Restaurant Worker";
                 case "M": return "Man";
                 case "X": return "Unknown Woman";
+                case "G": return "Mr. Lin";
+                case "E": return "Wife";
                 default: return code;
             }
         }
@@ -101,6 +105,8 @@ namespace StoryInStock
                 case "S": return UIKit.Hex("4A4A4A");
                 case "V": return UIKit.Hex("6B7B8C");
                 case "X": return UIKit.Hex("C77DA8");
+                case "G": return UIKit.Hex("5E7A3A");
+                case "E": return UIKit.Hex("C0607A");
                 default: return UIKit.Hex("6E6259");
             }
         }
@@ -212,6 +218,8 @@ namespace StoryInStock
                 case "P": return "player"; case "C": return "chen"; case "A": return "austin";
                 case "J": return "jieying";
                 case "K": case "L": return "cathy";   // Miss Cathy, the cat lady (K at the shop, L at her door)
+                case "B": return "friend"; case "D": return "driver";
+                case "G": return "lin"; case "E": return "wife";
                 default: return null;
             }
         }
@@ -346,6 +354,25 @@ namespace StoryInStock
                     case "restock": s.beats.Add(new Beat { kind = BK.Restock, key = rest }); break;
                     // @fish easy|medium        the fishing game (swing the phone to cast, pull back when it rumbles)
                     // @walk easy|hard        taking Snow home: walk on the spot, turn at the corners (WalkGame.cs)
+                    // @map easy|medium|hard | Stop one | Stop two ...   the walk on a real map (GPS and steps, MapGame.cs);
+                    //      each stop can add "=a note shown when you get there"; @map continues the same walk at its next stop
+                    case "map":
+                    {
+                        var p = rest.Split('|');
+                        var stops = new List<string>();
+                        for (int i = 1; i < p.Length; i++) if (p[i].Trim().Length > 0) stops.Add(p[i].Trim());
+                        s.beats.Add(new Beat { kind = BK.Map, key = p[0].Trim().Length > 0 ? p[0].Trim().ToLowerInvariant() : "easy", options = stops.ToArray() });
+                        break;
+                    }
+                    // @find Title | item, item, item     find each thing on the list on the shelves (FindGame.cs)
+                    case "find":
+                    {
+                        var p = rest.Split('|');
+                        var items = new List<string>();
+                        if (p.Length > 1) foreach (var it in p[1].Split(',')) if (it.Trim().Length > 0) items.Add(it.Trim());
+                        s.beats.Add(new Beat { kind = BK.Find, text = p[0].Trim(), options = items.ToArray() });
+                        break;
+                    }
                     case "walk": s.beats.Add(new Beat { kind = BK.Walk, key = rest.Length > 0 ? rest : "easy" }); break;
                     case "fish": s.beats.Add(new Beat { kind = BK.Fish, key = rest.Length > 0 ? rest : "easy" }); break;
                     // @chop 60                 the fish-cutting game, seconds (high score is saved)

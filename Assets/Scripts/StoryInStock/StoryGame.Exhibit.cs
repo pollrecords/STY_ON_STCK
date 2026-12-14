@@ -226,10 +226,11 @@ namespace StoryInStock
             lastChoiceAt = -1; hubReturn = -1; endPick = 0;
             headline = ""; question = ""; nextChapter = ""; visitorWho = "chen"; storyFocus = "chen";
             keepsake = new[] { "", "", "" };
+            earned.Clear(); keepOpen = ""; newKeepsake = ""; endingNote = ""; RefreshKeepsakes();
             keepPng = null; Gallery.Forget();
             Paused = false; pauseRoot.SetActive(false); cornerGo.SetActive(true); SetCorner(Corner.Pause);
-            PlaySpeed = 1f; speedTxt.text = "1x"; voice.pitch = 1f;
-            if (textLvl != 0) { textLvl = 0; UIKit.TextScale = 1f; aTxt.text = "A+"; UIKit.ApplyScale(stage.root); }
+            PlaySpeed = 1f; speedTxt.text = "1x"; voice.pitch = 1f; SpeedArt();
+            if (textLvl != 0) { textLvl = 0; UIKit.TextScale = 1f; aTxt.text = "A+"; TextArt(); UIKit.ApplyScale(stage.root); }
             voiceOver = true; RefreshVoice();
             ShowProp("off"); badgeImg.gameObject.SetActive(false);
             if (stageView != null) stageView.ResetAll();
@@ -465,6 +466,7 @@ namespace StoryInStock
             switch (who)
             {
                 case "austin": return Speakers.Col("A");
+                case "lin": return Speakers.Col("G");
                 case "cathy": case "snow": return Speakers.Col("K");
                 default: return Speakers.Col("C");
             }
@@ -532,6 +534,7 @@ namespace StoryInStock
             float e = Mathf.Sin(Mathf.Clamp01(k / 0.75f) * Mathf.PI);   // out and back, then a short rest
             if (kind == "reach") { gestPhone.anchoredPosition = new Vector2(0f, e * 90f - 30f); gestPhone.localScale = Vector3.one; }
             else if (kind == "take") { gestPhone.anchoredPosition = Vector2.zero; gestPhone.localScale = Vector3.one * (0.7f + 0.3f * e); }
+            else if (kind == "circle") { float w = t * 3.2f; gestPhone.anchoredPosition = new Vector2(Mathf.Cos(w), Mathf.Sin(w)) * 70f; gestPhone.localScale = Vector3.one; }   // round and round (any sideways movement counts)
             else { gestPhone.anchoredPosition = Vector2.zero; gestPhone.localScale = Vector3.one * (1f - 0.35f * e); }
         }
 
@@ -645,27 +648,118 @@ namespace StoryInStock
         // ---------- the end of a story ----------
         IEnumerator DoEndExhibit(Beat b)
         {
-            ShowEndFace();
+            // straight back to the store (no end screen: visitors took it for the end of the game). The chapter's
+            // keepsake goes on the cabinet to the right, where it can be opened, saved and shared.
             ShelfDecor.ChaptersDone++;
             LayoutTop();
-            endTag.text = "ENDING " + b.num;
-            endTx.text = b.text;
-            endAgain.text = "BACK TO THE STORE";
-            // no FINISH button: visitors took it for the end of the game. The customers always come back to the
-            // store (their next chapter, or their story again), and the idle timer resets the game between visitors.
-            endRestart.transform.parent.gameObject.SetActive(false);
-            endPick = 0;
-            Show(Scr.End);
-            while (endPick == 0) yield return null;
-            endRestart.transform.parent.gameObject.SetActive(true);
+            ClearSubtitle(); voice.Stop();
+            earned[visitorWho] = (string[])keepsake.Clone();
+            newKeepsake = visitorWho;
+            endingNote = "ENDING " + b.num + (b.text.Length > 0 ? ": " + b.text : "");
             nextChapter = "";
-            yield return DoKeepsake();
             yield return Fade(1f, 0.5f);
             Goto(StoreLabel()); ended = false;
         }
 
         // ---------- the keepsake card ----------
-        IEnumerator DoKeepsake()
+        // ---------- the keepsakes on the cabinet (the store's right wall) ----------
+        /// <summary>The keepsakes this visitor has earned: who -> title | moral | to do.</summary>
+        readonly Dictionary<string, string[]> earned = new Dictionary<string, string[]>();
+        static readonly string[] KeepsakeWho = { "chen", "austin", "cathy", "lin" };
+        readonly List<LayerArt> keepSlots = new List<LayerArt>();
+        string keepOpen = "", newKeepsake = "", endingNote = "";
+
+        /// <summary>One keepsake per customer on the cabinet's shelves (Resources/Keepsakes/who, or a gift box until then).</summary>
+        void BuildKeepsakeShelf()
+        {
+            keepSlots.Clear();
+            if (hub == null) return;
+            Transform like = null, s1 = null, s2 = null;
+            foreach (var t in hub.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.GetComponent<LayerArt>() == null) continue;
+                if (t.name == "Clock") like = t;
+                else if (t.name == "Cabinet Shelf 1") s1 = t;
+                else if (t.name == "Cabinet Shelf 2") s2 = t;
+            }
+            if (like == null || s1 == null || s2 == null) { Debug.LogWarning("[StoryInStock] No cabinet in the store for the keepsakes."); return; }
+            var box = Resources.Load<Texture2D>("Keepsakes/placeholder");
+            for (int i = 0; i < KeepsakeWho.Length; i++)
+            {
+                string who = KeepsakeWho[i];
+                var shelf = i < 2 ? s1 : s2;
+                var go = Instantiate(like.gameObject, like.parent);
+                go.name = "KEEPSAKE - " + who;
+                foreach (var c in go.GetComponents<HubClickable>()) DestroyImmediate(c);
+                var art = go.GetComponent<LayerArt>();
+                var own = Resources.Load<Texture2D>("Keepsakes/" + who);
+                art.art = own != null ? own : box; art.crop = new Rect(0, 0, 1, 1); art.label = "";
+                art.pivot = LayerArt.Pivot.Bottom; art.height = KeepsakeHeight;
+                go.transform.position = new Vector3(shelf.position.x - 0.05f, shelf.position.y + KeepsakeLift, shelf.position.z + (i % 2 == 0 ? -KeepsakeSpread : KeepsakeSpread));
+                var hc = go.AddComponent<HubClickable>();
+                hc.leftAction = hc.rightAction = HubClickable.Action.Keepsake; hc.storyLabel = who; hc.hint = "";
+                hc.EnsureCollider();
+                art.Apply();
+                keepSlots.Add(art);
+            }
+        }
+        const float KeepsakeHeight = 0.3f, KeepsakeLift = 0.02f, KeepsakeSpread = 0.24f;
+
+        /// <summary>Earned keepsakes in the customer's colour; the ones still to come are a pale grey box.</summary>
+        void RefreshKeepsakes()
+        {
+            for (int i = 0; i < keepSlots.Count && i < KeepsakeWho.Length; i++)
+            {
+                var art = keepSlots[i]; if (art == null) continue;
+                bool has = earned.ContainsKey(KeepsakeWho[i]);
+                bool own = art.art != null && art.art.name != "placeholder";
+                art.color = has ? (own ? Color.white : Color.Lerp(Color.white, StoryColor(KeepsakeWho[i]), 0.9f)) : new Color(0.42f, 0.4f, 0.39f, 1f);
+                art.Apply();
+            }
+        }
+
+        void TapKeepsake(string who)
+        {
+            if (earned.ContainsKey(who)) { keepOpen = who; Motion.Buzz(40); return; }
+            string name = who == "chen" ? "Uncle Chen" : who == "austin" ? "Austin" : who == "cathy" ? "Miss Cathy" : who == "lin" ? "Mr. Lin" : who;
+            Toast("Finish " + name + "'s story to get this keepsake.", 2.4f);
+        }
+
+        /// <summary>Just back from a chapter: the camera turns to the cabinet, the new keepsake hops, then back to the counter.</summary>
+        IEnumerator ShowNewKeepsake()
+        {
+            string who = newKeepsake; newKeepsake = "";
+            if (endingNote.Length > 0) { Toast(endingNote + "\nYour keepsake is on the shelf.", 4f); endingNote = ""; }
+            int view = -1;
+            for (int i = 0; i < hub.views.Count; i++) if (hub.views[i].name.ToLowerInvariant().Contains("cabinet")) view = i;
+            int slot = System.Array.IndexOf(KeepsakeWho, who);
+            if (view < 0 || slot < 0 || slot >= keepSlots.Count || keepSlots[slot] == null) yield break;
+            yield return Wait(0.4f);
+            hub.GoTo(view);
+            yield return Wait(0.9f);
+            var tr = keepSlots[slot].transform; var p = tr.position;
+            Tone(880f, 1320f, 0.3f, 0.06f);
+            for (float t = 0f; t < 0.7f; t += Time.unscaledDeltaTime)
+            {
+                tr.position = p + Vector3.up * Mathf.Sin(t / 0.7f * Mathf.PI) * 0.12f;
+                yield return null;
+            }
+            tr.position = p;
+            yield return Wait(1.6f);
+            if (hub != null && hub.CurrentView == view && hubPick == null) hub.GoTo(0);
+        }
+
+        /// <summary>A keepsake tapped on the cabinet: its card (save / share), then back.</summary>
+        IEnumerator OpenKeepsake(string who)
+        {
+            string[] k; if (!earned.TryGetValue(who, out k)) yield break;
+            var oldK = keepsake; string oldWho = visitorWho;
+            keepsake = k; visitorWho = who;
+            yield return DoKeepsake("BACK TO THE STORE");
+            keepsake = oldK; visitorWho = oldWho;
+        }
+
+        IEnumerator DoKeepsake(string doneLabel = "NEXT")
         {
             string title = keepsake[0].Length > 0 ? keepsake[0] : Caption.Plain(headline);
             string moral = keepsake.Length > 1 ? keepsake[1] : "";
@@ -713,7 +807,7 @@ namespace StoryInStock
             int act = 0;
             CardButton(body, "SAVE PHOTO", UIKit.Plum, Color.white, 90, 1500, 440, 160, delegate { act = 1; });
             CardButton(body, "SHARE TO LINE", LineGreen, Color.white, 550, 1500, 440, 160, delegate { act = 2; });
-            CardButton(body, "NEXT", Color.white, UIKit.Ink, 90, 1690, 900, 150, delegate { act = 3; });
+            CardButton(body, doneLabel, Color.white, UIKit.Ink, 90, 1690, 900, 150, delegate { act = 3; });
             Sting("moral");
             testPress = false;
             while (act != 3 && !testPress)
