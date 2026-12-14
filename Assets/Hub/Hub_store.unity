@@ -13206,7 +13206,7 @@ GameObject:
   - component: {fileID: 1182941736}
   - component: {fileID: 1182941735}
   m_Layer: 0
-  m_Name: Soldier
+  m_Name: Mr. Lin
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -13224,8 +13224,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 44c025f379c850d4597e1dfe662691ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoryInStock.HubCharacter
-  displayName: Soldier
-  storyLabel: 
+  displayName: Mr. Lin
+  storyLabel: lin
   bubbleText: ...
   repeatable: 0
   headHeight: 2.1534002
@@ -13234,12 +13234,15 @@ MonoBehaviour:
   swayDegrees: 1.1
   weightShift: 0.015
   idleLines:
-  - text: Just looking, thank you.
+  - text: Hm... these labels are so small.
+    clip: {fileID: 0}
+    seconds: 3.76
+  - text: Water, food, medicine...
     clip: {fileID: 0}
     seconds: 3.52
-  - text: It's quiet today.
+  - text: Young man, could you help an old soldier?
     clip: {fileID: 0}
-    seconds: 3.31
+    seconds: 4.0299997
   patience: 30
   enterFrom: 2.4
   exitTo: 3.2
@@ -13409,7 +13412,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 1.1, z: 0}
-  m_LocalScale: {x: 1.5780274, y: 2.2, z: 1}
+  m_LocalScale: {x: 1.1021484, y: 2.2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1487293455}
@@ -16420,7 +16423,7 @@ MonoBehaviour:
   bubbleText: ...
   repeatable: 0
   headHeight: 2.134
-  headOffset: 0.17594726
+  headOffset: 0
   breathe: 0.012
   swayDegrees: 1.1
   weightShift: 0.015
@@ -19118,6 +19121,7 @@ MonoBehaviour:
   - {fileID: 1439742603}
   - {fileID: 1182941735}
   picked: {fileID: 0}
+  storiesOnly: 0
 --- !u!4 &1736746014
 Transform:
   m_ObjectHideFlags: 0
@@ -21666,7 +21670,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 1.1, z: -0.01}
-  m_LocalScale: {x: 0.07101124, y: 0.07101124, z: 0.07101124}
+  m_LocalScale: {x: 0.049596682, y: 0.049596682, z: 0.049596682}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1487293455}

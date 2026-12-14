@@ -174,6 +174,8 @@ namespace StoryInStock
         }
 
         // ------------------------------------------------------------------ public api used by the game
+        static bool Vehicle(string key) { return key == "car" || key == "taxi"; }
+
         public static string ActorFor(string speakerCode)
         {
             switch (speakerCode)
@@ -185,6 +187,9 @@ namespace StoryInStock
                 case "B": return "friend";
                 case "A": return "austin";
                 case "J": return "jieying";
+                case "G": return "lin";
+                case "E": return "woman";
+                case "D": return "car";      // the driver: the camera turns to his car (when it is on stage)
                 default: return null;
             }
         }
@@ -206,9 +211,13 @@ namespace StoryInStock
         }
 
         /// <summary>Called for every spoken line: the speaker talks, the others dim, the camera drifts toward the speaker.</summary>
+        // a background layer named "..@open_snow" (an open mouth) flaps while that one talks: close-ups drawn as one picture
+        string bgTalker = ""; float bgMouthT; bool bgMouthOpen;
+
         public void Speak(string code, float seconds)
         {
             lastSpeaker = ActorFor(code);
+            bgTalker = lastSpeaker ?? ""; bgMouthT = 0f; bgMouthOpen = true;
             Actor sp = lastSpeaker != null ? Find(lastSpeaker) : null;
             foreach (var a in actors)
             {
@@ -226,6 +235,7 @@ namespace StoryInStock
 
         public void EndSpeak()
         {
+            bgTalker = "";
             foreach (var a in actors) { a.talking = false; a.tdim = 1f; RefreshLayers(a); }
         }
 
@@ -426,6 +436,8 @@ namespace StoryInStock
                 ri.texture = e.texture; ri.uvRect = Cover(e.texture, e.crop); ri.raycastTarget = false;
                 set.layers.Add(node); set.names.Add(e.layer.ToLowerInvariant());
                 set.depth.Add(list.Count > 1 ? i / (float)(list.Count - 1) : 0f);
+                // an open mouth sits exactly on the picture under it
+                if (e.layer.Contains("@open") && set.depth.Count > 1) { set.depth[set.depth.Count - 1] = set.depth[set.depth.Count - 2]; ri.enabled = false; }
             }
             return set;
         }
@@ -909,31 +921,32 @@ namespace StoryInStock
         void Update()
         {
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            time += dt;
+            time += dt;                                   // breathing, swaying, talking: always at their own pace
+            float sdt = dt * StoryGame.PlaySpeed;         // the story's moves (camera, light, fades, walking) keep up with 2x
 
             if (ctOn)
             {
-                ctT += dt / ctDur;
+                ctT += sdt / ctDur;
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ctT));
                 zoom = Mathf.Lerp(ctZ0, ctZ1, k); fx = Mathf.Lerp(ctX0, ctX1, k); fy = Mathf.Lerp(ctY0, ctY1, k);
                 if (ctT >= 1f) ctOn = false;
             }
-            ApplyCamera(dt);
+            ApplyCamera(sdt);
             UpdateCover(dt);
 
             if (ltOn)
             {
-                ltT += dt / ltDur;
+                ltT += sdt / ltDur;
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ltT));
                 lc = Color.Lerp(lc0, lc1, k); vigA = Mathf.Lerp(v0, v1, k);
                 if (ltT >= 1f) ltOn = false;
             }
             lightImg.color = lc;
             vigImg.color = new Color(0f, 0f, 0f, vigA);
-            if (flashA > 0f) flashA = Mathf.Max(0f, flashA - dt * flashRate);
+            if (flashA > 0f) flashA = Mathf.Max(0f, flashA - sdt * flashRate);
             flashImg.color = new Color(1f, 1f, 1f, flashA);
 
-            barH = Mathf.MoveTowards(barH, barTarget, dt * 260f);
+            barH = Mathf.MoveTowards(barH, barTarget, sdt * 260f);
             barTop.rectTransform.sizeDelta = new Vector2(0f, barH);
             barBot.rectTransform.sizeDelta = new Vector2(0f, barH);
 
@@ -941,7 +954,7 @@ namespace StoryInStock
             {
                 var s = bgSets[i];
                 if (s.fadeDur <= 0f) continue;
-                s.fadeT += dt;
+                s.fadeT += sdt;
                 s.Alpha(Mathf.Clamp01(s.fadeT / s.fadeDur));
                 if (s.fadeT >= s.fadeDur)
                 {
@@ -951,14 +964,25 @@ namespace StoryInStock
                 }
             }
 
+            if (bgTalker.Length > 0) { bgMouthT += dt; if (bgMouthT > 0.16f) { bgMouthT = 0f; bgMouthOpen = !bgMouthOpen; } }
+            foreach (var s in bgSets)
+                for (int i = 0; i < s.layers.Count; i++)
+                {
+                    int at = s.names[i].IndexOf("@open");
+                    if (at < 0) continue;
+                    string who = s.names[i].Length > at + 6 ? s.names[i].Substring(at + 6) : "";
+                    bool talk = bgTalker.Length > 0 && (who.Length == 0 || who == bgTalker) && bgMouthOpen;
+                    var img = s.layers[i].GetComponent<RawImage>(); if (img != null && img.enabled != talk) img.enabled = talk;
+                }
+
             for (int i = actors.Count - 1; i >= 0; i--)
             {
                 var a = actors[i];
-                a.x = Mathf.Lerp(a.x, a.tx, 1f - Mathf.Exp(-7f * dt));
-                a.lift = Mathf.Lerp(a.lift, a.tlift, 1f - Mathf.Exp(-6f * dt));
-                if (Mathf.Abs(a.hNow - a.hTarget) > 0.5f) { a.hNow = Mathf.Lerp(a.hNow, a.hTarget, 1f - Mathf.Exp(-5f * dt)); a.rt.sizeDelta = new Vector2(a.hNow * a.aspect, a.hNow); }
-                a.a = Mathf.MoveTowards(a.a, a.ta, dt * 2.2f);
-                a.dim = Mathf.Lerp(a.dim, a.tdim, 1f - Mathf.Exp(-8f * dt));
+                a.x = Mathf.Lerp(a.x, a.tx, 1f - Mathf.Exp(-7f * sdt));
+                a.lift = Mathf.Lerp(a.lift, a.tlift, 1f - Mathf.Exp(-6f * sdt));
+                if (Mathf.Abs(a.hNow - a.hTarget) > 0.5f) { a.hNow = Mathf.Lerp(a.hNow, a.hTarget, 1f - Mathf.Exp(-5f * sdt)); a.rt.sizeDelta = new Vector2(a.hNow * a.aspect, a.hNow); }
+                a.a = Mathf.MoveTowards(a.a, a.ta, sdt * 2.2f);
+                a.dim = Mathf.Lerp(a.dim, a.tdim, 1f - Mathf.Exp(-8f * sdt));
                 if (a.leaving && a.a <= 0.001f) { Destroy(a.rt.gameObject); actors.RemoveAt(i); continue; }
                 if (a.talking)
                 {
@@ -997,6 +1021,14 @@ namespace StoryInStock
                         sway += Mathf.Sin(time * 53f) * 0.7f;
                     }
                 }
+                if (Vehicle(a.key))
+                {
+                    // a car doesn't breathe or sway: it idles with a small engine shudder, and rocks a little while it drives
+                    float moving = Mathf.Clamp01(Mathf.Abs(a.x - a.tx) / 60f);
+                    breathe = 1f; sway = 0f; shift = 0f;
+                    bob = Mathf.Sin(time * 38f) * 0.8f + Mathf.Abs(Mathf.Sin(time * 9f)) * 5f * moving;
+                    a.talking = false;   // the driver talks from inside: no talking bounce
+                }
                 float lean = a.talking ? 1f + 0.012f * calm : 1f;
                 a.rt.anchoredPosition = new Vector2(a.x + shift, lib.footY + a.lift + bob + rock * 0.7f - (1f - a.a) * 30f);
                 a.rt.localEulerAngles = new Vector3(0f, 0f, sway + (a.talking ? Mathf.Sin(time * 3.1f) * 0.6f * calm : 0f));
@@ -1033,7 +1065,7 @@ namespace StoryInStock
                     float onScreen = world.anchoredPosition.y + local * zoom;         // after the camera
                     float feetFromTop = H * 0.5f - onScreen;
                     float handsTop = feetFromTop - HoldDepth;                         // the hands reach over its lower body
-                    handsTY = Mathf.Clamp((H - 410f) - handsTop, 0f, 700f);
+                    handsTY = Mathf.Clamp((H - 550f) - handsTop, 0f, 700f);   // 550: how far the hands picture reaches up the screen
                     break;
                 }
             }

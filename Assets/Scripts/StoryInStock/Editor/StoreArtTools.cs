@@ -140,7 +140,7 @@ namespace StoryInStock.EditorTools
             new[] { "Lady cat.PNG", "cathy", "Miss Cathy", "cat_part" },
             new[] { "Erhu grandpa.PNG", "chen", "Uncle Chen", "chen" },
             new[] { "Fisherman.PNG", "austin", "Austin", "austin_part" },
-            new[] { "Soldier.PNG", "soldier", "Soldier", "" },
+            new[] { "Soldier.PNG", "soldier", "Mr. Lin", "lin" },
         };
 
         // ================================================================ menu
@@ -656,7 +656,7 @@ namespace StoryInStock.EditorTools
                 new[] { "Do you have cat food?", "Where would the cat food be...", "I keep thinking about that cat outside." },
                 new[] { "Oh! Finally, some good discounts on my snacks...", "These buttons are so small...", "Young man, do you have a moment?" },
                 new[] { "G'day! Paper plates, paper plates...", "Lovely little shop, this." },
-                new[] { "Just looking, thank you.", "It's quiet today." },
+                new[] { "Hm... these labels are so small.", "Water, food, medicine...", "Young man, could you help an old soldier?" },
             };
             for (int i = 0; i < Customers.Length; i++)
             {

@@ -17,8 +17,9 @@ namespace StoryInStock
     {
         public readonly GameObject root;
         readonly StoryGame host;
-        readonly Text voice, typedTx, hintTx, noteTx, titleTx;
-        readonly GameObject note, keypad, optionsBox, callBtn;
+        readonly Text voice, typedTx, hintTx, noteTx, titleTx, targetTx;
+        readonly GameObject note, keypad, optionsBox, callBtn, phoneGo;
+        readonly bool drawn;   // the painted phone (Resources/Phone/phone_body and its keys)
         readonly RectTransform optionsRt;
         readonly List<GameObject> optionBtns = new List<GameObject>();
         string typed = "";
@@ -47,34 +48,76 @@ namespace StoryInStock
             noteTx.resizeTextForBestFit = true; noteTx.resizeTextMinSize = 26; noteTx.resizeTextMaxSize = 40; noteTx.verticalOverflow = VerticalWrapMode.Truncate;
             note = n.gameObject; note.SetActive(false);
 
-            var body = UIKit.Box("Body", rt, UIKit.Coal);
-            UIKit.Place(body.rectTransform, 40, 360, 1000, 1520);
-            var lcd = UIKit.Box("Screen", body.transform, UIKit.Cream);
-            UIKit.Place(lcd.rectTransform, 20, 20, 960, 400);
-            voice = UIKit.Label(lcd.transform, "Voice", "", 42, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
-            UIKit.Place(voice.rectTransform, 30, 16, 900, 230);
-            voice.resizeTextForBestFit = true; voice.resizeTextMinSize = 28; voice.resizeTextMaxSize = 42; voice.verticalOverflow = VerticalWrapMode.Truncate;
-            typedTx = UIKit.Label(lcd.transform, "Typed", "", 84, UIKit.Ink);
-            UIKit.Place(typedTx.rectTransform, 0, 250, 960, 100);
-            hintTx = UIKit.Label(lcd.transform, "Hint", "", 32, UIKit.Hex("8A7358"));
-            UIKit.Place(hintTx.rectTransform, 0, 346, 960, 48);
-
-            // menu options (big buttons)
-            optionsRt = UIKit.Node("Options", body.transform); UIKit.Place(optionsRt, 20, 450, 960, 1040);
-            optionsBox = optionsRt.gameObject;
-
-            // keypad
-            var kp = UIKit.Node("Keypad", body.transform); UIKit.Place(kp, 20, 440, 960, 1060);
-            keypad = kp.gameObject;
-            string[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "CALL" };
-            for (int i = 0; i < keys.Length; i++)
+            var bodyTex = Resources.Load<Texture2D>("Phone/phone_body");
+            drawn = bodyTex != null;
+            if (drawn)
             {
-                string k = keys[i];
-                Color bg = k == "CALL" ? UIKit.Leaf : k == "DEL" ? UIKit.Smoke : Color.white;
-                var b = UIKit.Btn(kp, "Key " + k, k, bg, k == "CALL" || k == "DEL" ? Color.white : UIKit.Ink, k.Length > 1 ? 48 : 80);
-                UIKit.Place(b.GetComponent<RectTransform>(), (i % 3) * 325, (i / 3) * 260, 300, 236);
-                b.onClick.AddListener(delegate { Key(k); });
-                if (k == "CALL") callBtn = b.gameObject;
+                // what the voice says / what to do, on a card above the phone; the numbers on the phone's own green screen
+                var card = UIKit.Box("Screen", rt, new Color(1f, 0.98f, 0.93f, 0.94f));
+                UIKit.Place(card.rectTransform, 40, 345, 1000, 360);
+                voice = UIKit.Label(card.transform, "Voice", "", 44, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
+                UIKit.Place(voice.rectTransform, 30, 14, 940, 270);
+                voice.resizeTextForBestFit = true; voice.resizeTextMinSize = 28; voice.resizeTextMaxSize = 44; voice.verticalOverflow = VerticalWrapMode.Truncate;
+                hintTx = UIKit.Label(card.transform, "Hint", "", 34, UIKit.Hex("8A7358"), FontStyle.Bold);
+                UIKit.Place(hintTx.rectTransform, 0, 290, 1000, 56);
+                float pw = 600f, ph = pw * bodyTex.height / bodyTex.width;
+                var phone = UIKit.Node("Phone", rt); UIKit.Place(phone, 540 - pw / 2, 1920 - ph - 30, pw, ph);
+                var pi = phone.gameObject.AddComponent<RawImage>(); pi.texture = bodyTex; pi.raycastTarget = false;
+                phoneGo = phone.gameObject;
+                targetTx = UIKit.Label(phone, "Target", "", 52, UIKit.Ink, FontStyle.Bold);
+                UIKit.Place(targetTx.rectTransform, 0.17f * pw, 0.262f * ph, 0.66f * pw, 0.07f * ph);
+                typedTx = UIKit.Label(phone, "Typed", "", 52, UIKit.Hex("7A1F1F"), FontStyle.Bold);
+                UIKit.Place(typedTx.rectTransform, 0.17f * pw, 0.387f * ph, 0.66f * pw, 0.07f * ph);
+                foreach (var t in new[] { targetTx, typedTx })
+                {
+                    Object.Destroy(t.GetComponent<ScaledText>());
+                    t.resizeTextForBestFit = true; t.resizeTextMinSize = 18; t.resizeTextMaxSize = 52; t.supportRichText = true;
+                }
+                var kp = UIKit.Node("Keypad", phone); UIKit.Stretch(kp);
+                keypad = kp.gameObject;
+                foreach (var k in new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "CALL" })
+                {
+                    string key = k; Image glow;
+                    var b = DialGame.DrawnKey(host, phone, key, out glow, kp);
+                    b.onClick.AddListener(delegate { Key(key); });
+                    if (key == "CALL") callBtn = b.gameObject;
+                }
+                // menu options (big buttons), in place of the phone
+                optionsRt = UIKit.Node("Options", rt); UIKit.Place(optionsRt, 60, 740, 960, 1100);
+                optionsBox = optionsRt.gameObject;
+            }
+            else
+            {
+                var body = UIKit.Box("Body", rt, UIKit.Coal);
+                UIKit.Place(body.rectTransform, 40, 360, 1000, 1520);
+                var lcd = UIKit.Box("Screen", body.transform, UIKit.Cream);
+                UIKit.Place(lcd.rectTransform, 20, 20, 960, 400);
+                voice = UIKit.Label(lcd.transform, "Voice", "", 42, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
+                UIKit.Place(voice.rectTransform, 30, 16, 900, 230);
+                voice.resizeTextForBestFit = true; voice.resizeTextMinSize = 28; voice.resizeTextMaxSize = 42; voice.verticalOverflow = VerticalWrapMode.Truncate;
+                typedTx = UIKit.Label(lcd.transform, "Typed", "", 84, UIKit.Ink);
+                UIKit.Place(typedTx.rectTransform, 0, 250, 960, 100);
+                hintTx = UIKit.Label(lcd.transform, "Hint", "", 32, UIKit.Hex("8A7358"));
+                UIKit.Place(hintTx.rectTransform, 0, 346, 960, 48);
+
+                // menu options (big buttons)
+                optionsRt = UIKit.Node("Options", body.transform); UIKit.Place(optionsRt, 20, 450, 960, 1040);
+                optionsBox = optionsRt.gameObject;
+
+                // keypad
+                var kp = UIKit.Node("Keypad", body.transform); UIKit.Place(kp, 20, 440, 960, 1060);
+                keypad = kp.gameObject;
+                string[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "CALL" };
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    string k = keys[i];
+                    Color bg = k == "CALL" ? UIKit.Leaf : k == "DEL" ? UIKit.Smoke : Color.white;
+                    var b = UIKit.Btn(kp, "Key " + k, k, bg, k == "CALL" || k == "DEL" ? Color.white : UIKit.Ink, k.Length > 1 ? 48 : 80);
+                    UIKit.Place(b.GetComponent<RectTransform>(), (i % 3) * 325, (i / 3) * 260, 300, 236);
+                    b.onClick.AddListener(delegate { Key(k); });
+                    if (k == "CALL") callBtn = b.gameObject;
+                }
+                phoneGo = body.gameObject;
             }
             root.SetActive(false);
         }
@@ -115,7 +158,8 @@ namespace StoryInStock
             root.SetActive(true);
             titleTx.text = "PHONE CALL";
             voice.text = "<i>Automated voice:</i>\n“" + prompt + "”";
-            typedTx.text = ""; hintTx.text = "";
+            typedTx.text = ""; hintTx.text = ""; Target("");
+            phoneGo.SetActive(true);
             ClearOptions();
             // "#2048" = type a number on the keypad
             if (options.Length == 1 && options[0].StartsWith("#"))
@@ -139,6 +183,7 @@ namespace StoryInStock
             }
             // tap the right option ("3 Transport*" - the star marks the right one)
             keypad.SetActive(false); optionsBox.SetActive(true);
+            if (drawn) phoneGo.SetActive(false);
             int right = 0;
             float h = Mathf.Min(220f, (1040f - 20f * (options.Length - 1)) / Mathf.Max(1, options.Length));
             for (int i = 0; i < options.Length; i++)
@@ -167,6 +212,7 @@ namespace StoryInStock
             host.Tone(660f, 990f, 0.15f, 0.06f); Motion.Buzz(200);
             yield return host.Wait(0.7f);
             ClearOptions();
+            phoneGo.SetActive(true);
         }
 
         /// <summary>
@@ -216,14 +262,16 @@ namespace StoryInStock
             root.SetActive(true);
             ClearOptions(); optionsBox.SetActive(false); keypad.SetActive(false); TestWant = number; TestRight = -1;
             voice.text = "Remember this number:";
-            typedTx.text = Spaced(number); hintTx.text = "";
+            phoneGo.SetActive(true);
+            if (drawn) { Target(Spaced(number)); typedTx.text = ""; } else typedTx.text = Spaced(number);
+            hintTx.text = "";
             host.Guide("memorize");
             for (float t = seconds; t > 0f; t -= host.Paused ? 0f : Time.unscaledDeltaTime)
             {
                 hintTx.text = "It hides in " + Mathf.CeilToInt(t) + "...";
                 yield return null;
             }
-            typedTx.text = "";
+            typedTx.text = ""; Target("");
             voice.text = "Now type it from memory.";
             hintTx.text = "Type the whole number, then press CALL";
             keypad.SetActive(true);
@@ -253,6 +301,7 @@ namespace StoryInStock
             for (int i = 0; i < number.Length; i++)
                 memory.Append(tries > 0 && (i < show || k != null && k[i]) || tries == 0 && i < 2 || i == number.Length - 1 && tries >= 2 ? number[i] : '_');
             voice.text = "What was the driver's number again?\n<size=60><b>" + Spaced(memory.ToString()) + "</b></size>";
+            phoneGo.SetActive(true); Target(Spaced(memory.ToString()));
             hintTx.text = "Type the whole number, then press CALL";
             yield return TypeNumber();
             Correct = typed == number;
@@ -268,5 +317,8 @@ namespace StoryInStock
         }
 
         public void Close() { root.SetActive(false); SetNote(""); }
+
+        /// <summary>The number under DIAL THIS NUMBER on the painted phone's screen.</summary>
+        void Target(string t) { if (targetTx != null) targetTx.text = t; }
     }
 }

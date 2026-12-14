@@ -61,8 +61,13 @@ namespace StoryInStock
             UIKit.Place(capText.rectTransform, 30, 8, 920, 124);
 
             // the painted phone (Resources/Phone/phone): its own screen and keys, with invisible buttons on the keys
-            phone = UIKit.Node("Phone", rt); UIKit.Place(phone, 540 - PhoneW / 2, 556, PhoneW, PhoneW * 1600f / 758f);
-            var pi = phone.gameObject.AddComponent<RawImage>(); pi.texture = Resources.Load<Texture2D>("Phone/phone"); pi.raycastTarget = false;
+            // the new phone: the body without keys (Resources/Phone/phone_body) and every key its own picture (key_1 ...)
+            var bodyTex = Resources.Load<Texture2D>("Phone/phone_body");
+            drawnKeys = bodyTex != null;
+            var phoneTex = drawnKeys ? bodyTex : Resources.Load<Texture2D>("Phone/phone");
+            float aspect = phoneTex != null ? phoneTex.height / (float)phoneTex.width : 1600f / 758f;
+            phone = UIKit.Node("Phone", rt); UIKit.Place(phone, 540 - PhoneW / 2, 556, PhoneW, PhoneW * aspect);
+            var pi = phone.gameObject.AddComponent<RawImage>(); pi.texture = phoneTex; pi.raycastTarget = false;
 
             // on the green screen: the number to dial under DIAL THIS NUMBER, the typed one under YOUR NUMBER
             targetText = UIKit.Label(phone, "Target", "", 62, UIKit.Ink);
@@ -76,6 +81,13 @@ namespace StoryInStock
             OnPhone(typedText.rectTransform, 0.12f, 0.385f, 0.76f, 0.075f);
             msgText = UIKit.Label(phone, "Msg", "", 26, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleCenter, true);
             OnPhone(msgText.rectTransform, 0.14f, 0.462f, 0.72f, 0.036f);
+            if (drawnKeys)
+                foreach (var t in new[] { targetText, typedText })   // a long number (02 2718 0000) shrinks to stay on the green screen
+                {
+                    var r = t.rectTransform; OnPhone(r, 0.17f, r == targetText.rectTransform ? 0.26f : 0.385f, 0.66f, 0.075f);
+                    Object.Destroy(t.GetComponent<ScaledText>());
+                    t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 28; t.resizeTextMaxSize = 62;
+                }
 
             var peek = UIKit.Btn(rt, "Peek", "SHOW NUMBER", UIKit.Plum, Color.white, 30);
             UIKit.Place(peek.GetComponent<RectTransform>(), 800, 315, 240, 66);
@@ -89,7 +101,7 @@ namespace StoryInStock
             AddKey("0", 0.5f, 0.935f);
             AddKey("CALL", 0.19f, 0.56f); AddKey("DEL", 0.79f, 0.56f);
             goImg = keyImgs["CALL"];
-            var callTag = UIKit.Label(phone, "CallTag", "CALL", 30, Color.white); OnPhone(callTag.rectTransform, 0.05f, 0.605f, 0.28f, 0.03f);
+            if (!drawnKeys) { var callTag = UIKit.Label(phone, "CallTag", "CALL", 30, Color.white); OnPhone(callTag.rectTransform, 0.05f, 0.605f, 0.28f, 0.03f); }
 
             // calling overlay (covers the phone)
             var ov = UIKit.Box("Calling", phone, new Color(0.14f, 0.14f, 0.14f, 0.97f));
@@ -104,11 +116,55 @@ namespace StoryInStock
             callResultImg = UIKit.Box("Result", ov.transform, UIKit.Alarm);
             UIKit.Place(callResultImg.rectTransform, 60, 780, 440, 96);
             callResult = UIKit.Label(callResultImg.transform, "T", "NO ANSWER", 44, Color.white); UIKit.Stretch(callResult.rectTransform);
+            if (drawnKeys)
+            {
+                // the painted phone is drawn at a slight tilt: a card a little bigger than it, so it reads as the call screen on top
+                float before = ov.rectTransform.sizeDelta.x;
+                OnPhone(ov.rectTransform, -0.03f, 0.03f, 1.06f, 0.97f);
+                float dx = (ov.rectTransform.sizeDelta.x - before) / 2f, dy = (ov.rectTransform.sizeDelta.y - 0.9f * phone.sizeDelta.y) / 2f;
+                foreach (RectTransform c in ov.transform) c.anchoredPosition += new Vector2(dx, -dy);
+            }
             calling.SetActive(false);
         }
 
         const float PhoneW = 640f;
         RectTransform phone;
+        bool drawnKeys;
+
+        /// <summary>Where each drawn key sits on the new phone body: x, y, width, height (fractions, from the top left).</summary>
+        public static readonly Dictionary<string, float[]> KeyLayout = new Dictionary<string, float[]>
+        {
+            { "1", new[] { 0.0526f, 0.6141f, 0.2693f, 0.0864f } }, { "2", new[] { 0.3604f, 0.6218f, 0.2745f, 0.0935f } }, { "3", new[] { 0.6724f, 0.6239f, 0.276f, 0.0858f } },
+            { "4", new[] { 0.0464f, 0.7068f, 0.2724f, 0.0864f } }, { "5", new[] { 0.3542f, 0.7223f, 0.2714f, 0.0803f } }, { "6", new[] { 0.6615f, 0.7149f, 0.2714f, 0.0853f } },
+            { "7", new[] { 0.0833f, 0.7999f, 0.2547f, 0.0842f } }, { "8", new[] { 0.374f, 0.8114f, 0.2568f, 0.0768f } }, { "9", new[] { 0.6573f, 0.7978f, 0.2833f, 0.0913f } },
+            { "0", new[] { 0.3812f, 0.8959f, 0.2557f, 0.0823f } }, { "CALL", new[] { 0.0589f, 0.4955f, 0.2724f, 0.12f } }, { "DEL", new[] { 0.6359f, 0.5064f, 0.3031f, 0.1189f } },
+        };
+
+        /// <summary>A drawn key on a phone picture (fractions of its size), with an invisible button over it that also shows the glow.
+        /// Pressing it pushes the key down a little. Used by the dial and the phone menus.</summary>
+        public static Button DrawnKey(MonoBehaviour host, RectTransform phone, string k, out Image glow, Transform parent = null)
+        {
+            var f = KeyLayout[k]; var size = phone.sizeDelta;   // phone: placed with a fixed size (not stretched)
+            var art = UIKit.Node("Key" + k, parent != null ? parent : phone);
+            UIKit.Place(art, f[0] * size.x, f[1] * size.y, f[2] * size.x, f[3] * size.y);
+            art.pivot = new Vector2(0.5f, 0.5f); art.anchoredPosition += new Vector2(art.sizeDelta.x * 0.5f, -art.sizeDelta.y * 0.5f);   // pressed in from its middle
+            var ai = art.gameObject.AddComponent<RawImage>(); ai.texture = Resources.Load<Texture2D>("Phone/key_" + k.ToLowerInvariant()); ai.raycastTarget = false;
+            var b = UIKit.Btn(art, "Press", "", Color.white, Color.white, 10);
+            var br = b.GetComponent<RectTransform>(); UIKit.Stretch(br); br.offsetMin = new Vector2(-6, -6); br.offsetMax = new Vector2(6, 6);
+            glow = b.GetComponent<Image>(); glow.sprite = UIKit.Round(); glow.color = new Color(1f, 1f, 1f, 0f);
+            b.onClick.AddListener(delegate { host.StartCoroutine(Press(art)); });
+            return b;
+        }
+
+        static IEnumerator Press(RectTransform r)
+        {
+            for (float t = 0f; t < 0.16f; t += Time.unscaledDeltaTime)
+            {
+                float k = 1f - Mathf.Sin(t / 0.16f * Mathf.PI) * 0.1f;
+                r.localScale = new Vector3(k, k, 1f); yield return null;
+            }
+            r.localScale = Vector3.one;
+        }
 
         /// <summary>Places r on the phone picture, in fractions of its width and height (from the top left).</summary>
         void OnPhone(RectTransform r, float x, float y, float w, float h)
@@ -120,6 +176,13 @@ namespace StoryInStock
         /// <summary>An invisible button over a painted key (centre in fractions of the picture), glowing when it is the one to press.</summary>
         void AddKey(string k, float cx, float cy)
         {
+            if (drawnKeys && KeyLayout.ContainsKey(k))
+            {
+                Image glow; var db = DrawnKey(host, phone, k, out glow);
+                keyImgs[k] = glow;
+                db.onClick.AddListener(delegate { OnKey(k); });
+                return;
+            }
             var b = UIKit.Btn(phone, "Key" + k, "", Color.white, Color.white, 10);
             var img = b.GetComponent<Image>(); img.sprite = UIKit.Round(); img.color = Clear;
             float w = k == "CALL" || k == "DEL" ? 0.3f : 0.27f, h = 0.075f;
@@ -133,6 +196,7 @@ namespace StoryInStock
         {
             var d = UIKit.Dot("Ring", parent, new Color(UIKit.Plum.r, UIKit.Plum.g, UIKit.Plum.b, 0.5f));
             UIKit.Place(d.rectTransform, 160, 300, 240, 240);
+            d.rectTransform.pivot = new Vector2(0.5f, 0.5f); d.rectTransform.anchoredPosition += new Vector2(120f, -120f);   // grows from the middle of the avatar
             d.raycastTarget = false;
             return d.rectTransform;
         }
@@ -186,7 +250,7 @@ namespace StoryInStock
             if (!hard && k[0] != number[typed.Length])
             {
                 SetMsg("Not that one. Press the glowing number.", true);
-                host.StartCoroutine(host.Shake(keyImgs[k].rectTransform));
+                host.StartCoroutine(host.Shake(drawnKeys ? (RectTransform)keyImgs[k].rectTransform.parent : keyImgs[k].rectTransform));
                 return;
             }
             typed += k;

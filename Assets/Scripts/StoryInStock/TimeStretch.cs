@@ -66,10 +66,19 @@ namespace StoryInStock
                 {
                     int lo = Mathf.Max(0, nominal - search), hi = Mathf.Min(len - n, nominal + search);
                     float bestC = float.NegativeInfinity;
-                    for (int s = lo; s <= hi; s++)
+                    // coarse first (every 2nd offset, every 4th sample), then the two neighbours: the same match for a quarter
+                    // of the work, so a line starts without a stutter on a phone
+                    for (int s = lo; s <= hi; s += 2)
                     {
                         float c = 0f;
-                        for (int i = 0; i < n; i += 2) c += mono[s + i] * mono[nat + i];
+                        for (int i = 0; i < n; i += 4) c += mono[s + i] * mono[nat + i];
+                        if (c > bestC) { bestC = c; best = s; }
+                    }
+                    int coarse = best;
+                    for (int s = Mathf.Max(lo, coarse - 1); s <= Mathf.Min(hi, coarse + 1); s += 2)
+                    {
+                        float c = 0f;
+                        for (int i = 0; i < n; i += 4) c += mono[s + i] * mono[nat + i];
                         if (c > bestC) { bestC = c; best = s; }
                     }
                 }

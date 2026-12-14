@@ -1,6 +1,6 @@
 // =====================================================================
 //  STORY IN STOCK  -  Chapter 1 script
-//  Speakers:  C Uncle Chen   P Player   J Jieying   B Best Friend   K Miss Cathy   L Cat Lady   N Snow (cat)   A Austin
+//  Speakers:  C Uncle Chen   P Player   J Jieying   B Best Friend   K Miss Cathy   L Cat Lady   N Snow (cat)   A Austin   G Mr. Lin   E Wife
 //             D Driver   U Bully   O Officer   S Boss   W Woman   R Restaurant Worker   M Man   X Unknown Woman   V Automated Voice
 //  "C: text" is a spoken line.  "(text)" is a stage direction.  "@command" runs an action.
 //  Commands:  @scene color Heading|TITLE   @char key   @badge TEXT   @button TEXT
@@ -10,6 +10,8 @@
 //             @label name   @goto name   @task done N|add text   @end N text
 //             @dial easy|hard NUMBER 3,4  ...  @enddial
 //             @walk easy|hard (take Snow home: walk on the spot, turn at the corners)
+//             @map easy|medium|hard | Stop | Stop=note on arrival ...   the search on a REAL map (GPS + steps); @map next = on to the next stop
+//             @find Title | item, item   find the things on a list on the shelves      @gesture circle = move the phone round in a circle
 //             @fish easy|medium (fishing)   @chop 60 (cutting the fish, seconds)
 //             @phonenote text (the note next to the phone, empty = hide)   @ivr Voice prompt | 1 Sales | 2 Transport* (* = right)   @ivr Prompt | #2048 (type it)
 //             @memorize NUMBER | seconds   (show the number, hide it, the player types it back: a memory exercise)
@@ -107,7 +109,7 @@ P: I think it's time I open the door.
 // The store screen: the player looks around (drag, or the < > arrows), restocks on the left and taps a
 // customer's bubble. That customer's story plays from its @label (set on the person in the Hub_store scene):
 // the cinematic, a choice, the mini game, the end of the story, then @hub brings the player back here.
-// Customers: Uncle Chen = chen, Miss Cathy = cat_part, Austin = austin_part.
+// Customers: Uncle Chen = chen, Miss Cathy = cat_part, Austin = austin_part, Mr. Lin = lin.
 // Each time you talk to someone again, their next story plays: chen -> chen2 -> chen3, austin_part -> austin_part2.
 @label store
 @hub store
@@ -330,14 +332,16 @@ P: I'm about to close the shop, though.
 (He notices something around the cat's neck.)
 P: Hm, a tag?
 @button CHECK THE COLLAR
-@hands up
-@cam chest snow 1.2
+// the close-up of the player's hand on Snow's collar (Stage/Backgrounds/collar; the cat's mouth opens when she meows)
+@trans blink
+@shot collar | none | day | wide 0
 (The player gently turns the collar tag around.)
-@hands down
 P: Let's see... Your name is... Snow.
 P: Snow, huh?
 N: Meow.
 P: Suits you.
+@trans blink
+@shot counter | snow:left:0.28:up130:lie:noflip | dusk | level snow 0
 (The player reads the address on the back.)
 P: And you live... actually, that's not too far from here.
 P: Alright, Snow. I guess I'm taking you home.
@@ -360,7 +364,7 @@ P: Very helpful.
 @scene blue Chapter 1|TAKING SNOW HOME
 (The player follows the longer, easier route while checking the map along the way.)
 P: Okay... straight ahead.
-@walk easy
+@map easy | Miss Cathy's house
 @scene blue Chapter 1|TAKING SNOW HOME
 @shot store | snow:right:0.22 | dusk | wide 0
 P: Then we turn here... And one more turn...
@@ -401,7 +405,8 @@ T: Sometimes the one who needs saving... is the one *doing* the saving.
 @label cat_hard
 @scene blue Chapter 1|TAKING SNOW HOME
 (The player takes the faster route.)
-@walk hard
+@map hard | Park=Snow stops to play in the park for a while. | Miss Cathy's house
+@map next
 @scene blue Chapter 1|TAKING SNOW HOME
 @shot store | snow:center:0.22 | dusk | wide 0
 @cam level snow 1.5
@@ -1034,8 +1039,12 @@ C: If you can't get through, don't worry about it. An ordinary taxi will be just
 @round answered 3
 @enddial
 @scene salmon Chapter 2|A RIDE HOME
-@shot store | chen:center:default | day | torso chen
+@shot store | chen:left:wait2 | day | wide 0
 (A few moments later, the taxi arrives.)
+@cast chen:left:default taxi:right:0.55:front
+@cam medium 1.5
+@pose taxi default
+@cam torso chen 1
 C: Ah... there it is. Thank you once again.
 P: It's nothing.
 (As the player turns away, Uncle Chen gently grabs their hand.)
@@ -1050,6 +1059,7 @@ P: Huh?
 @bars on
 @music erhu 0.4
 T: The taxi was waiting. But the old man wasn't *done* yet.
+@pose chen givemoney
 @cam hands chen
 @gesture take | Reach out your hand... | TAKE IT
 @hands hold
@@ -1086,16 +1096,24 @@ C: ...
 P: For a moment, I remembered them again. That's enough for me.
 @trans white
 @cam torso chen
+@pose chen lookmoney
 (Uncle Chen looks at the money in his hand, then at the player.)
 C: ...
+@pose chen change
 (He seems like he wants to say something, but stops himself. After a moment, he slowly nods.)
+@pose chen isee
 C: I see... Then I won't force you.
 @trans dip
 @cam wide 0
+@pose chen default
+@cast chen:left taxi:right:0.55
 (He puts the money away and turns toward the taxi.)
 C: Take care of yourself, young man.
 P: You too, Uncle Chen.
 (Uncle Chen nods and gets into the car.)
+@exit chen
+@pose taxi go
+@cast taxi:1500:0.55:go
 [TAXI DRIVES AWAY]
 @sting moral
 T: He offered *money*. You gave him back something better.
@@ -1137,6 +1155,7 @@ C: You're much better with these things than I am.
 @trans wipe
 @cam wide 0
 [A SHORT WHILE LATER]
+@cast chen:left:wait2 car:right:0.55:front
 (A dark car pulls up nearby.)
 P: That's... your ride?
 C: Looks like it.
@@ -1146,10 +1165,11 @@ C: Looks like it.
 @episode 4
 @headline A *private driver* for a poor old man?
 @scene salmon Chapter 2|A RIDE HOME
-@shot store | chen:center:default | day | wide 0
+@shot store | chen:left:default car:right:0.55 | day | wide 0
 @bars on
 @music erhu 0.4
 T: A dark car stopped for the old man who couldn't pay for his *snacks*.
+@pose car open
 (The driver steps out and opens the rear door.)
 @cam torso chen
 D: Sir.
@@ -1158,6 +1178,7 @@ D: Sir.
 @cam torso chen
 C: Thank you once again, young man.
 P: It's nothing.
+@pose chen givemoney
 @cam hands chen 0.8
 @hands hold
 (Just as before, Uncle Chen gently grabs the player's hand. He presses an NT$1,000 bill into the player's palm.)
@@ -1195,17 +1216,24 @@ P: But your erhu brought some of those memories back. Even if it was only for a 
 @cam torso chen
 (The player gives a small smile.)
 C: ...
+@pose chen lookmoney
 (Uncle Chen looks at the bill in his hand. For once, he doesn't immediately argue.)
 C: Memories, huh... Some things really are worth more than money.
+@pose chen change
 (He finally puts the bill away.)
 C: Alright. This time... I'll accept your answer.
 P: Thanks.
 C: Take care, young man.
 P: You too.
+@pose chen default
+@cam wide 1
 (The driver opens the door for him. Uncle Chen gets inside.)
+@exit chen
+@pose car inside
 [CAR DOOR CLOSES]
 @trans dip
-@cam face chen
+// inside the car: Uncle Chen in the back seat, the street going by
+@shot street | chen:center:default | day | face chen 0
 D: Sir... That young man is rather strange.
 (Uncle Chen looks out the window at the player. Then he quietly chuckles.)
 C: He certainly is.
@@ -1216,6 +1244,9 @@ C: It's been a long time since I've met someone who could refuse money that easi
 (A small smile appears on his face.)
 @cam eyes chen
 C: Interesting young man...
+@shot store | car:right:0.55:default | day | wide 0
+@pose car go
+@cast car:1500:0.55:go
 [CAR DRIVES AWAY]
 @sting twist
 T: A *private driver*. A company called *Chen Group*.
@@ -1589,6 +1620,659 @@ T: It's what you *choose to do* for others that matters.
 @keepsake The old man nobody knew | Having money doesn't make someone a good person. It's what you *choose to do* for others. | Do one kind thing for a stranger today.
 @end 3 Jieying came, and Uncle Chen's secret came out. You kept a piece of the erhu, and a memory came back.
 
+// ---------------------------------------------------------------- CHAPTER 2 - MISS CATHY (Snow is missing)
+// The search is played on a REAL map (@map, MapGame.cs): the player's own streets around the phone, and their
+// steps (or GPS, when they really walk) bring them to each stop. No GPS or internet: a drawn map, counted in steps.
+// B = Best Friend (only heard), D = the driver in the dark car.
+@label cat_part2
+@episode 3
+@scene salmon Chapter 2|THE CAT LADY
+@headline Her cat *hasn't come home*. And she's too proud to ask for help.
+@question Have you ever lost something you loved? Who helped you look?
+@music erhu 0.3
+@ambience ambience 0.3
+@shot counter | cathy:left:alone | day | wide 0
+@fx off
+@bars on
+@sting hook
+T: The cat lady came back. But this time, she *wasn't buying* anything.
+(The player is chatting with his best friend behind the counter.)
+(Nearby, Miss Cathy has been wandering around the shop for a while. She looks like she wants to say something, but keeps hesitating.)
+@cam torso cathy 1.5
+P: Miss Cathy? Do you need something?
+K: ...No. Not really.
+(She pauses.)
+K: I was just wondering... have you seen my cat around here?
+P: Snow?
+K: Yes. She seems to like coming here lately.
+@light sad 1.5
+(Her expression becomes uneasy.)
+@cam face cathy
+K: She hasn't come home since yesterday.
+@cam shake 0.3
+P: Snow's missing?!
+P: I'm sorry... I haven't seen her recently.
+K: I see... Sorry for wasting your time.
+@cast cathy:farleft:alone:flip
+@cam wide 1
+(She looks away and turns to leave.)
+P: Wait! Let me help you find her.
+@cast cathy:left:saw:noflip
+@cam torso cathy
+K: Huh?
+K: What about your shop?
+@cam panright 0.8
+(The player turns toward his best friend.)
+P: Can you watch the shop for me while I'm gone?
+(He sighs.)
+B: ...Alright. Leave it to me.
+P: Thanks.
+@light day 1
+@pose cathy alone
+@cam torso cathy 0.8
+(The player turns back to Miss Cathy.)
+P: Let's go find Snow.
+(Where should they look first?)
+@choice AROUND THE AREA (EASY)=cat2_easy | THE PARK (MEDIUM)=cat2_medium | THE RIVERSIDE (HARD)=cat2_hard
+
+// ----- EASY: around the area (Uncle Chen, then keep searching)
+@label cat2_easy
+@scene blue Chapter 2|AROUND THE AREA
+P: Let's start close to the shop. She can't have gone far.
+@map easy | Uncle Chen=Somewhere nearby, an erhu begins to play... | Keep searching=The sun is going down. One more look around.
+@scene blue Chapter 2|AROUND THE AREA
+@shot street | cathy:left:alone | dusk | wide 0
+(After searching for a while, there is still no sign of her.)
+P: We've been walking for quite a while... where did you go, Snow?
+@cam torso cathy
+K: Snow!
+K: Snow! Can you hear Mommy?!
+@cam wide 1
+(The player quietly clenches his fist.)
+@hands up
+P: Snow!
+@hands down
+(Then, somewhere nearby...)
+@music erhu 0.6
+(A familiar erhu melody begins to play.)
+P: ...That song.
+@button FOLLOW THE MUSIC
+@trans wipe
+@shot street | cathy:left:alone chen:right:erhu | dusk | wide 0
+(The player and Miss Cathy follow the melody. Uncle Chen is sitting nearby, calmly playing his erhu.)
+@music erhu 0.3
+@cam torso chen
+(He notices them approaching.)
+@pose chen default
+C: Young man?
+P: Uncle Chen! Quick question. Have you seen a cat around here?
+@cam torso cathy
+K: She's small... white and fluffy.
+(Her voice begins to shake.)
+K: And she's probably terrified by now...
+@cam torso chen
+(Uncle Chen thinks for a moment.)
+C: An orange cat...
+C: Yes. I believe I saw her this morning.
+@pose cathy saw
+@cam face cathy
+K: You did?!
+@pose cathy alone
+@cam torso chen
+C: Near the east side of town. She stopped beside me for a while and listened to my music.
+@pose chen smile
+(He smiles.)
+C: Quite an adorable little thing.
+@cam torso cathy
+K: The east side...? That's so far from home.
+@light sad 1.5
+(Her expression falls.)
+K: Snow... where did you go...?
+@pose chen default
+@cam torso chen
+C: Don't worry. I'll give you two a hand.
+@cam torso cathy
+K: You? But how are you supposed to find one little cat in an entire town?
+K: We've already been searching all day...
+@cam wide 1
+P: Miss Cathy, don't give up yet.
+(She looks at him.)
+P: We're all trying to help now, and Uncle Chen gave us our first real clue.
+@light dusk 1.5
+(Miss Cathy looks at Uncle Chen, then lowers her head slightly.)
+K: ...Thank you.
+@cam torso chen
+C: Trust me, ma'am.
+@pose chen call
+(He takes out his phone.)
+@pose chen smile
+(He smiles confidently.)
+C: Your cat will be home before you know it.
+@cam wide 1
+(The player and Miss Cathy wave goodbye.)
+@hands give
+@hands down
+@exit cathy
+@pose chen call
+@cam pushin chen 4
+(Behind them, Uncle Chen is already making a phone call.)
+@tbc cat2_easy_b | Who is Uncle Chen *calling*?
+
+@label cat2_easy_b
+@episode 4
+@headline Snow is still missing. And the sun is *going down*.
+@scene blue Chapter 2|AROUND THE AREA
+@shot street | cathy:left:alone | dusk | wide 0
+@bars on
+@music erhu 0.3
+T: An old man made a phone call. And the search *went on*.
+@cam torso cathy
+P: Let's search around here until it gets dark. If we still can't find her, we'll go to the police station and ask for help.
+(Miss Cathy quietly nods.)
+@map next
+@trans dip
+@scene salmon Chapter 2|THE NEXT MORNING
+@shot counter | none | day | wide 0
+@fx dust
+(THE NEXT MORNING. The player opens the shop as usual.)
+@sfx bell
+@cast cathy:left:default
+(The door opens. Miss Cathy walks in.)
+@cam torso cathy
+K: Two cans of cat food.
+P: Morning, Miss Cathy.
+K: And...
+(She hesitates.)
+K: Thanks for yesterday.
+P: Hm?
+K: Early this morning, some man in a suit knocked on my door.
+P: A man in a suit?
+@cam face cathy
+K: He was holding Snow.
+@cam shake 0.3
+P: What?!
+K: Apparently he found my address from the tag on her collar.
+P: That's great! I'm really glad she's safe.
+@cam torso cathy
+(The player suddenly remembers.)
+P: I should tell Uncle Chen too. He might still be out looking for her.
+K: ...Was that old man really helping us?
+P: I'm pretty sure he was.
+K: Hm... Anyway. Two cans of cat food.
+P: Right.
+@gesture give | Push the phone *forward* to hand over the cat food. | GIVE IT
+(The player hands them over.)
+P: Thanks for shopping with us.
+K: Mm.
+@exit cathy
+(She leaves. The player watches her for a moment.)
+@sfx bell
+@cam pushin 4
+P: ...A man in a suit, huh?
+@sting twist
+T: A phone call from an old street musician. A *man in a suit* at her door.
+T: Who is Uncle Chen, *really*?
+@keepsake Snow | When you can't do it alone, *let others help*. | Ask a neighbour for help with something today.
+@end 1 You searched the streets with Miss Cathy, and Uncle Chen made a call. A man in a suit brought Snow home.
+
+// ----- MEDIUM: the park (tall grass, the pond, the playground)
+@label cat2_medium
+@scene blue Chapter 2|THE PARK
+@shot street | cathy:left:alone | day | wide 0
+(The player stops outside a familiar community park.)
+P: I think she might be here.
+@cam torso cathy
+K: A community park?
+(She looks around skeptically.)
+K: Are you sure?
+P: Um... Honestly? Not really.
+K: ...
+P: Let's look first. You can complain about my idea later.
+K: Fine.
+@map medium | Tall grass=Nothing in the tall grass. | Pond=No sign of her by the pond. | Playground
+@map next
+@scene blue Chapter 2|THE PARK
+@shot street | cathy:left:alone | day | wide 0
+(They check around the bushes, trees, benches, and walking paths.)
+@cam torso cathy
+K: Snow! Mommy's here!
+@hands up
+P: Snow!
+@hands down
+(No response.)
+P: There's nobody around to ask either.
+@light sad 1.5
+K: ...
+(Her confidence begins to fade.)
+P: Let's finish checking the whole area before we move somewhere else.
+K: There's no point.
+P: Huh?
+@cam face cathy
+K: You keep looking here. I'll search somewhere else.
+P: Miss Cathy...
+@exit cathy
+@cam wide 1
+(She walks away.)
+@tbc cat2_medium_b | Alone in the park... and *something white* in the playground.
+
+@label cat2_medium_b
+@episode 4
+@headline Alone in the park. And something *white* in the playground.
+@scene blue Chapter 2|THE PARK
+@shot street | none | day | wide 0
+@bars on
+@music erhu 0.3
+T: She walked away. He kept *looking*.
+@map next
+@scene blue Chapter 2|THE PARK
+@shot street | snow:center:0.22:lie | day | wide 0
+(The player checks around the playground equipment.)
+@cam level snow 2
+(Inside a small tunnel, something white catches his eye.)
+P: Wait...
+(He crouches down. A fluffy white ball is curled up inside, completely asleep.)
+P: ...Snow?
+@pose snow default
+(The cat slowly opens her eyes. She yawns, stretches, and turns toward him.)
+N: Meow...
+P: Snow!
+@cam wide 1
+P: Miss Cathy! I foun--
+@cast snow:center:0.22 cathy:left:run
+(Before he can finish, Miss Cathy rushes past him.)
+@cam shake
+P: Whoa--!
+(She nearly knocks him over as she kneels down and scoops Snow into her arms.)
+@exit snow
+@pose cathy default
+@cam torso cathy
+K: Snow!
+(She hugs the cat tightly.)
+K: You stupid little thing... do you know how worried I was?!
+N: Meow...
+K: I'm never letting you out of my sight again.
+@cam face cathy
+(She remains kneeling on the ground, her face buried against Snow's fur.)
+K: ...
+K: Thank you.
+@light warm 2
+(The player pauses. For once, there is no sarcasm in her voice. No impatience. Just a genuine thank you.)
+(He smiles.)
+P: No problem. I'm just glad she's safe.
+@cam torso cathy
+(Snow looks toward the player from Miss Cathy's arms.)
+N: Meow.
+P: Yeah, yeah. Try not to run away again, okay?
+@sting moral
+T: She walked away from the search. He *kept going*.
+T: Sometimes the best help is simply *not giving up*.
+@keepsake Snow | Sometimes the best help is simply *not giving up*. | Take a walk in a park near you today.
+@end 2 You kept searching the park on your own, and found Snow asleep in the playground.
+
+// ----- HARD: the riverside (the park, the river where she walks Snow, keep searching)
+@label cat2_hard
+@scene blue Chapter 2|THE RIVERSIDE
+P: She takes Snow for walks, doesn't she? Let's try the places they go together.
+@map hard | Park=I don't think she's here. Let's move on. | Riverside=Miss Cathy used to walk Snow along the river every evening. | Keep searching
+@map next
+@scene blue Chapter 2|THE RIVERSIDE
+@shot street | cathy:left:alone | dusk | wide 0
+(The player and Miss Cathy have been walking for hours.)
+(They check every street, alley, park, and path where Miss Cathy normally takes Snow.)
+(Nothing. No footprints. No fur. Not a single clue.)
+(Eventually, Miss Cathy stops walking.)
+@cam torso cathy
+K: ...
+P: Miss Cathy?
+K: We've searched everywhere. We've walked this far...
+@light sad 2
+(Her voice begins to shake.)
+K: We should've found something by now. So why...?
+P: Maybe we should rest for a little while. Or we could ask the police to help us search.
+K: There's no point.
+P: Don't say that.
+@cam face cathy
+K: It's my fault.
+P: What?
+K: I should've watched her more carefully. I should've noticed sooner.
+(She clenches her hands.)
+K: I searched everywhere... So what was all of this even for?
+P: Miss Cathy... please, hold on. We'll figure something out.
+@cam eyes cathy
+(Miss Cathy looks at him, her eyes wavering.)
+K: Have you ever...
+(She pauses.)
+K: Have you ever tried your hardest...
+K: ...and still not gotten the result you hoped for?
+P: ...
+@trans blink
+@shot memory | woman:center:default | memory | wide 0
+@cam pushin 4
+(For a moment, the player remembers someone. Someone he once loved.)
+@trans blink
+@shot street | cathy:left:alone | sad | torso cathy 0
+P: Yeah.
+(He looks down.)
+P: I have.
+(Miss Cathy looks at him.)
+P: I think...
+P: We're responsible for the effort we put in, not the outcome we receive.
+P: All we can do is give something our best... and accept that some things are beyond our control.
+(Miss Cathy stays silent.)
+P: But we're not at that point yet. Snow is still out there.
+P: So let's not give up while there's still something we can do.
+K: ...
+@cam face cathy
+(Her expression suddenly hardens.)
+K: Easy for you to say.
+P: ...
+K: She's not your cat. What if it were someone you loved?
+K: Would you still stand there and say the same thing?
+P: ...
+(Miss Cathy immediately realizes what she said.)
+K: I...
+(She sighs.)
+K: I'm sorry.
+P: It's okay.
+K: Let's split up. We'll cover more ground that way.
+@exit cathy
+@cam wide 1
+(Before the player can respond, she quickly walks in the opposite direction.)
+P: Miss Cathy...
+(He watches her leave.)
+P: ...Snow.
+(He takes a breath.)
+P: I'm not done yet either. I've still got a job to finish.
+@map next
+@trans dip
+@scene blue Chapter 2|SOMEONE HAS BEEN LISTENING
+@shot street | car:right:0.55:default | night | wide 0
+@music stop
+(Neither the player nor Miss Cathy notices the black van parked nearby.)
+@cam pushin car 4
+(Inside, someone has heard the entire conversation. The driver's phone lights up.)
+@badge PHONE CALL
+D: Sir.
+D: There's something I think you should hear about.
+@badge none
+@tbc cat2_hard_b | Someone *was listening*. Who did the driver call?
+
+@label cat2_hard_b
+@episode 4
+@headline The morning after. Miss Cathy has something to *say*.
+@scene salmon Chapter 2|THE NEXT MORNING
+@shot counter | none | day | wide 0
+@bars on
+@music erhu 0.3
+@fx dust
+T: The next morning, the shop opened *as usual*.
+@sfx bell
+@cast cathy:left:alone
+(The door opens. Miss Cathy quietly walks inside.)
+@cam torso cathy
+K: Um... Two cans of cat food.
+(The player immediately looks up.)
+P: Miss Cathy! Did you find Snow?
+K: ...Yes.
+@cam shake 0.3
+P: Really?!
+K: Early this morning, a man in a suit came to my house. He was holding Snow.
+P: A man in a suit?
+K: He said he found the address on her collar.
+P: I'm really glad she's okay.
+(He smiles.)
+P: You did everything you could yesterday.
+@cam face cathy
+(Miss Cathy looks away.)
+K: ...
+(Her next words are so quiet the player can barely hear them.)
+K: ...Sorry.
+P: Pardon?
+(Miss Cathy quickly places the money on the counter.)
+K: Nothing... Here's the money.
+@gesture give | Push the phone *forward* to hand her the cat food. | GIVE IT
+(She takes the cat food. Before leaving, she stops for a moment.)
+K: ...Thank you.
+@exit cathy
+(She walks out. The player watches the door close behind her.)
+@sfx bell
+P: ...
+@light warm 2
+(Then he smiles slightly.)
+@sting moral
+T: She said sorry. Then she said *thank you*.
+T: We're responsible for the *effort* we put in, not the outcome we receive.
+@keepsake Snow | We're responsible for the *effort*, not the outcome. | Tell someone you're proud of how hard they tried.
+@end 3 You searched until dark and wouldn't give up. Someone was listening, and Snow came home.
+
+// ---------------------------------------------------------------- CHAPTER 1 - MR. LIN (the old soldier)
+// G = Mr. Lin, E = the player's wife (in his memory: the "woman" picture). @find = find his supplies on the shelves.
+@label lin
+@episode 1
+@scene salmon Chapter 1|THE OLD SOLDIER
+@headline An old soldier couldn't read the labels. His list had *one more thing* on it.
+@question Who used to look after you in small ways? What did they do?
+@music erhu 0.3
+@ambience ambience 0.3
+@shot shelves | lin:center | day | wide 0
+@fx dust
+@bars on
+@sting hook
+T: Sometimes love stays with us through the *smallest things* people used to do for us.
+(One afternoon, an elderly man in an old military jacket enters the shop.)
+@cam torso lin 2
+(His left sleeve is neatly folded at the shoulder. He slowly moves between the shelves, bringing each label close to his eyes.)
+@cam face lin 1.5
+(After picking up the same can twice, he sighs.)
+P: Sir... do you need some help?
+G: Hm?
+G: I thought I could manage. Apparently my eyes disagree.
+(He looks at the can.)
+@cam torso lin
+(He pulls a folded shopping list from his pocket.)
+G: I'm preparing for a trip. Would you mind helping me find these?
+P: Sure.
+G: Thank you.
+@select lin_easy | lin_hard | Find his\nsupplies\n(easier) | Check every word\non his old list\n(harder)
+
+@label lin_easy
+@scene salmon Chapter 1|THE OLD SOLDIER
+@find Mr. Lin's list | Water, Food, Medicine, Crackers
+@scene salmon Chapter 1|THE OLD SOLDIER
+@shot counter | lin:center | day | torso lin 0
+(Food, bottled water, medicine, and a few other supplies sit on the counter.)
+P: That should be everything.
+G: Good.
+(Mr. Lin opens his bag with one hand, but struggles to hold it open while packing.)
+@hands up
+@hold on | Hold the bag *open* for Mr. Lin. Keep the phone steady.
+(The player quietly holds it for him. Mr. Lin pauses.)
+P: Go ahead.
+G: ...Thank you.
+(He begins putting the items inside.)
+P: Going somewhere far?
+G: Back to my hometown.
+P: You haven't been there for a while?
+G: Almost two years. My wife probably thinks the same thing.
+P: She's waiting for you?
+@cam face lin
+(Mr. Lin gives a small smile.)
+G: Meizhen.
+G: Knowing her, the first thing she'll do is complain that I took too long.
+@hold off
+@hands down
+(Mr. Lin reaches for the last packet of crackers. The sound of the bag zipper suddenly feels familiar.)
+@cam pushin lin 4
+P: ...
+@trans blink
+@scene blue Player flashback|CHAPTER 1
+@shot memory | woman:center:default | memory | wide 0
+@music erhu 0.5
+(The player is younger, hurriedly putting on his shoes while checking the time.)
+E: Wait.
+@cam torso woman
+(His wife walks over carrying his bag.)
+P: I'm already late.
+E: I know.
+(She opens the side pocket and pushes a wrapped snack inside.)
+P: I'm not hungry.
+E: You will be later.
+(She zips the pocket before he can remove it.)
+P: ...
+@cam face woman
+E: Message me when you get there.
+P: I will.
+E: You said that last time.
+(She hands him the bag.)
+@gesture take | Reach out and *grab the bag*. | GRAB THE BAG
+@hands hold
+@trans blink
+(The memory fades with the player grabbing the bag.)
+@scene salmon Chapter 1|THE OLD SOLDIER
+@shot counter | lin:center | day | torso lin 0
+@music erhu 0.3
+(The player realizes he is still holding Mr. Lin's bag.)
+G: Young man?
+@hands down
+P: Sorry.
+(The player notices the crackers still on the counter.)
+P: You should take these too.
+G: I think I have enough.
+P: Just in case.
+@cam face lin
+(Mr. Lin looks at him for a second.)
+G: Alright.
+@gesture give | Push the phone *forward* to put the crackers in his bag. | PUT THEM IN
+(The player places them inside.)
+@light warm 2
+T: He couldn't remember the whole day anymore.
+T: But he remembered *that feeling*. Someone making sure he had enough before he left.
+@cam torso lin
+G: Thank you for your help.
+P: Take care, Mr. Lin.
+G: I will.
+@exit lin
+(Mr. Lin leaves with his bag.)
+@sfx bell
+@sting moral
+T: Sometimes love stays with us through the *smallest things* people used to do for us.
+@keepsake The extra crackers | Love stays in the *smallest things* people do for us. | Pack a little snack for someone you love.
+@end 1 You helped Mr. Lin pack, and slipped in the crackers. Someone used to do that for you, too.
+
+@label lin_hard
+@scene salmon Chapter 1|THE OLD SOLDIER
+@find Mr. Lin's old list | Water, Food, Medicine, Crackers, Tea
+@scene salmon Chapter 1|THE OLD SOLDIER
+@shot counter | lin:center | day | torso lin 0
+(The player checks every item against the old list.)
+P: Water... food... medicine...
+(He stops.)
+P: And tea?
+G: Tea?
+P: It's written here.
+@cam face lin
+(Mr. Lin brings the paper closer to his eyes. His expression softens.)
+G: Ah.
+P: What?
+G: That's not my handwriting.
+P: Your wife's?
+G: Yes.
+(He runs his thumb across the faded writing.)
+G: I didn't realize I still had this list. My wife wrote it before I left.
+@cam torso lin
+(The player places a box of tea beside the other supplies.)
+G: She always packed too much. Food, medicine, extra socks... then she'd complain that my bag was too heavy.
+P: Sounds like she worried about you.
+G: Constantly.
+@tbc lin_hard_b | A list in his wife's handwriting... and *a memory of your own*.
+
+@label lin_hard_b
+@episode 2
+@headline A list in his wife's handwriting. And a memory of *your own*.
+@scene salmon Chapter 1|THE OLD SOLDIER
+@shot counter | lin:center | day | torso lin 0
+@bars on
+@music erhu 0.3
+T: Tea, written in someone else's hand. *She* had packed for him.
+@gesture circle | Move the phone round in a *circle* to pack Mr. Lin's bag neatly. | PACK THE BAG
+G: Medicine in the side pocket, please.
+P: Here?
+G: That's right.
+(The player puts it inside and closes the zipper. The sound immediately brings something back.)
+@cam pushin lin 3
+@trans blink
+@scene blue Player flashback|CHAPTER 1
+@shot memory | woman:center:default | memory | wide 0
+@music erhu 0.5
+(The player is younger, hurriedly putting on his shoes while checking the time.)
+E: Wait.
+P: I'm going to be late.
+@cam torso woman
+E: Then stop moving for two seconds.
+(She takes his bag and puts a wrapped snack inside.)
+P: I'm not hungry.
+E: You skipped breakfast.
+P: I'll eat later.
+E: That's what you always say.
+(She adds a small bottle of water. The player reaches for the bag.)
+P: That's enough.
+E: Almost... Now you're done.
+(She hands him the bag.)
+@cam face woman
+E: Message me when you get there.
+P: I will.
+E: You said that last time.
+@cam wide 1
+(The player starts toward the door.)
+E: Hey.
+(He looks back.)
+@cam face woman
+E: Take care, okay?
+@trans blink
+(The memory fades as the door closes.)
+@scene salmon Chapter 1|THE OLD SOLDIER
+@shot counter | lin:center | day | torso lin 0
+@music erhu 0.3
+P: ...
+(The player's fingers remain on Mr. Lin's bag.)
+G: Something wrong?
+P: No.
+(The player looks at the old shopping list.)
+P: You should keep this somewhere safer.
+G: You're right.
+@gesture give | Push the phone *forward* to tuck the list into his inner pocket. | PUT IT AWAY
+P: How long has it been since you spoke to your wife?
+G: Almost a year.
+P: That long?
+G: Communication became difficult near the end of the war.
+@cam face lin
+(He briefly looks toward his missing arm.)
+G: Then I spent months in hospitals... Her letters eventually stopped.
+P: You don't know why?
+G: No.
+@light sad 2
+(There is a short silence.)
+G: Her last one told me not to rush. To "Come home safely." So that's what I'm trying to do.
+P: I see.
+@light warm 2
+G: One thing at a time.
+(The player looks at him.)
+P: One thing at a time...
+G: She always says that.
+@cam torso lin
+(Mr. Lin lifts the bag.)
+G: I'll see you again, young man.
+P: Take care.
+@exit lin
+(Mr. Lin leaves.)
+@sfx bell
+@cam pushin 4
+(The player looks down at the empty counter. For a moment, he can almost feel someone straightening his collar again.)
+@sting moral
+T: Sometimes love stays with us through the *smallest things* people used to do for us.
+@keepsake The old list | Love stays in the *smallest things* people do for us. | Write a little note for someone you love.
+@end 2 You found the tea on his wife's old list. One thing at a time, he's going home.
+
 // ================================================================ EXHIBITION (StoryGame.exhibition = on: the game starts here)
 // One phone, one visitor at a time: title screen -> reach up for the notice -> pick a customer -> their story ->
 // keepsake card (save / LINE) -> the visitor's question -> back here. Idle 60 s or staff reset (5 taps, top middle) also come here.
@@ -1620,4 +2304,4 @@ P: Could it be time?
 @fx rain
 T: A new shopkeeper. A tiny corner store. And every customer has a *story*.
 @label exhibit_store
-@pick chen=chen=The old man who couldn't call his daughter | austin=austin_part=Every morning at six, the same foreigner bought bait | cathy=cat_part=She bought cat food every day. Then one day, she didn't come.
+@pick chen=chen=The old man who couldn't call his daughter | austin=austin_part=Every morning at six, the same foreigner bought bait | cathy=cat_part=She bought cat food every day. Then one day, she didn't come. | lin=lin=An old soldier with a list in someone else's handwriting

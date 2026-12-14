@@ -12,7 +12,18 @@ namespace StoryInStock
     public class TapCatcher : MonoBehaviour, IPointerClickHandler
     {
         public System.Action onTap;
-        public void OnPointerClick(PointerEventData e) { if (onTap != null) onTap(); }
+        /// <summary>Optional: where the tap was, 0..1 across and up the catcher.</summary>
+        public System.Action<Vector2> onTapAt;
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (onTapAt != null)
+            {
+                var rt = (RectTransform)transform; Vector2 local;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, e.position, e.pressEventCamera, out local);
+                onTapAt(Rect.PointToNormalized(rt.rect, local));
+            }
+            else if (onTap != null) onTap();
+        }
     }
 
     /// <summary>Tap and horizontal drag on the store picture.</summary>
@@ -59,7 +70,7 @@ namespace StoryInStock
         public TextAsset scriptOverride;
         public bool voiceOver = true;
 
-        public enum Scr { Stock, Talk, Select, Dial, End, Cine, Photo, Hub, Fish, Chop, Phone, Walk, Card }
+        public enum Scr { Stock, Talk, Select, Dial, End, Cine, Photo, Hub, Fish, Chop, Phone, Walk, Card, Map, Find }
         enum Corner { Pause, Play, Back }
 
         // public surface used by the mini games
@@ -292,6 +303,8 @@ namespace StoryInStock
             restockCabinet.root.SetActive(false);
             fishGame = new FishGame(this, stage); screens[Scr.Fish] = fishGame.root;
             walkGame = new WalkGame(this, stage); screens[Scr.Walk] = walkGame.root;
+            mapGame = new MapGame(this, stage); screens[Scr.Map] = mapGame.root;
+            findGame = new FindGame(this, stage); screens[Scr.Find] = findGame.root;
             chopGame = new ChopGame(this, stage); screens[Scr.Chop] = chopGame.root;
             phoneGame = new PhoneGame(this, stage); screens[Scr.Phone] = phoneGame.root;
             screens[Scr.Stock] = restock.root;
@@ -425,7 +438,12 @@ namespace StoryInStock
         {
             var tap = UIKit.Node("Tap", root); UIKit.Stretch(tap);
             tap.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.001f);
-            tap.gameObject.AddComponent<TapCatcher>().onTap = delegate { if (subRevealing) subRevealAll = true; else skip = true; };
+            // the right edge of the screen (like a video app) switches 1x / 2x; anywhere else: the next line
+            tap.gameObject.AddComponent<TapCatcher>().onTapAt = delegate (Vector2 p)
+            {
+                if (!attractOn && current == Scr.Talk && p.x > 0.84f && p.y > 0.12f && p.y < 0.86f) { ToggleSpeed(true); return; }
+                if (subRevealing) subRevealAll = true; else skip = true;
+            };
 
             // a soft dark wash at the bottom so white words stay readable on any picture
             var shade = UIKit.Node("SubtitleShade", root);
@@ -731,9 +749,41 @@ namespace StoryInStock
             UIKit.Place(b.GetComponent<RectTransform>(), x < 540 ? 0 : 1080 - 170, 740, 170, 440);
             var tri = UIKit.Node("Arrow", b.transform); tri.anchorMin = tri.anchorMax = tri.pivot = new Vector2(0.5f, 0.5f);
             tri.sizeDelta = new Vector2(82f, 300f); tri.localScale = new Vector3(glyph == "<" ? -1f : 1f, 1f, 1f); // the triangle points right
-            var ti = tri.gameObject.AddComponent<Image>(); ti.sprite = UIKit.Tri(); ti.color = UIKit.Hex("3B342C"); ti.raycastTarget = false;
-            caption = UIKit.Label(b.transform, "Caption", "", 30, UIKit.Ink); caption.gameObject.SetActive(false);
+            // the hand-drawn arrow (Resources/UI/arrow_left, arrow_right), else a dark triangle
+            var drawn = Resources.Load<Texture2D>(glyph == "<" ? "UI/arrow_left" : "UI/arrow_right");
+            if (drawn != null)
+            {
+                tri.localScale = Vector3.one; tri.sizeDelta = new Vector2(120f, 120f * drawn.height / drawn.width); tri.anchoredPosition = new Vector2(0f, 40f);
+                var di = tri.gameObject.AddComponent<RawImage>(); di.texture = drawn; di.raycastTarget = false; Glow(di);
+                // under it: where it goes, in the drawn word when there is one ("Shelves", "Counter"), else in letters
+                var wn = UIKit.Node("Word", b.transform); wn.anchorMin = wn.anchorMax = wn.pivot = new Vector2(0.5f, 0.5f);
+                wn.sizeDelta = new Vector2(160f, 60f); wn.anchoredPosition = new Vector2(0f, -50f);
+                var wi = wn.gameObject.AddComponent<RawImage>(); wi.raycastTarget = false; Glow(wi);
+                wi.enabled = false;
+            }
+            else { var ti = tri.gameObject.AddComponent<Image>(); ti.sprite = UIKit.Tri(); ti.color = UIKit.Hex("3B342C"); ti.raycastTarget = false; }
+            caption = UIKit.Label(b.transform, "Caption", "", 34, UIKit.Ink, FontStyle.Bold); caption.gameObject.SetActive(false);
+            UIKit.Place(caption.rectTransform, 0, 270, 170, 60); Glow(caption);
             return b;
+        }
+
+        /// <summary>Under a store arrow: the drawn word for the view it goes to (Shelves, Counter), or its name in letters.</summary>
+        static void HubArrowWord(Button arrow, Text caption, string view)
+        {
+            var w = arrow.transform.Find("Word");
+            if (w == null) { caption.text = view; return; }
+            var wi = w.GetComponent<RawImage>();
+            // only two words are hand-drawn: every view of the counter (candy side, jars side) says "Counter", every wall of
+            // stock (left wall, back shelf, cabinet) says "Shelves"; the doorway has just the arrow. No typed captions:
+            // they didn't match the drawn letters.
+            string v = view.ToLowerInvariant();
+            string key = v.Contains("counter") || v.Contains("candy") || v.Contains("jar") ? "word_counter"
+                       : v.Contains("shel") || v.Contains("cabinet") || v.Contains("back") ? "word_shelves" : "";
+            var t = key.Length > 0 ? Resources.Load<Texture2D>("UI/" + key) : null;
+            if (t != null && wi.texture != t) { wi.texture = t; var rt = wi.rectTransform; rt.sizeDelta = new Vector2(160f, 160f * t.height / t.width); }
+            wi.enabled = t != null;
+            caption.text = view;
+            caption.gameObject.SetActive(false);
         }
 
         /// <summary>Small labels over the things you can tap in the store ("Candy", "Notebook", "Restock").</summary>
@@ -922,12 +972,13 @@ namespace StoryInStock
             Vector3 hit;
             var c = hub.Pick(uv, out hit);
             if (c == null) return;
-            if (exhibition && c.ActionAt(hit) != HubClickable.Action.Story) return; // the exhibit: only the customers' stories
+            if (exhibition && c.ActionAt(hit) != HubClickable.Action.Story && c.ActionAt(hit) != HubClickable.Action.Keepsake) return; // the exhibit: the customers' stories and the keepsakes
             switch (c.ActionAt(hit))
             {
                 case HubClickable.Action.Candy: GiveCandy(); break;
                 case HubClickable.Action.Book: OpenNotes(); break;
                 case HubClickable.Action.Shelves: OpenShelves(); break;
+                case HubClickable.Action.Keepsake: TapKeepsake(c.storyLabel); break;
                 case HubClickable.Action.Story:
                     if (script.labels.ContainsKey(c.storyLabel)) hubPick = c.storyLabel;
                     else Toast("No @label " + c.storyLabel + " in the script.");
@@ -956,7 +1007,9 @@ namespace StoryInStock
                 if (hubRT == null) hubRT = new RenderTexture(hub.width, hub.height, 24);
                 BuildHubTags();
                 BuildHubHints();
+                BuildKeepsakeShelf();
             }
+            RefreshKeepsakes();
             SceneManager.SetActiveScene(hub.gameObject.scene); // the store's own ambient light
             hub.Show(hubRT);
             if (exhibition) hub.StoriesOnly();
@@ -967,8 +1020,17 @@ namespace StoryInStock
             hubPick = null; talker = -1; talkT = 0f;
             UpdateHub();
             yield return Fade(0f, 0.4f);
+            if (newKeepsake.Length > 0) StartCoroutine(ShowNewKeepsake());
             while (hubPick == null)
             {
+                if (keepOpen.Length > 0)
+                {
+                    // a keepsake on the cabinet was tapped: its card, then back to the store
+                    string w = keepOpen; keepOpen = "";
+                    yield return OpenKeepsake(w);
+                    hubImg.texture = hubRT; Show(Scr.Hub);
+                    continue;
+                }
                 if (!Paused) UpdateHub();
                 yield return null;
             }
@@ -990,8 +1052,8 @@ namespace StoryInStock
             }
             hubLeft.gameObject.SetActive(hub.CanGoLeft);
             hubRight.gameObject.SetActive(hub.CanGoRight);
-            hubLeftTx.text = hub.ViewName(1);
-            hubRightTx.text = hub.ViewName(-1);
+            HubArrowWord(hubLeft, hubLeftTx, hub.ViewName(1));
+            HubArrowWord(hubRight, hubRightTx, hub.ViewName(-1));
             float pulse = 1f + Mathf.Sin(Time.unscaledTime * 3f) * 0.04f;
             foreach (var h in hubHints)
             {
@@ -1144,36 +1206,38 @@ namespace StoryInStock
             aTxt = UIKit.LabelOf(a);
             Destroy(aTxt.GetComponent<ScaledText>()); // the button itself keeps its size
             aTxt.resizeTextForBestFit = true; aTxt.resizeTextMinSize = 30; aTxt.resizeTextMaxSize = 62; // "A+++" fits on one line
+            // the hand-drawn letters (Resources/UI/hud_a, hud_plus): "A" and one "+" for each text size
+            aArt = UIKit.Node("Art", a.transform); UIKit.Stretch(aArt); aArt.offsetMin = new Vector2(14, 34); aArt.offsetMax = new Vector2(-14, -34);
+            aTxt.enabled = Resources.Load<Texture2D>("UI/hud_a") == null;
+            TextArt();
             a.onClick.AddListener(delegate
             {
                 textLvl = (textLvl + 1) % 3;
                 UIKit.TextScale = textLvl == 0 ? 1f : textLvl == 1 ? 1.25f : 1.5f;
                 aTxt.text = textLvl == 0 ? "A+" : textLvl == 1 ? "A++" : "A+++";
+                TextArt();
                 UIKit.ApplyScale(stage.root); // every text on screen: story, store, mini games, menus
                 StartCoroutine(ScrollEnd());
             });
             voBtn = UIKit.Btn(h, "Voice", "", UIKit.HudGlass, UIKit.Ink, 10);
             UIKit.Place(voBtn.GetComponent<RectTransform>(), 179, 51, 140, 140);
-            voIcon = Icon(voBtn.transform, "icon_sound_on", 30);
+            voIcon = Icon(voBtn.transform, HudArt("hud_vo", "icon_sound_on"), 30);
             voBtn.onClick.AddListener(delegate { voiceOver = !voiceOver; if (!voiceOver) { voice.Stop(); guide.Stop(); } RefreshVoice(); Toast(voiceOver ? "Voice on" : "Voice off", 1.2f); });
             var sp = UIKit.Btn(h, "Speed", "", UIKit.HudGlass, UIKit.Ink, 10);
             UIKit.Place(sp.GetComponent<RectTransform>(), 329, 51, 140, 140);
-            Icon(sp.transform, "icon_speed", 34).rectTransform.parent.GetComponent<RectTransform>().offsetMax = new Vector2(-34, -22);
+            bool speedDrawn = Resources.Load<Texture2D>("UI/hud_1x") != null;
+            if (speedDrawn) speedArt = Icon(sp.transform, "hud_1x", 30);   // the hand-drawn "1x" / "2x"
+            else Icon(sp.transform, "icon_speed", 34).rectTransform.parent.GetComponent<RectTransform>().offsetMax = new Vector2(-34, -22);
             speedTxt = UIKit.Label(sp.transform, "Badge", "1x", 34, UIKit.Ink, FontStyle.Bold, TextAnchor.LowerCenter);
             UIKit.Place(speedTxt.rectTransform, 0, 88, 140, 48);
             Destroy(speedTxt.GetComponent<ScaledText>());
-            sp.onClick.AddListener(delegate
-            {
-                PlaySpeed = PlaySpeed < 1.25f ? 1.5f : PlaySpeed < 1.75f ? 2f : 1f;
-                speedTxt.text = PlaySpeed == 1.5f ? "1.5x" : PlaySpeed == 2f ? "2x" : "1x";
-                RespeedVoice();
-                if (vp != null) vp.playbackSpeed = PlaySpeed;
-            });
+            speedTxt.enabled = !speedDrawn;
+            sp.onClick.AddListener(delegate { ToggleSpeed(false); });
 
             var cb = UIKit.Btn(stage, "Corner", "", UIKit.HudGlass, Color.white, 10);
             UIKit.Place(cb.GetComponent<RectTransform>(), 879, 51, 159, 159);
             cornerGo = cb.gameObject; cornerImg = cb.GetComponent<Image>();
-            cPause = Icon(cb.transform, "icon_pause", 40).transform.parent.gameObject;
+            cPause = Icon(cb.transform, HudArt("hud_pause", "icon_pause"), 40).transform.parent.gameObject;
             cPlay = Icon(cb.transform, "icon_play", 40).transform.parent.gameObject;
             cBack = Icon(cb.transform, "icon_exit", 38).transform.parent.gameObject;
             cb.onClick.AddListener(OnCorner);
@@ -1212,7 +1276,70 @@ namespace StoryInStock
 
         void RefreshVoice()
         {
-            voIcon.texture = Resources.Load<Texture2D>(voiceOver ? "UI/icon_sound_on" : "UI/icon_sound_off");
+            if (Resources.Load<Texture2D>("UI/hud_vo") != null) voIcon.color = new Color(1f, 1f, 1f, voiceOver ? 1f : 0.28f);   // faded = voices off
+            else voIcon.texture = Resources.Load<Texture2D>(voiceOver ? "UI/icon_sound_on" : "UI/icon_sound_off");
+        }
+
+        RectTransform aArt; RawImage speedArt;
+
+        /// <summary>The new hand-drawn HUD picture if it is there (Resources/UI), else the old icon.</summary>
+        static string HudArt(string drawn, string old) { return Resources.Load<Texture2D>("UI/" + drawn) != null ? drawn : old; }
+
+        /// <summary>"A" and a "+" for each step of the text size, in the hand-drawn letters.</summary>
+        void TextArt()
+        {
+            if (aArt == null) return;
+            var ta = Resources.Load<Texture2D>("UI/hud_a"); var tp = Resources.Load<Texture2D>("UI/hud_plus");
+            if (ta == null || tp == null) return;
+            for (int i = aArt.childCount - 1; i >= 0; i--) Destroy(aArt.GetChild(i).gameObject);
+            int plus = textLvl + 1;
+            float h = 72f, aw = h * ta.width / ta.height, pw = h * 0.62f * tp.width / tp.height, gap = 2f;
+            float total = aw + plus * (pw + gap), s = Mathf.Min(1f, 112f / total), x = -total * s * 0.5f;
+            System.Action<Texture2D, float, float> put = delegate (Texture2D t, float w, float hh)
+            {
+                var n = UIKit.Node("L", aArt); n.anchorMin = n.anchorMax = new Vector2(0.5f, 0.5f); n.pivot = new Vector2(0f, 0.5f);
+                n.sizeDelta = new Vector2(w * s, hh * s); n.anchoredPosition = new Vector2(x, 0f);
+                var ri = n.gameObject.AddComponent<RawImage>(); ri.texture = t; ri.raycastTarget = false; Glow(ri);
+                x += (w + gap) * s;
+            };
+            put(ta, aw, h);
+            for (int i = 0; i < plus; i++) put(tp, pw, h * 0.62f);
+        }
+
+        /// <summary>1x <-> 2x (the speed button, or a tap on the right edge of the screen).</summary>
+        void ToggleSpeed(bool fromEdge)
+        {
+            PlaySpeed = PlaySpeed < 1.5f ? 2f : 1f;
+            speedTxt.text = PlaySpeed == 2f ? "2x" : "1x";
+            SpeedArt();
+            RespeedVoice();
+            if (vp != null) vp.playbackSpeed = PlaySpeed;
+            Motion.Buzz(30);
+            if (fromEdge) StartCoroutine(EdgeFlash());
+        }
+
+        GameObject edgeFlash;
+        /// <summary>A big "2x" / "1x" by the right edge for a moment, so the tap is seen.</summary>
+        IEnumerator EdgeFlash()
+        {
+            if (edgeFlash != null) Destroy(edgeFlash);
+            var box = UIKit.Box("EdgeSpeed", stage, new Color(0f, 0f, 0f, 0.45f)); box.raycastTarget = false;
+            UIKit.Place(box.rectTransform, 820, 860, 230, 200);
+            edgeFlash = box.gameObject;
+            var t = UIKit.Label(box.transform, "T", PlaySpeed >= 2f ? "2x \u00BB" : "1x", 64, Color.white, FontStyle.Bold);
+            UIKit.Stretch(t.rectTransform); t.resizeTextForBestFit = true; t.resizeTextMinSize = 30; t.resizeTextMaxSize = 64;
+            var cg = box.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false;
+            for (float a = 0f; a < 1.1f && box != null; a += Time.unscaledDeltaTime) { cg.alpha = a < 0.7f ? 1f : 1f - (a - 0.7f) / 0.4f; yield return null; }
+            if (box != null) Destroy(box.gameObject);
+        }
+
+        void SpeedArt()
+        {
+            if (speedArt == null) return;
+            var t = Resources.Load<Texture2D>(PlaySpeed >= 1.5f ? "UI/hud_2x" : "UI/hud_1x");
+            if (t == null) return;
+            speedArt.texture = t;
+            var fit = speedArt.GetComponent<AspectRatioFitter>(); if (fit != null) fit.aspectRatio = t.width / (float)t.height;
         }
 
         void SetCorner(Corner m)
@@ -1390,6 +1517,7 @@ namespace StoryInStock
             StopAllCoroutines();
             if (photo != null) photo.Abort();
             voice.Stop(); guide.Stop(); tunes.StopMusic(); tunes.StopAmbience(); tunes.Hush = 1f; ShowProp("off"); capReset();
+            if (subButtons != null) for (int i = subButtons.childCount - 1; i >= 0; i--) Destroy(subButtons.GetChild(i).gameObject);   // a story button left waiting
             ExhibitAbort();
             Paused = false; pauseRoot.SetActive(false); cornerGo.SetActive(true); SetCorner(Corner.Pause);
             var fc = fade.color; fc.a = 0; fade.color = fc;
@@ -1432,12 +1560,19 @@ namespace StoryInStock
         public WalkGame TestWalkGame { get { return walkGame; } }
         public void TestEnd(int pick) { endPick = pick; }
         public void TestFromStore() { hubReturn = beatIndex; }
+        /// <summary>For testing in the editor: where the story is, what that beat is, and pick a choice card.</summary>
+        public int TestBeat { get { return beatIndex; } }
+        public string TestBeatInfo(int i) { if (script == null || i < 0 || i >= script.beats.Count) return ""; var b = script.beats[i]; return b.kind + " " + b.key + " " + b.text; }
+        public void TestPick(int i) { if (picked < 0) picked = i; }
+        public void TestJump(string label) { JumpTo(label); }
         bool testPress;
         /// <summary>For testing in the editor: shows the fishing game and starts it.</summary>
         public void TestFish(string mode) { StopAllCoroutines(); Show(Scr.Fish); StartCoroutine(fishGame.Run(mode)); }
         /// <summary>For testing in the editor: shows the chopping game and starts it.</summary>
         public void TestChop(float seconds) { StopAllCoroutines(); Show(Scr.Chop); StartCoroutine(chopGame.Run(seconds)); }
         /// <summary>For testing in the editor: shows the walk game and starts it.</summary>
+        public MapGame mapGame; public FindGame findGame;
+        public MapGame TestMap(string mode, string[] stops) { StopAllCoroutines(); Show(Scr.Map); StartCoroutine(mapGame.Run(mode, stops)); return mapGame; }
         public WalkGame TestWalk(string mode) { StopAllCoroutines(); Show(Scr.Walk); StartCoroutine(walkGame.Run(mode)); return walkGame; }
 
         /// <summary>Used by the Stage Director window: make sure the picture area is on screen.</summary>
@@ -1647,7 +1782,9 @@ namespace StoryInStock
                               : "VO/" + b.id.ToString("000");
                     var clip = voiceOver ? Resources.Load<AudioClip>(vo) : null;
                     float auto = 1.7f + b.text.Length * 0.05f;
-                    if (clip != null) { PlayVoiceLine(clip); auto = clip.length + 0.5f; }   // auto is in 1x time: the wait runs at PlaySpeed
+                    // auto is in 1x time: the wait runs at PlaySpeed. If a clip couldn't be sped up it plays at its own pace,
+                    // so the wait stretches to match and the line is never cut off at 2x
+                    if (clip != null) { PlayVoiceLine(clip); auto = clip.length * PlaySpeed / Mathf.Max(1f, voiceSpeed) + 0.5f; }
                     if (stageView != null) stageView.Speak(b.who, auto);
                     SetSubtitle(b.who, b.text, auto);
                     yield return WaitAdvance(auto);
@@ -1759,6 +1896,16 @@ namespace StoryInStock
                     yield return walkGame.Run(b.key);
                     tunes.Hush = 1f;
                     break;
+                case BK.Map:
+                    Show(Scr.Map);
+                    tunes.Hush = 0.6f;
+                    yield return mapGame.Run(b.key, b.options);
+                    tunes.Hush = 1f;
+                    break;
+                case BK.Find:
+                    Show(Scr.Find);
+                    yield return findGame.Run(b.text, b.options);
+                    break;
                 case BK.Memorize:
                     Show(Scr.Phone);
                     yield return phoneGame.Memorize(b.key, b.num);
@@ -1847,7 +1994,7 @@ namespace StoryInStock
         IEnumerator DoChoice(string title, string tag, string[] opts, bool effort, string[] labels)
         {
             selTag.text = tag;
-            string helping = storyFocus == "chen" ? " to help Uncle Chen call his daughter" : storyFocus == "cathy" || storyFocus == "snow" ? " to take Snow home" : "";
+            string helping = storyFocus == "chen" ? " to help Uncle Chen call his daughter" : storyFocus == "cathy" || storyFocus == "snow" ? " to help Snow" : storyFocus == "lin" ? " to help Mr. Lin" : "";
             selTitle.text = effort ? "Select your <b>EFFORT</b>" + helping : "What do you do?";
             if (exhibition) selTitle.text += "\n<size=34>Everyone: raise your hand for your choice!</size>";
             lastChoiceAt = beatIndex;
@@ -1919,11 +2066,12 @@ namespace StoryInStock
             if (label.StartsWith("chen") || label == "chapter1" || label == "call") storyFocus = "chen";
             else if (label.StartsWith("cat_")) storyFocus = "snow";
             else if (label.StartsWith("austin_part")) storyFocus = "austin";
+            else if (label.StartsWith("lin")) storyFocus = "lin";
         }
 
         static string FocusOf(string who)
         {
-            switch (who) { case "C": return "chen"; case "A": return "austin"; case "K": case "L": return "cathy"; case "N": return "snow"; default: return null; }
+            switch (who) { case "C": return "chen"; case "A": return "austin"; case "K": case "L": return "cathy"; case "N": return "snow"; case "G": return "lin"; default: return null; }
         }
 
         void ShowChoiceFace()

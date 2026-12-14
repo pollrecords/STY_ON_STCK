@@ -9,7 +9,7 @@ namespace StoryInStock
     [RequireComponent(typeof(LayerArt))]
     public class HubClickable : MonoBehaviour
     {
-        public enum Action { None, Candy, Book, Shelves, Story }
+        public enum Action { None, Candy, Book, Shelves, Story, Keepsake }
 
         public Action leftAction = Action.Candy;
         public Action rightAction = Action.Book;
