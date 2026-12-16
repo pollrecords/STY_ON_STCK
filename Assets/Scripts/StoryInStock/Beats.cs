@@ -220,6 +220,7 @@ namespace StoryInStock
                 case "K": case "L": return "cathy";   // Miss Cathy, the cat lady (K at the shop, L at her door)
                 case "B": return "friend"; case "D": return "driver";
                 case "G": return "lin"; case "E": return "wife";
+                case "X": return "woman";   // the young woman in the player's memory
                 default: return null;
             }
         }
@@ -326,13 +327,15 @@ namespace StoryInStock
                         var p = rest.Split('|');
                         var opts = new List<string>();
                         var labs = new List<string>();
+                        string ask = "";
                         foreach (var part in p)
                         {
+                            if (part.TrimStart().StartsWith("?")) { ask = part.Trim().Substring(1).Trim(); continue; }   // "? the question"
                             int e = part.LastIndexOf('=');
                             opts.Add(part.Substring(0, e).Trim());
                             labs.Add(part.Substring(e + 1).Trim());
                         }
-                        s.beats.Add(new Beat { kind = BK.Choice, options = opts.ToArray(), labels = labs.ToArray() });
+                        s.beats.Add(new Beat { kind = BK.Choice, text = ask, options = opts.ToArray(), labels = labs.ToArray() });
                         break;
                     }
                     case "shot":

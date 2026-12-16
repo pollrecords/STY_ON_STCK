@@ -43,21 +43,19 @@ namespace StoryInStock
         public static float PushFloor = 1.2f, PushGain = 1.1f, LiftFloor = 0.7f, LiftGain = 1.6f;
         /// <summary>Holding steady: more movement (m/s2) or turning (rad/s) than this is "too shaky".</summary>
         public static float HoldShake = 2.0f, HoldTurn = 1.3f;
-        /// <summary>The longest voice answer, in seconds.</summary>
-        public static int MaxRecord = 30;
 
         // ---------- one visitor ----------
         string headline = "", question = "", nextChapter = "", visitorWho = "chen";
         int episodeNum;
         string[] keepsake = { "", "", "" };
-        bool attractOn, startPressed, wallPressed;
+        bool attractOn, startPressed;
         float lastInput; int lastBeatSeen = -1;
         int staffTaps; float staffTapAt;
         byte[] keepPng;
 
         // ---------- screens ----------
         RectTransform cardBody; Image cardBg;
-        GameObject attractRoot; Text attractTap, attractWallTx;
+        GameObject attractRoot; Text attractTap;
         GameObject headlineRoot; Image headlineBox; Text headlineText; CanvasGroup headlineGroup;
         float headlineT;
         /// <summary>Seconds the headline stays at the top of a chapter (then it fades: close-ups need the room).</summary>
@@ -107,22 +105,36 @@ namespace StoryInStock
             var veil = UIKit.Box("Veil", ar, new Color(0.05f, 0.03f, 0.08f, 0.45f), false); UIKit.Stretch(veil.rectTransform);
             var start = veil.gameObject.AddComponent<Button>(); start.targetGraphic = veil;
             start.onClick.AddListener(delegate { startPressed = true; });
-            var title = UIKit.Label(ar, "Title", "STORY\nIN STOCK", 150, Color.white, FontStyle.Bold);
-            UIKit.Place(title.rectTransform, 0, 430, 1080, 380);
-            Outline(title, 5f);
+            var logo = Resources.Load<Texture2D>("UI/logo_white");
+            if (logo != null)
+            {
+                var ln = UIKit.Node("Logo", ar); float lw = 940f; UIKit.Place(ln, (1080f - lw) * 0.5f, 360, lw, lw * logo.height / logo.width);
+                var li = ln.gameObject.AddComponent<RawImage>(); li.texture = logo; li.raycastTarget = false;
+                var ls = ln.gameObject.AddComponent<Shadow>(); ls.effectColor = new Color(0.05f, 0.03f, 0.07f, 0.6f); ls.effectDistance = new Vector2(4f, -6f);
+            }
+            else
+            {
+                var title = UIKit.Label(ar, "Title", "STORIES\nIN STOCK", 150, Color.white, FontStyle.Bold);
+                UIKit.Place(title.rectTransform, 0, 430, 1080, 380);
+                Outline(title, 5f);
+            }
             var sub = UIKit.Label(ar, "Sub", "Little stories from a corner store", 48, UIKit.Cream, FontStyle.Bold);
-            UIKit.Place(sub.rectTransform, 40, 830, 1000, 80); Outline(sub, 3f);
+            UIKit.Place(sub.rectTransform, 40, 850, 1000, 80); Outline(sub, 3f);
             attractTap = UIKit.Label(ar, "Tap", "TAP ANYWHERE TO START", 66, UIKit.Hex("FFD84A"), FontStyle.Bold);
             UIKit.Place(attractTap.rectTransform, 0, 1380, 1080, 100); Outline(attractTap, 4f);
-            var wall = UIKit.Btn(ar, "Wall", "MEMORY WALL", new Color(1f, 1f, 1f, 0.85f), UIKit.Ink, 44);
-            UIKit.Place(wall.GetComponent<RectTransform>(), 300, 1680, 480, 130);
-            attractWallTx = UIKit.LabelOf(wall);
-            wall.onClick.AddListener(delegate { wallPressed = true; });
+            var how = UIKit.Btn(ar, "How", "HOW TO PLAY", new Color(1f, 1f, 1f, 0.9f), UIKit.Ink, 50);
+            UIKit.Place(how.GetComponent<RectTransform>(), 290, 1670, 500, 140);
+            how.onClick.AddListener(delegate { helpPressed = true; });
             attractRoot.SetActive(false);
 
             // the gesture card: what to do, a little phone showing the movement, a bar, and the big button instead
             var gr = UIKit.Node("Gesture", stage); UIKit.Stretch(gr); gestRoot = gr.gameObject;
             var gv = UIKit.Box("Veil", gr, new Color(0f, 0f, 0f, 0.3f), false); UIKit.Stretch(gv.rectTransform);
+            // tapping the person or the cat behind the card does it too
+            gv.gameObject.AddComponent<TapCatcher>().onTap = delegate
+            {
+                if (current == Scr.Talk && stageView != null && stageView.HitActor(TapCatcher.LastScreen)) gestPressed = true;
+            };
             var panel = UIKit.Box("Panel", gr, new Color(Night.r, Night.g, Night.b, 0.93f));
             UIKit.Place(panel.rectTransform, 50, 930, 980, 900);
             gestText = UIKit.Label(panel.transform, "T", "", 54, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter, true);
@@ -181,25 +193,74 @@ namespace StoryInStock
         {
             Motion.Begin();
             lastInput = Time.unscaledTime;
-            // the pause menu has no candy in the exhibition: PLAY and EXIT only
+            // the pause menu has no candy in the exhibition: PLAY, SKIP CHAPTER (or MY PHOTOS) and EXIT
             var candy = pauseRoot.transform.Find("CANDY");
-            if (candy != null)
+            if (candy != null) candy.gameObject.SetActive(false);
+            pauseRoot.transform.Find("SKIP").gameObject.SetActive(true);
+        }
+
+        /// <summary>The notice (HELP WANTED) was played since the game was opened: from then on everything starts in the store.</summary>
+        bool introPlayed;
+        bool InStore { get { return current == Scr.Hub; } }
+
+        /// <summary>The pause menu's words for where we are: a story can be skipped or left; the store has the photos and a fresh start.</summary>
+        void PauseLabels()
+        {
+            if (!exhibition) return;
+            SetPauseWord("SKIP", InStore ? "MY\nPHOTOS" : currentCustomer.Length == 0 ? "SKIP\nINTRO" : "SKIP\nCHAPTER");
+            SetPauseWord("EXIT", InStore ? "START\nFRESH" : "EXIT");
+        }
+
+        void SetPauseWord(string button, string word)
+        {
+            var t = pauseRoot.transform.Find(button + "/Label");
+            if (t != null) t.GetComponent<Text>().text = word;
+        }
+
+        /// <summary>The middle button: skip the chapter (that customer's next one is ready in the store), or the photo album.</summary>
+        void PauseMiddle()
+        {
+            bool store = InStore;
+            Resume();
+            if (store) { albumPressed = true; return; }
+            string who = currentCustomer;
+            introPlayed = true;
+            ToStore();
+            if (who.Length > 0) Toast("Chapter skipped. Tap " + who + " for the next one.", 3f);
+        }
+
+        /// <summary>EXIT in a story: back to the store, and that customer's chapter waits where it was started. In the store: a new visitor.</summary>
+        void ExitExhibit()
+        {
+            if (InStore) { JumpTo("exhibit"); Toast("A fresh start!", 1.6f); return; }
+            if (pickedWho.Length > 0 && pickedWho == currentCustomer)
             {
-                candy.gameObject.SetActive(false);
-                var exit = pauseRoot.transform.Find("EXIT");
-                if (exit != null) UIKit.Place((RectTransform)exit, 168, 855, 745, 209);
+                chapterStep[pickedWho] = pickedStep;
+                if (pickedResume.Length > 0) resumeAt[pickedWho] = pickedResume; else resumeAt.Remove(pickedWho);
             }
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
-                UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Microphone);
-#endif
+            introPlayed = true;
+            ToStore();
+        }
+
+        void ToStore()
+        {
+            JumpTo(StoreLabel());
+            var c = fade.color; c.a = 1f; fade.color = c;   // the store fades in from black
+            headline = ""; LayoutTop();
         }
 
         IEnumerator ExecExhibit(Beat b)
         {
             switch (b.kind)
             {
-                case BK.Reset: ResetVisitor(); break;
+                case BK.Reset:
+                    ResetVisitor();
+                    if (introPlayed)   // the notice only plays once, when the game was just opened
+                    {
+                        var fc = fade.color; fc.a = 1f; fade.color = fc;
+                        Goto(StoreLabel());
+                    }
+                    break;
                 case BK.Attract: yield return DoAttract(); break;
                 case BK.Pick: yield return DoPick(b); break;
                 case BK.Gesture: yield return DoGesture(b); break;
@@ -216,17 +277,17 @@ namespace StoryInStock
             }
         }
 
-        /// <summary>A new visitor: nothing from the last one is kept (except the memory wall, which they agreed to).</summary>
+        /// <summary>A new visitor: nothing from the last one is kept.</summary>
         void ResetVisitor()
         {
             ExhibitAbort();
             voice.Stop(); guide.Stop(); tunes.StopMusic(); tunes.StopAmbience(); tunes.Hush = 1f;
-            chapterStep.Clear(); recallTries.Clear(); resumeAt.Clear(); currentCustomer = ""; episodeNum = 0;
+            chapterStep.Clear(); recallTries.Clear(); resumeAt.Clear(); currentCustomer = ""; pickedWho = ""; episodeNum = 0;
             if (hub != null) foreach (var c in hub.characters) c.done = false;
             lastChoiceAt = -1; hubReturn = -1; endPick = 0;
             headline = ""; question = ""; nextChapter = ""; visitorWho = "chen"; storyFocus = "chen";
             keepsake = new[] { "", "", "" };
-            earned.Clear(); keepOpen = ""; newKeepsake = ""; endingNote = ""; RefreshKeepsakes();
+            fishGame.Taught = false; earned.Clear(); seenWays.Clear(); nowWays.Clear(); keepOpen = ""; newKeepsake = ""; RefreshKeepsakes();
             keepPng = null; Gallery.Forget();
             Paused = false; pauseRoot.SetActive(false); cornerGo.SetActive(true); SetCorner(Corner.Pause);
             PlaySpeed = 1f; speedTxt.text = "1x"; voice.pitch = 1f; SpeedArt();
@@ -247,7 +308,7 @@ namespace StoryInStock
             holdOn = false; holdShaky = false; holdPausedVoice = false;
             if (holdRoot != null) holdRoot.SetActive(false);
             if (hud != null) hud.SetActive(true);
-            if (Microphone.IsRecording(null)) Microphone.End(null);
+            AlbumAbort();
         }
 
         // ---------- idle and staff reset ----------
@@ -265,7 +326,9 @@ namespace StoryInStock
             if (!attractOn && now - lastInput > IdleSeconds && script.labels.ContainsKey("exhibit"))
             {
                 lastInput = now;
-                Debug.Log("[StoryInStock] No one for " + IdleSeconds + " s: back to the title screen.");
+                // already in a fresh store: nothing to clean up, only turn back to the counter
+                if (InStore && hub != null && !Paused && chapterStep.Count == 0 && earned.Count == 0 && resumeAt.Count == 0 && PlaySpeed < 1.5f && textLvl == 0 && voiceOver) { hub.GoTo(0); return; }
+                Debug.Log("[StoryInStock] No one for " + IdleSeconds + " s: ready for the next visitor.");
                 JumpTo("exhibit");
                 return;
             }
@@ -317,26 +380,25 @@ namespace StoryInStock
         {
             if (current != Scr.Talk) Show(Scr.Talk);
             ClearSubtitle();
-            attractOn = true; startPressed = false; wallPressed = false;
+            attractOn = true; startPressed = false; helpPressed = false;
             hud.SetActive(false); cornerGo.SetActive(false);
             attractRoot.SetActive(true); attractRoot.transform.SetAsLastSibling();
             if (fade.color.a > 0.01f) yield return Fade(0f, 0.5f);
             while (!startPressed && !testPress)
             {
-                int n = MemoryFiles().Length;
-                attractWallTx.text = n > 0 ? "MEMORY WALL (" + n + ")" : "MEMORY WALL";
                 attractTap.color = new Color(1f, 0.85f, 0.29f, 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 2.2f)));
-                if (wallPressed)
+                if (helpPressed)
                 {
-                    wallPressed = false;
+                    helpPressed = false;
                     attractRoot.SetActive(false);
-                    yield return DoWall();
+                    yield return DoLesson();
                     Show(Scr.Talk); ClearSubtitle();
                     attractRoot.SetActive(true);
                 }
                 yield return null;
             }
             testPress = false;
+            introPlayed = true;
             attractRoot.SetActive(false);
             attractOn = false;
             hud.SetActive(true); cornerGo.SetActive(true); SetCorner(Corner.Pause);
@@ -362,36 +424,6 @@ namespace StoryInStock
                 if (b.kind == BK.Tbc || b.kind == BK.End || b.kind == BK.Choice || b.kind == BK.Pick) break;
             }
             return 0;
-        }
-
-        /// <summary>"@tbc label | teaser": the episode ends on a cliffhanger. Back to the store; tapping the same customer
-        /// again carries on at label.</summary>
-        IEnumerator DoTbc(Beat b)
-        {
-            ClearSubtitle();
-            if (currentCustomer.Length > 0) resumeAt[currentCustomer] = b.key;
-            if (hub != null) foreach (var c in hub.characters) if (c.displayName == currentCustomer) c.done = false;   // they come back for the rest
-            voice.Stop();
-            Sting("twist");
-            var body = CardScreen(UIKit.Hex("2B2233"));
-            if (episodeNum > 0) CardText(body, "END OF EPISODE " + episodeNum, 44, new Color(1f, 1f, 1f, 0.7f), 0, 380, 1080, 80, FontStyle.Bold);
-            var big = CardText(body, "TO BE CONTINUED...", 96, Color.white, 40, 480, 1000, 260, FontStyle.Bold);
-            Outline(big, 3f);
-            if (b.text.Length > 0)
-            {
-                var teaser = CardText(body, b.text, 54, Color.white, 90, 800, 900, 280, FontStyle.Italic);
-                teaser.text = Caption.Styled(b.text, 1f, Highlight); Dialogue(teaser);
-            }
-            CardText(body, "Tap " + (currentCustomer.Length > 0 ? currentCustomer : "them") + " in the store again to find out.", 40, new Color(1f, 1f, 1f, 0.75f), 90, 1120, 900, 140, FontStyle.Normal);
-            bool go = false;
-            CardButton(body, "BACK TO THE STORE", Color.white, UIKit.Ink, 140, 1460, 800, 200, delegate { go = true; });
-            if (fade.color.a > 0.01f) yield return Fade(0f, 0.4f);
-            testPress = false;
-            Motion.Buzz(120);
-            while (!go && !testPress) yield return null;
-            testPress = false;
-            yield return Fade(1f, 0.4f);
-            Goto(StoreLabel());
         }
 
         /// <summary>Where "back to the store" goes: the exhibition's store (no title screen), else the game's @hub.</summary>
@@ -585,7 +617,7 @@ namespace StoryInStock
         void Sting(string kind)
         {
             const int rate = 44100;
-            float dur = kind == "moral" ? 2.6f : kind == "twist" ? 2f : 1.8f;
+            float dur = kind == "moral" || kind == "next" ? 2.6f : kind == "twist" ? 2f : 1.8f;
             int n = Mathf.CeilToInt(rate * dur);
             var data = new float[n];
             const float TAU = Mathf.PI * 2f;
@@ -601,6 +633,19 @@ namespace StoryInStock
                         float u = t - at[k]; if (u < 0f) continue;
                         float env = Mathf.Min(1f, u / 0.01f) * Mathf.Exp(-u * (k == 2 ? 1.6f : 4f));
                         v += (Mathf.Sin(TAU * f[k] * u) + 0.5f * Mathf.Sin(TAU * f[k] * 2f * u) + 0.25f * Mathf.Sin(TAU * f[k] * 3f * u)) * env * 0.42f;
+                    }
+                }
+                else if (kind == "next")
+                {
+                    // a bright little run up the scale, a bouncing bass, and a ringing chord to finish
+                    float[] at = { 0f, 0.13f, 0.26f, 0.39f, 0.6f, 0.6f, 0.6f, 0.6f, 0f, 0.26f, 0.6f };
+                    float[] f = { 523.25f, 659.25f, 783.99f, 880f, 1046.5f, 1318.5f, 1568f, 783.99f, 130.81f, 196f, 130.81f };
+                    for (int k = 0; k < f.Length; k++)
+                    {
+                        float u = t - at[k]; if (u < 0f) continue;
+                        bool bass = k > 7, last = k > 3 && !bass;
+                        float env = Mathf.Min(1f, u / 0.006f) * Mathf.Exp(-u * (bass ? 4f : last ? 1.9f : 6f));
+                        v += (Mathf.Sin(TAU * f[k] * u) + 0.35f * Mathf.Sin(TAU * f[k] * 2f * u) + 0.12f * Mathf.Sin(TAU * f[k] * 3f * u)) * env * (bass ? 0.34f : last ? 0.13f : 0.24f);
                     }
                 }
                 else if (kind == "moral")
@@ -645,31 +690,15 @@ namespace StoryInStock
             Show(Scr.Talk);
         }
 
-        // ---------- the end of a story ----------
-        IEnumerator DoEndExhibit(Beat b)
-        {
-            // straight back to the store (no end screen: visitors took it for the end of the game). The chapter's
-            // keepsake goes on the cabinet to the right, where it can be opened, saved and shared.
-            ShelfDecor.ChaptersDone++;
-            LayoutTop();
-            ClearSubtitle(); voice.Stop();
-            earned[visitorWho] = (string[])keepsake.Clone();
-            newKeepsake = visitorWho;
-            endingNote = "ENDING " + b.num + (b.text.Length > 0 ? ": " + b.text : "");
-            nextChapter = "";
-            yield return Fade(1f, 0.5f);
-            Goto(StoreLabel()); ended = false;
-        }
-
         // ---------- the keepsake card ----------
         // ---------- the keepsakes on the cabinet (the store's right wall) ----------
         /// <summary>The keepsakes this visitor has earned: who -> title | moral | to do.</summary>
         readonly Dictionary<string, string[]> earned = new Dictionary<string, string[]>();
         static readonly string[] KeepsakeWho = { "chen", "austin", "cathy", "lin" };
         readonly List<LayerArt> keepSlots = new List<LayerArt>();
-        string keepOpen = "", newKeepsake = "", endingNote = "";
+        string keepOpen = "", newKeepsake = "";
 
-        /// <summary>One keepsake per customer on the cabinet's shelves (Resources/Keepsakes/who, or a gift box until then).</summary>
+        /// <summary>One keepsake per customer on the cabinet's shelves (a polaroid, Resources/Keepsakes/who; still undeveloped until their story is finished).</summary>
         void BuildKeepsakeShelf()
         {
             keepSlots.Clear();
@@ -683,7 +712,7 @@ namespace StoryInStock
                 else if (t.name == "Cabinet Shelf 2") s2 = t;
             }
             if (like == null || s1 == null || s2 == null) { Debug.LogWarning("[StoryInStock] No cabinet in the store for the keepsakes."); return; }
-            var box = Resources.Load<Texture2D>("Keepsakes/placeholder");
+            var box = Resources.Load<Texture2D>("Keepsakes/undeveloped");
             for (int i = 0; i < KeepsakeWho.Length; i++)
             {
                 string who = KeepsakeWho[i];
@@ -692,8 +721,7 @@ namespace StoryInStock
                 go.name = "KEEPSAKE - " + who;
                 foreach (var c in go.GetComponents<HubClickable>()) DestroyImmediate(c);
                 var art = go.GetComponent<LayerArt>();
-                var own = Resources.Load<Texture2D>("Keepsakes/" + who);
-                art.art = own != null ? own : box; art.crop = new Rect(0, 0, 1, 1); art.label = "";
+                art.art = box; art.crop = new Rect(0, 0, 1, 1); art.label = "";
                 art.pivot = LayerArt.Pivot.Bottom; art.height = KeepsakeHeight;
                 go.transform.position = new Vector3(shelf.position.x - 0.05f, shelf.position.y + KeepsakeLift, shelf.position.z + (i % 2 == 0 ? -KeepsakeSpread : KeepsakeSpread));
                 var hc = go.AddComponent<HubClickable>();
@@ -703,33 +731,33 @@ namespace StoryInStock
                 keepSlots.Add(art);
             }
         }
-        const float KeepsakeHeight = 0.3f, KeepsakeLift = 0.02f, KeepsakeSpread = 0.24f;
+        const float KeepsakeHeight = 0.33f, KeepsakeLift = 0.02f, KeepsakeSpread = 0.24f;
 
-        /// <summary>Earned keepsakes in the customer's colour; the ones still to come are a pale grey box.</summary>
+        /// <summary>Finished stories show their photo; the others have not developed yet.</summary>
         void RefreshKeepsakes()
         {
             for (int i = 0; i < keepSlots.Count && i < KeepsakeWho.Length; i++)
             {
                 var art = keepSlots[i]; if (art == null) continue;
                 bool has = earned.ContainsKey(KeepsakeWho[i]);
-                bool own = art.art != null && art.art.name != "placeholder";
-                art.color = has ? (own ? Color.white : Color.Lerp(Color.white, StoryColor(KeepsakeWho[i]), 0.9f)) : new Color(0.42f, 0.4f, 0.39f, 1f);
+                art.art = Resources.Load<Texture2D>(has ? "Keepsakes/" + KeepsakeWho[i] : "Keepsakes/undeveloped");
+                art.color = Color.white;
                 art.Apply();
+                if (art.gameObject.activeSelf != has) art.gameObject.SetActive(has);   // the shelf stays empty until the story is finished
             }
         }
 
         void TapKeepsake(string who)
         {
             if (earned.ContainsKey(who)) { keepOpen = who; Motion.Buzz(40); return; }
-            string name = who == "chen" ? "Uncle Chen" : who == "austin" ? "Austin" : who == "cathy" ? "Miss Cathy" : who == "lin" ? "Mr. Lin" : who;
-            Toast("Finish " + name + "'s story to get this keepsake.", 2.4f);
+            Toast("Finish " + NameOf(who) + "'s story and this photo will develop.", 2.4f);
         }
 
         /// <summary>Just back from a chapter: the camera turns to the cabinet, the new keepsake hops, then back to the counter.</summary>
         IEnumerator ShowNewKeepsake()
         {
             string who = newKeepsake; newKeepsake = "";
-            if (endingNote.Length > 0) { Toast(endingNote + "\nYour keepsake is on the shelf.", 4f); endingNote = ""; }
+            Toast("A new photo! Tap it on the shelf to look at it.", 3.2f);
             int view = -1;
             for (int i = 0; i < hub.views.Count; i++) if (hub.views[i].name.ToLowerInvariant().Contains("cabinet")) view = i;
             int slot = System.Array.IndexOf(KeepsakeWho, who);
@@ -750,12 +778,12 @@ namespace StoryInStock
         }
 
         /// <summary>A keepsake tapped on the cabinet: its card (save / share), then back.</summary>
-        IEnumerator OpenKeepsake(string who)
+        IEnumerator OpenKeepsake(string who, string back = "BACK TO THE STORE")
         {
             string[] k; if (!earned.TryGetValue(who, out k)) yield break;
             var oldK = keepsake; string oldWho = visitorWho;
             keepsake = k; visitorWho = who;
-            yield return DoKeepsake("BACK TO THE STORE");
+            yield return DoKeepsake(back);
             keepsake = oldK; visitorWho = oldWho;
         }
 
@@ -771,7 +799,7 @@ namespace StoryInStock
             var card = UIKit.Box("Keepsake", body, Color.white); card.raycastTarget = false;
             var cr = UIKit.Place(card.rectTransform, 90, 230, 900, 1240);
             var band = UIKit.Box("Band", card.transform, col); UIKit.Place(band.rectTransform, 22, 22, 856, 100); band.raycastTarget = false;
-            var bt = UIKit.Label(band.transform, "T", "STORY IN STOCK   ·   " + System.DateTime.Now.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), 36, Color.white);
+            var bt = UIKit.Label(band.transform, "T", "STORIES IN STOCK   ·   " + System.DateTime.Now.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), 36, Color.white);
             UIKit.Stretch(bt.rectTransform);
             var frame = UIKit.Node("Frame", card.transform); UIKit.Place(frame, 200, 140, 500, 520);
             // the keepsake object: Resources/Keepsakes/<who> when the art exists, a placeholder box until then
@@ -848,208 +876,6 @@ namespace StoryInStock
 
         /// <summary>For testing in the editor: the last keepsake picture, and where it was saved.</summary>
         public byte[] TestKeepsakePng { get { return keepPng; } }
-
-        // ---------- the visitor's turn: a question, answered out loud ----------
-        IEnumerator DoQuestion()
-        {
-            string q = question.Length > 0 ? question : "Who would you tell this story to?";
-            var body = CardScreen(Warm);
-            CardText(body, "YOUR TURN", 74, UIKit.Ink, 0, 240, 1080, 110, FontStyle.Bold);
-            CardText(body, q, 60, UIKit.Ink, 70, 370, 940, 380, FontStyle.Bold);
-            CardText(body, "Tell the people next to you, or record your answer for our Memory Wall.\nYour voice stays on this phone.", 36, UIKit.Hex("6E6259"), 90, 760, 900, 190, FontStyle.Normal);
-
-            bool micOk = Microphone.devices != null && Microphone.devices.Length > 0;
-#if UNITY_ANDROID && !UNITY_EDITOR
-            micOk &= UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone);
-#endif
-            int act = 0;   // 1 record/stop, 2 listen, 3 delete, 4 post, 5 next
-            var rec = UIKit.Btn(body, "Record", "RECORD", UIKit.Alarm, Color.white, 54);
-            var recImg = rec.GetComponent<Image>(); recImg.sprite = UIKit.Circle(); recImg.type = Image.Type.Simple;
-            UIKit.Place(rec.GetComponent<RectTransform>(), 365, 980, 350, 350);
-            rec.onClick.AddListener(delegate { act = 1; });
-            var recTx = UIKit.LabelOf(rec);
-            var timeTx = CardText(body, "", 44, UIKit.Ink, 0, 1340, 1080, 70, FontStyle.Bold);
-            var listen = CardButton(body, "LISTEN", UIKit.Blue, Color.white, 60, 1430, 300, 150, delegate { act = 2; });
-            var del = CardButton(body, "DELETE", UIKit.Coal, Color.white, 390, 1430, 300, 150, delegate { act = 3; });
-            var post = CardButton(body, "PUT ON THE WALL", UIKit.Leaf, Color.white, 720, 1430, 300, 150, delegate { act = 4; });
-            var next = CardButton(body, "SKIP", Color.white, UIKit.Ink, 90, 1700, 900, 150, delegate { act = 5; });
-            var nextTx = UIKit.LabelOf(next);
-            if (!micOk) { rec.gameObject.SetActive(false); timeTx.text = "Tell the people next to you!"; }
-
-            int state = 0;   // 0 nothing yet, 1 recording, 2 recorded, 3 on the wall
-            AudioClip mic = null, take = null; float recT = 0f;
-            testPress = false;
-            while (act != 5 && !testPress)
-            {
-                listen.gameObject.SetActive(state == 2); del.gameObject.SetActive(state == 2); post.gameObject.SetActive(state == 2);
-                nextTx.text = state == 3 ? "DONE" : "SKIP";
-                if (act == 1)
-                {
-                    act = 0;
-                    if (state == 1) { take = StopRecording(mic); mic = null; state = take != null ? 2 : 0; tunes.Hush = 1f; }
-                    else if (state != 3)
-                    {
-                        voice.Stop();
-                        mic = Microphone.Start(null, false, MaxRecord, 16000);
-                        if (mic != null) { state = 1; recT = 0f; tunes.Hush = 0.1f; take = null; }
-                        else Toast("The microphone is not working.", 2f);
-                    }
-                }
-                else if (act == 2) { act = 0; if (take != null) { voice.Stop(); voice.pitch = 1f; voice.clip = take; voice.Play(); } }
-                else if (act == 3) { act = 0; voice.Stop(); take = null; state = 0; timeTx.text = ""; }
-                else if (act == 4)
-                {
-                    act = 0; voice.Stop();
-                    if (take != null && SaveMemory(take, q)) { state = 3; timeTx.text = "Thank you! Your memory is on the wall."; Sting("moral"); rec.gameObject.SetActive(false); }
-                    else Toast("Could not save it.", 2f);
-                }
-                if (state == 1)
-                {
-                    recT += Time.unscaledDeltaTime;
-                    int left = Mathf.Max(0, MaxRecord - Mathf.FloorToInt(recT));
-                    timeTx.text = "Recording...  0:" + Mathf.FloorToInt(recT).ToString("00") + "   (" + left + " s left)";
-                    rec.transform.localScale = Vector3.one * (1f + 0.05f * Mathf.Sin(Time.unscaledTime * 6f));
-                    recTx.text = "STOP";
-                    if (recT >= MaxRecord - 0.2f) act = 1;
-                    lastInput = Time.unscaledTime;   // talking is not "idle"
-                }
-                else
-                {
-                    rec.transform.localScale = Vector3.one;
-                    recTx.text = state == 2 ? "AGAIN" : "RECORD";
-                    if (state == 2) timeTx.text = "Recorded " + (take != null ? Mathf.RoundToInt(take.length) : 0) + " s";
-                }
-                yield return null;
-            }
-            testPress = false;
-            if (Microphone.IsRecording(null)) Microphone.End(null);
-            tunes.Hush = 1f; voice.Stop();
-        }
-
-        static AudioClip StopRecording(AudioClip mic)
-        {
-            if (mic == null) return null;
-            int pos = Microphone.GetPosition(null);
-            Microphone.End(null);
-            if (pos <= mic.frequency / 2) return null;   // less than half a second
-            var data = new float[pos * mic.channels];
-            mic.GetData(data, 0);
-            var clip = AudioClip.Create("memory", pos, mic.channels, mic.frequency, false);
-            clip.SetData(data, 0);
-            return clip;
-        }
-
-        // ---------- the memory wall (files on this phone only) ----------
-        static string MemoryDir { get { return Path.Combine(Application.persistentDataPath, "memories"); } }
-
-        static string[] MemoryFiles()
-        {
-            if (!Directory.Exists(MemoryDir)) return new string[0];
-            var f = Directory.GetFiles(MemoryDir, "*.wav");
-            System.Array.Sort(f); System.Array.Reverse(f);   // newest first (the names start with the date)
-            return f;
-        }
-
-        bool SaveMemory(AudioClip clip, string q)
-        {
-            try
-            {
-                Directory.CreateDirectory(MemoryDir);
-                string name = "mem_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                File.WriteAllBytes(Path.Combine(MemoryDir, name + ".wav"), Wav(clip));
-                File.WriteAllText(Path.Combine(MemoryDir, name + ".txt"), visitorWho + "\n" + q + "\n" + System.DateTime.Now.ToString("HH:mm"));
-                return true;
-            }
-            catch (System.Exception e) { Debug.LogWarning("[StoryInStock] Memory: " + e.Message); return false; }
-        }
-
-        static byte[] Wav(AudioClip clip)
-        {
-            var data = new float[clip.samples * clip.channels];
-            clip.GetData(data, 0);
-            using (var ms = new MemoryStream())
-            using (var w = new BinaryWriter(ms))
-            {
-                int bytes = data.Length * 2;
-                w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes);
-                w.Write(System.Text.Encoding.ASCII.GetBytes("WAVE"));
-                w.Write(System.Text.Encoding.ASCII.GetBytes("fmt ")); w.Write(16); w.Write((short)1); w.Write((short)clip.channels);
-                w.Write(clip.frequency); w.Write(clip.frequency * clip.channels * 2); w.Write((short)(clip.channels * 2)); w.Write((short)16);
-                w.Write(System.Text.Encoding.ASCII.GetBytes("data")); w.Write(bytes);
-                foreach (var v in data) w.Write((short)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 32767f));
-                w.Flush();
-                return ms.ToArray();
-            }
-        }
-
-        static AudioClip LoadWav(string path)
-        {
-            try
-            {
-                var b = File.ReadAllBytes(path);
-                int ch = System.BitConverter.ToInt16(b, 22), rate = System.BitConverter.ToInt32(b, 24);
-                int p = 12, dataAt = -1, len = 0;
-                while (p + 8 <= b.Length)
-                {
-                    string id = System.Text.Encoding.ASCII.GetString(b, p, 4); int size = System.BitConverter.ToInt32(b, p + 4);
-                    if (id == "data") { dataAt = p + 8; len = Mathf.Min(size, b.Length - dataAt); break; }
-                    p += 8 + size;
-                }
-                if (dataAt < 0 || ch < 1) return null;
-                int n = len / 2;
-                var data = new float[n];
-                for (int i = 0; i < n; i++) data[i] = System.BitConverter.ToInt16(b, dataAt + i * 2) / 32768f;
-                var clip = AudioClip.Create(Path.GetFileNameWithoutExtension(path), n / ch, ch, rate, false);
-                clip.SetData(data, 0);
-                return clip;
-            }
-            catch { return null; }
-        }
-
-        IEnumerator DoWall()
-        {
-            bool back = false, rebuild = true;
-            testPress = false;
-            while (!back && !testPress)
-            {
-                if (rebuild)
-                {
-                    rebuild = false;
-                    var body = CardScreen(Night);
-                    CardText(body, "MEMORY WALL", 80, Color.white, 0, 240, 1080, 110, FontStyle.Bold);
-                    CardText(body, "Voices from visitors. Tap one to listen.", 40, new Color(1f, 1f, 1f, 0.75f), 0, 350, 1080, 64, FontStyle.Normal);
-                    var files = MemoryFiles();
-                    if (files.Length == 0) CardText(body, "No memories yet.\nBe the first!", 56, Color.white, 0, 800, 1080, 200, FontStyle.Bold);
-                    for (int i = 0; i < Mathf.Min(8, files.Length); i++)
-                    {
-                        string wav = files[i];
-                        string who = "", q = "", at = "";
-                        string meta = Path.ChangeExtension(wav, ".txt");
-                        if (File.Exists(meta)) { var l = File.ReadAllLines(meta); who = l.Length > 0 ? l[0] : ""; q = l.Length > 1 ? l[1] : ""; at = l.Length > 2 ? l[2] : ""; }
-                        var b = CardButton(body, "", StoryColor(who), Color.white, 60 + (i % 2) * 490, 450 + (i / 2) * 300, 470, 270, delegate
-                        {
-                            var clip = LoadWav(wav);
-                            if (clip != null) { voice.Stop(); voice.pitch = 1f; voice.clip = clip; voice.Play(); }
-                        });
-                        var t = UIKit.Label(b.transform, "T", "<size=46>►  " + at + "</size>\n" + q, 30, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter, true);
-                        UIKit.Stretch(t.rectTransform); t.rectTransform.offsetMin = new Vector2(20, 12); t.rectTransform.offsetMax = new Vector2(-20, -12);
-                        t.resizeTextForBestFit = true; t.resizeTextMinSize = 22; t.resizeTextMaxSize = 46;
-                        // staff: hold a card for 3 seconds to remove it
-                        var lp = b.gameObject.AddComponent<LongPress>();
-                        lp.onLong = delegate
-                        {
-                            voice.Stop();
-                            try { File.Delete(wav); if (File.Exists(meta)) File.Delete(meta); } catch { }
-                            Toast("Memory removed.", 1.6f); rebuild = true;
-                        };
-                    }
-                    CardButton(body, "BACK", Color.white, UIKit.Ink, 290, 1720, 500, 140, delegate { back = true; });
-                }
-                yield return null;
-            }
-            testPress = false;
-            voice.Stop();
-        }
 
         // ---------- card helpers ----------
         RectTransform CardScreen(Color bg)

@@ -305,7 +305,7 @@ namespace StoryInStock.EditorTools
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.maxTextureSize = 4096;
             ti.isReadable = false;
-            ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti.textureCompression = TextureImporterCompression.Compressed;
         }
 
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)

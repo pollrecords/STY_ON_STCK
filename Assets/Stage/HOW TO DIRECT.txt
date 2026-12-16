@@ -181,3 +181,9 @@ from the same text file: Assets/Resources/Story/chapter1.txt
   3. Use the same name in the story text (@bg, @cast, @shot).
   4. @tint off if the art already has its own colours.
   5. Press Play.
+
+WHO IS IN FRONT (in @shot, @cast and @enter)
+  chen:60:behind        behind everyone else on stage (an old man behind his taxi)
+  chen:-250:infront     in front of everyone else
+  Cars come closer when their size grows: @shot store | car:230:0.22:front ... then @cast car:190:0.82:front
+  Inside the car: background 'carride'. A background layer with 'scroll' in its name rolls by for ever (the view from a car window)

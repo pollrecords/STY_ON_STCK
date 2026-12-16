@@ -58,16 +58,16 @@ namespace StoryInStock
                 voice = UIKit.Label(card.transform, "Voice", "", 44, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
                 UIKit.Place(voice.rectTransform, 30, 14, 940, 270);
                 voice.resizeTextForBestFit = true; voice.resizeTextMinSize = 28; voice.resizeTextMaxSize = 44; voice.verticalOverflow = VerticalWrapMode.Truncate;
-                hintTx = UIKit.Label(card.transform, "Hint", "", 34, UIKit.Hex("8A7358"), FontStyle.Bold);
-                UIKit.Place(hintTx.rectTransform, 0, 290, 1000, 56);
+                hintTx = UIKit.Label(card.transform, "Hint", "", 46, UIKit.Plum, FontStyle.Bold);
+                UIKit.Place(hintTx.rectTransform, 0, 272, 1000, 72);
                 float pw = 600f, ph = pw * bodyTex.height / bodyTex.width;
                 var phone = UIKit.Node("Phone", rt); UIKit.Place(phone, 540 - pw / 2, 1920 - ph - 30, pw, ph);
                 var pi = phone.gameObject.AddComponent<RawImage>(); pi.texture = bodyTex; pi.raycastTarget = false;
                 phoneGo = phone.gameObject;
                 targetTx = UIKit.Label(phone, "Target", "", 52, UIKit.Ink, FontStyle.Bold);
-                UIKit.Place(targetTx.rectTransform, 0.17f * pw, 0.262f * ph, 0.66f * pw, 0.07f * ph);
+                UIKit.Place(targetTx.rectTransform, 0.185f * pw, 0.282f * ph, 0.62f * pw, 0.062f * ph);
                 typedTx = UIKit.Label(phone, "Typed", "", 52, UIKit.Hex("7A1F1F"), FontStyle.Bold);
-                UIKit.Place(typedTx.rectTransform, 0.17f * pw, 0.387f * ph, 0.66f * pw, 0.07f * ph);
+                UIKit.Place(typedTx.rectTransform, 0.185f * pw, 0.4f * ph, 0.62f * pw, 0.062f * ph);
                 foreach (var t in new[] { targetTx, typedTx })
                 {
                     Object.Destroy(t.GetComponent<ScaledText>());
@@ -80,6 +80,7 @@ namespace StoryInStock
                     string key = k; Image glow;
                     var b = DialGame.DrawnKey(host, phone, key, out glow, kp);
                     b.onClick.AddListener(delegate { Key(key); });
+                    glows[key] = glow;
                     if (key == "CALL") callBtn = b.gameObject;
                 }
                 // menu options (big buttons), in place of the phone
@@ -122,9 +123,62 @@ namespace StoryInStock
             root.SetActive(false);
         }
 
+        readonly Dictionary<string, Image> glows = new Dictionary<string, Image>();
+        string guide = "";      // the number being typed with help (empty = free typing)
+        int slipsHere; float quiet; bool helpNow; readonly List<int> slipped = new List<int>();
+        /// <summary>For testing in the editor: what is typed, and whether the next key glows.</summary>
+        public string TestTyped { get { return typed; } } public bool TestGlow { get { return helpNow; } }
+
+        void Glow(string key)
+        {
+            float p = (Mathf.Sin(Time.unscaledTime * 6f) + 1f) * 0.5f;
+            foreach (var kv in glows) kv.Value.color = kv.Key != key ? new Color(1f, 1f, 1f, 0f) : key == "CALL" ? new Color(0.45f, 0.94f, 0.46f, 0.45f + 0.4f * p) : new Color(1f, 0.86f, 0.2f, 0.45f + 0.4f * p);
+            foreach (var kv in glows) DialGame.Beat(kv.Value, kv.Key == key, key == "CALL" ? new Color(0.35f, 0.95f, 0.4f) : new Color(1f, 0.85f, 0.15f));
+        }
+
+        /// <summary>
+        /// Typing a number with help: only right digits stay. After one slip "try again", after two (or a few quiet seconds)
+        /// the next key glows and its digit shows on the phone. Nobody gets stuck. 'start' = digits shown from the beginning.
+        /// </summary>
+        IEnumerator TypeWithHelp(string number, string shown)
+        {
+            typed = ""; typedTx.text = ""; call = false; guide = number; slipsHere = 0; quiet = 0f; helpNow = false; slipped.Clear();
+            hintTx.text = "Type the next digit";
+            int at = -1, helped = 0;
+            while (true)
+            {
+                if (at != typed.Length) { at = typed.Length; helpNow = helped >= 3 && at < number.Length; if (!helpNow) hintTx.text = at == 0 ? "Type the first digit" : at < number.Length ? "Good! Next digit" : "Now press the green CALL key"; }
+                bool done = typed.Length >= number.Length;
+                if (!host.Paused) quiet += Time.unscaledDeltaTime;
+                if (!done && !helpNow && (slipsHere >= 2 || quiet > 5f)) { helpNow = true; helped++; if (!slipped.Contains(at)) slipped.Add(at); host.Tone(660f, 880f, 0.18f, 0.04f); }
+                if (helpNow && !done) hintTx.text = "<size=64><b>Press  " + number[typed.Length] + "</b></size>";
+                Glow(done ? "CALL" : helpNow ? number[typed.Length].ToString() : "");
+                var sb = new StringBuilder();   // on the green screen: what you know so far, and the digit to press
+                for (int i = 0; i < number.Length; i++) sb.Append(i < typed.Length || i < shown.Length && shown[i] != '_' || helpNow && i == typed.Length ? number[i] : '_');
+                Target(Spaced(sb.ToString()));
+                if (call) { call = false; if (done) break; hintTx.text = "Type the whole number first"; }
+                yield return null;
+            }
+            guide = ""; Glow("");
+        }
+
         void Key(string k)
         {
             if (host.Paused) return;
+            quiet = 0f;
+            if (guide.Length > 0 && k != "CALL" && k != "DEL")
+            {
+                if (typed.Length >= guide.Length) return;
+                if (k[0] != guide[typed.Length])
+                {
+                    slipsHere++; if (!slipped.Contains(typed.Length)) slipped.Add(typed.Length);
+                    host.Tone(220f, 0f, 0.15f, 0.05f); Motion.Buzz(90);
+                    hintTx.text = "Not that one. Try again.";
+                    Image gi; if (glows.TryGetValue(k, out gi)) host.StartCoroutine(host.Shake((RectTransform)gi.rectTransform.parent));
+                    return;
+                }
+                slipsHere = 0; helpNow = false;
+            }
             if (k == "DEL") { if (typed.Length > 0) typed = typed.Substring(0, typed.Length - 1); }
             else if (k == "CALL") { call = true; return; }
             else if (typed.Length < 12) typed += k;
@@ -135,7 +189,7 @@ namespace StoryInStock
         static string Spaced(string d)
         {
             var sb = new StringBuilder();
-            for (int i = 0; i < d.Length; i++) { if (i > 0 && (i == 4 || i == 7)) sb.Append(' '); sb.Append(d[i]); }
+            for (int i = 0; i < d.Length; i++) { if (i > 0 && (i == 4 || i == 7)) sb.Append('\u00A0'); sb.Append(d[i]); }
             return sb.ToString();
         }
 
@@ -231,7 +285,7 @@ namespace StoryInStock
             var sb = new StringBuilder();
             for (int i = 0; i < want.Length; i++)
             {
-                if (i > 0 && (i == 4 || i == 7)) sb.Append(' ');
+                if (i > 0 && (i == 4 || i == 7)) sb.Append('\u00A0');
                 bool ok = i < got.Length && got[i] == want[i];
                 if (ok) right++;
                 char c = i < got.Length ? got[i] : '_';
@@ -276,15 +330,16 @@ namespace StoryInStock
             hintTx.text = "Type the whole number, then press CALL";
             keypad.SetActive(true);
             host.Guide("typeback");
-            yield return TypeNumber();
-            int right;
-            voice.text = "You typed:\n<size=64><b>" + Marked(number, typed, out right) + "</b></size>\nThe number:  <b>" + Spaced(number) + "</b>";
+            voice.text = "Now type it from memory.\n<size=36>Forgot a digit? Wait a moment, and its key will glow.</size>";
+            yield return TypeWithHelp(number, "");
+            int right = number.Length - slipped.Count;   // remembered without help
+            voice.text = "You did it!\n<size=64><b><color=#3E8E4E>" + Spaced(number) + "</color></b></size>";
             int best = PlayerPrefs.GetInt("memory_best", 0);
-            typedTx.text = "<size=48><b>" + right + " of " + number.Length + " digits right!</b></size>";
+            typedTx.text = "<size=48><b>" + right + " of " + number.Length + "!</b></size>";
             hintTx.text = right > best ? "A new best!" : "Your best: " + best + " of " + number.Length;
             PlayerPrefs.SetInt("memory_best", Mathf.Max(best, right)); PlayerPrefs.SetInt("memory_last", right); PlayerPrefs.Save();
             host.Tone(right == number.Length ? 660f : 440f, right == number.Length ? 990f : 0f, 0.2f, 0.05f); Motion.Buzz(right == number.Length ? 250 : 60);
-            Remember(number, typed);
+            Remember(number, typed); Target("");
             yield return host.Wait(3.5f);
             root.SetActive(false);
         }
@@ -303,11 +358,22 @@ namespace StoryInStock
             voice.text = "What was the driver's number again?\n<size=60><b>" + Spaced(memory.ToString()) + "</b></size>";
             phoneGo.SetActive(true); Target(Spaced(memory.ToString()));
             hintTx.text = "Type the whole number, then press CALL";
-            yield return TypeNumber();
+            // the first try is free (a wrong number reaches somebody else); after that the keys help
+            bool help = tries > 0;
+            if (!help)
+            {
+                typed = ""; typedTx.text = ""; call = false; quiet = 0f;
+                while (!(call && typed.Length >= 3) && !help) { if (call && typed.Length < 3) call = false; if (!host.Paused) quiet += Time.unscaledDeltaTime; help = quiet > 7f; yield return null; }
+            }
+            if (help)
+            {
+                voice.text = "What was the driver's number again?\n<size=36>Not sure? Wait a moment, and the key will glow.</size>";
+                yield return TypeWithHelp(number, memory.ToString());
+            }
             Correct = typed == number;
             int right;
             voice.text = "<size=64><b>" + Marked(number, typed, out right) + "</b></size>";
-            typedTx.text = "<size=48><b>" + (Correct ? "Every digit right!" : right + " of " + number.Length + " digits right") + "</b></size>";
+            typedTx.text = "<size=48><b>" + (Correct ? "All right!" : right + " of " + number.Length + " digits right") + "</b></size>";
             hintTx.text = "";
             Remember(number, typed);
             yield return host.Wait(1.6f);
