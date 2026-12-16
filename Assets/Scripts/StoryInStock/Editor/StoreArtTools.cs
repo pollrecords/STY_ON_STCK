@@ -950,8 +950,8 @@ namespace StoryInStock.EditorTools
             ti.mipmapEnabled = true;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.npotScale = TextureImporterNPOTScale.None;
-            ti.maxTextureSize = 4096;
-            ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti.maxTextureSize = assetPath.Contains("/Characters/") ? 2048 : 4096;   // a customer is never bigger than 2048 on a phone screen, and the store opens faster
+            ti.textureCompression = TextureImporterCompression.Compressed;
         }
     }
 }

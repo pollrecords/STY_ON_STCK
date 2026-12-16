@@ -125,6 +125,30 @@ MonoBehaviour:
       width: 1
       height: 1
   - kind: bg
+    group: carride
+    layer: 00_trees_scroll
+    order: 0
+    texture: {fileID: 2800000, guid: 50ed314212bcb17428af777c22eff3f3, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
+    group: carride
+    layer: 10_inside
+    order: 10
+    texture: {fileID: 2800000, guid: a2a445bfc0be9584ca2a0498aefae76b, type: 3}
+    headX: 0.5
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+  - kind: bg
     group: collar
     layer: 00_cat
     order: 0

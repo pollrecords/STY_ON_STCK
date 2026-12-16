@@ -41,6 +41,7 @@ namespace StoryInStock
             public string shown = "";                       // the pose on screen (a new one melts in)
             public float pop;                               // a small "alive" bounce when the pose changes
             public List<float> fade = new List<float>();    // each picture: 1 = shown, going to 0 = melting away
+            public readonly List<RawImage> shade = new List<RawImage>();   // the soft shadow on the wall behind them
         }
 
         class BgSet
@@ -434,6 +435,7 @@ namespace StoryInStock
                 node.anchoredPosition = Vector2.zero;
                 var ri = node.gameObject.AddComponent<RawImage>();
                 ri.texture = e.texture; ri.uvRect = Cover(e.texture, e.crop); ri.raycastTarget = false;
+                if (e.layer.ToLowerInvariant().Contains("scroll")) e.texture.wrapMode = TextureWrapMode.Mirror;   // the view from a car window: it rolls by for ever
                 set.layers.Add(node); set.names.Add(e.layer.ToLowerInvariant());
                 set.depth.Add(list.Count > 1 ? i / (float)(list.Count - 1) : 0f);
                 // an open mouth sits exactly on the picture under it
@@ -510,11 +512,13 @@ namespace StoryInStock
             string key = StageLibrary.Norm(p[0]);
             if (key == "" || key == "none") return;
             string slot = p.Length > 1 && p[1].Length > 0 ? p[1] : "center";
-            float scale = 1f; bool flip = false, noflip = false, sized = false, lifted = false; string pose = null; float lift = 0f;
+            float scale = 1f; bool flip = false, noflip = false, sized = false, lifted = false; int depth = 0; string pose = null; float lift = 0f;
             for (int i = 2; i < p.Length; i++)
             {
                 string e = p[i].ToLowerInvariant(); float f = 1f;
                 if (e == "flip") flip = true;
+                else if (e == "behind") depth = -1;   // behind everyone else on stage (an old man behind his taxi)
+                else if (e == "infront") depth = 1;      // in front of everyone else
                 else if (e == "noflip") noflip = true;   // turn a mirrored character back
                 else if (e.StartsWith("up") && e.Length > 2 && P(e.Substring(2), ref f)) { lift = f; lifted = true; }   // up-300 = lower (behind a boat's edge)
                 else if (P(e, ref f)) { scale = f; sized = true; }
@@ -529,6 +533,7 @@ namespace StoryInStock
                 if (noflip) a.flip = false;
                 if (lifted) a.tlift = lift;
                 if (sized) a.hTarget = lib.actorHeight * scale;
+                if (depth < 0) a.rt.SetAsFirstSibling(); else if (depth > 0) a.rt.SetAsLastSibling();
                 RefreshLayers(a);
                 return;
             }
@@ -537,6 +542,7 @@ namespace StoryInStock
             a.tx = x; a.x = x + (x < -1f ? -90f : (x > 1f ? 90f : 0f)); a.a = 0f; a.ta = 1f;
             if (lift > 0f) { a.tlift = lift; a.lift = -250f; }
             else if (lifted) a.tlift = a.lift = lift;   // up onto something: it jumps up from below
+            if (depth < 0) a.rt.SetAsFirstSibling();
             actors.Add(a);
             RefreshLayers(a);
         }
@@ -564,6 +570,7 @@ namespace StoryInStock
                 var tx = UIKit.Label(rt, "T", key.ToUpper() + "\n<size=30>add Assets/Stage/Characters/" + key + ".png</size>", 50, UIKit.Coal);
                 UIKit.Stretch(tx.rectTransform);
             }
+            if (list.Count > 0) AddShadow(a, w, h);
             foreach (var e in list)
             {
                 var node = UIKit.Node(e.layer, rt); UIKit.Stretch(node);
@@ -576,6 +583,49 @@ namespace StoryInStock
             }
             return a;
         }
+
+        static readonly Color Shade = new Color(0.16f, 0.08f, 0.14f, 1f);   // warm violet, like the painted shadows: never black
+        static Sprite footShade;
+
+        /// <summary>Grounds a person in the picture: their own shape, dark and soft, on the wall behind them, and a pool of shade at the feet.</summary>
+        void AddShadow(Actor a, float w, float h)
+        {
+            if (footShade == null)
+            {
+                const int n = 64; var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)) / (n / 2f);
+                        float k = Mathf.Clamp01(1f - d); tex.SetPixel(x, y, new Color(1f, 1f, 1f, k * k * (3f - 2f * k)));
+                    }
+                tex.Apply(); footShade = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+            }
+            var feet = UIKit.Node("FootShade", a.rt); feet.anchorMin = feet.anchorMax = new Vector2(0.5f, 0f); feet.pivot = new Vector2(0.5f, 0.5f);
+            feet.sizeDelta = new Vector2(w * 0.95f, Mathf.Max(26f, h * 0.055f)); feet.anchoredPosition = new Vector2(w * 0.04f, h * 0.012f);
+            var fi = feet.gameObject.AddComponent<Image>(); fi.sprite = footShade; fi.raycastTarget = false; fi.color = new Color(Shade.r, Shade.g, Shade.b, 0.5f);
+            if (Critter(a.key) || Vehicle(a.key)) return;   // low to the ground: the pool is enough
+            // a few faint copies side by side: a soft edge without a blur
+            for (int i = 0; i < 4; i++)
+            {
+                var s = UIKit.Node("Shade" + i, a.rt); UIKit.Stretch(s);
+                var o = new Vector2(h * (0.014f + 0.006f * i), -h * (0.002f + 0.003f * i));
+                s.offsetMin = o; s.offsetMax = o;
+                var ri = s.gameObject.AddComponent<RawImage>(); ri.raycastTarget = false; ri.color = new Color(Shade.r, Shade.g, Shade.b, 0.14f);
+                a.shade.Add(ri);
+            }
+        }
+
+        /// <summary>Is there a person or an animal under this point of the screen (pixels)?</summary>
+        public bool HitActor(Vector2 screen, string key = null)
+        {
+            foreach (var a in actors)
+                if (!a.leaving && a.a > 0.3f && (key == null || a.key == key) && RectTransformUtility.RectangleContainsScreenPoint(a.rt, screen, null)) return true;
+            return false;
+        }
+
+        /// <summary>A little bounce from whoever is on stage: "tap me".</summary>
+        public void Beckon() { foreach (var a in actors) if (!a.leaving) a.pop = 1f; }
 
         /// <summary>"10_face@sad" -> base "face", variant "sad".</summary>
         public static void ParseLayer(string layer, out string baseName, out string variant)
@@ -834,6 +884,7 @@ namespace StoryInStock
                     if (n.Contains("water")) extra = new Vector2(Mathf.Sin(time * 0.35f) * 16f, Mathf.Sin(time * 0.8f) * 5f);
                     else if (n.Contains("rail") || n.Contains("boat")) { rock = Mathf.Sin(time * 1.1f) * 10f; extra = new Vector2(0f, rock); r = Mathf.Sin(time * 0.75f) * 1.2f; }
                     else if (n.Contains("cloud")) extra = new Vector2(Mathf.Repeat(time * 6f, 80f) - 40f, 0f);
+                    else if (n.Contains("scroll")) { var pic = s.layers[i].GetComponent<RawImage>(); var u = pic.uvRect; u.x = Mathf.Repeat(u.x + dt * 0.14f, 2f); pic.uvRect = u; }
                     s.layers[i].anchoredPosition = new Vector2(-fx * s.depth[i] * 40f, -fy * s.depth[i] * 20f) + extra;
                     s.layers[i].localEulerAngles = new Vector3(0f, 0f, r);
                 }
@@ -1045,6 +1096,12 @@ namespace StoryInStock
                         if (a.fade[k] <= 0f) a.imgs[k].enabled = false;
                     }
                     col.a = a.fade[k]; a.imgs[k].color = col;
+                }
+                if (a.shade.Count > 0)
+                {
+                    RawImage now = null;
+                    for (int k = 0; k < a.imgs.Count; k++) if (a.imgs[k].enabled && a.fade[k] >= 1f) { now = a.imgs[k]; break; }
+                    foreach (var s in a.shade) { s.enabled = now != null; if (now != null && s.texture != now.texture) { s.texture = now.texture; s.uvRect = now.uvRect; } }
                 }
             }
 

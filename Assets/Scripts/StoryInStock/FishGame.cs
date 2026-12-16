@@ -20,7 +20,7 @@ namespace StoryInStock
 
         public readonly GameObject root;
         readonly StoryGame host;
-        readonly Text info, count, actionTx, meterTx, catchTx;
+        readonly Text title, info, count, actionTx, meterTx, catchTx;
         readonly Button action;
         readonly Image actionBg, meterFill;
         readonly GameObject meter;
@@ -78,11 +78,11 @@ namespace StoryInStock
             // heading and the one instruction, large and plain (below the A+ / VO / speed buttons)
             var head = UIKit.Box("Heading", rt, new Color(1f, 0.98f, 0.93f, 0.82f));
             UIKit.Place(head.rectTransform, 40, 200, 1000, 320); head.raycastTarget = false;
-            var title = UIKit.Label(head.transform, "Title", "FISHING", 64, UIKit.Ink);
+            title = UIKit.Label(head.transform, "Title", "FISHING", 68, UIKit.Ink);
             UIKit.Place(title.rectTransform, 20, 10, 960, 80);
             count = UIKit.Label(head.transform, "Count", "", 40, UIKit.Hex("2F5F73"));
             UIKit.Place(count.rectTransform, 20, 88, 960, 50);
-            info = UIKit.Label(head.transform, "Info", "", 40, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
+            info = UIKit.Label(head.transform, "Info", "", 46, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true);
             UIKit.Place(info.rectTransform, 24, 140, 952, 170);
 
             // the throw meter: fills as the arm stretches out
@@ -115,8 +115,110 @@ namespace StoryInStock
             fishPic = fp.gameObject.AddComponent<RawImage>(); fishPic.raycastTarget = false;
             fishFit = fp.gameObject.AddComponent<AspectRatioFitter>(); fishFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             catchCard.gameObject.SetActive(false);
+
+            // Austin shows it again, whenever you want (only while you get ready to throw)
+            var ag = UIKit.Btn(rt, "Again", "SHOW ME AGAIN", Color.white, UIKit.Ink, 40);
+            UIKit.Place(ag.GetComponent<RectTransform>(), 690, 1740, 360, 130);
+            ag.onClick.AddListener(delegate { if (!host.Paused) showAgain = true; });
+            again = ag.gameObject; again.SetActive(false);
             Water(false);
             root.SetActive(false);
+        }
+        readonly GameObject again; bool showAgain;
+
+        // ======================================================== Austin shows how to fish
+        /// <summary>False = Austin teaches before the first throw (every new visitor).</summary>
+        public bool Taught;
+        /// <summary>For testing in the editor: goes to the next step of the lesson.</summary>
+        public bool TestNext;
+        public const string SayIdle = "No rush, mate. Just tap the yellow button to throw your line.",
+                            SayEarly = "Too soon, mate! That was only a nibble. Wait for the big shake.",
+                            SayLost = "It got away! No worries, mate. Let's have another go.";
+        static readonly string[] Teach = {
+            "Alright mate, welcome to my boat! Let me show you how we fish. It's four easy steps.",
+            "One: throw the line. Hold your phone, and stretch your arm out, long and slow. Or just tap the yellow button.",
+            "Two: we wait. Hold still, and watch the float. A little shake is only a nibble. Don't pull yet!",
+            "Three: a BIG shake! That's our fish! Pull your arm back to you, or tap the green button.",
+            "Four: bring it in. Each time it shakes, pull again, until the fish is in our boat.",
+            "And that's it! Ready, mate? Let's catch one for dinner!" };
+        static readonly string[] TeachTitle = { "FISHING WITH AUSTIN", "1. THROW", "2. WAIT", "3. PULL!", "4. BRING IT IN", "YOUR TURN!" };
+        static readonly string[] TeachDo = { "", "STRETCH OUT", "HOLD STILL", "PULL BACK", "PULL AGAIN", "" };
+        static readonly string[] TeachPose = { "@wave", "@explain", "@tell", "@idea", "@point", "@smile" };
+        GameObject lesson;
+
+        IEnumerator Lesson(Vector2 rest)
+        {
+            if (lesson != null) Object.Destroy(lesson);
+            again.SetActive(false); catchCard.gameObject.SetActive(false); action.gameObject.SetActive(false);
+            var rt = UIKit.Node("Lesson", root.transform); UIKit.Stretch(rt); lesson = rt.gameObject;
+            var an = UIKit.Node("Austin", rt); var ai = an.gameObject.AddComponent<RawImage>(); ai.raycastTarget = false;
+            // the phone in the hand: it makes the same move as the arm
+            var ph = UIKit.Box("Phone", rt, UIKit.Hex("F4EEFF")); ph.raycastTarget = false; var pr = ph.rectTransform;
+            pr.anchorMin = pr.anchorMax = new Vector2(0f, 1f); pr.pivot = new Vector2(0.5f, 0.5f); pr.sizeDelta = new Vector2(150f, 264f);
+            var ol = ph.gameObject.AddComponent<Outline>(); ol.effectColor = UIKit.Hex("3A2A33"); ol.effectDistance = new Vector2(6f, -6f);
+            var sc = UIKit.Box("Screen", ph.transform, UIKit.Plum); UIKit.Stretch(sc.rectTransform); sc.rectTransform.offsetMin = new Vector2(14, 28); sc.rectTransform.offsetMax = new Vector2(-14, -28); sc.raycastTarget = false;
+            var doBox = UIKit.Box("Do", rt, UIKit.Hex("3A2A33")); UIKit.Place(doBox.rectTransform, 40, 1440, 380, 76); doBox.raycastTarget = false;
+            var doTx = UIKit.Label(doBox.transform, "T", "", 42, Color.white, FontStyle.Bold); UIKit.Stretch(doTx.rectTransform);
+            var btn = UIKit.Box("Button", rt, UIKit.Sun); UIKit.Place(btn.rectTransform, 80, 1540, 300, 120); btn.raycastTarget = false;
+            var btnTx = UIKit.Label(btn.transform, "T", "", 54, UIKit.Ink, FontStyle.Bold); UIKit.Stretch(btnTx.rectTransform);
+            var tap = UIKit.Dot("Tap", rt, UIKit.Plum); tap.raycastTarget = false; UIKit.Place(tap.rectTransform, 290, 1580, 100, 100); tap.rectTransform.pivot = new Vector2(0.5f, 0.5f); tap.rectTransform.anchoredPosition += new Vector2(50f, -50f);
+            int at = 0, shown = -1; bool quit = false;
+            var next = UIKit.Btn(rt, "Next", "NEXT", UIKit.Leaf, Color.white, 62); UIKit.Place(next.GetComponent<RectTransform>(), 40, 1710, 600, 160);
+            var nr = next.GetComponent<RectTransform>(); nr.pivot = new Vector2(0.5f, 0.5f); nr.anchoredPosition += new Vector2(300f, -80f);
+            next.onClick.AddListener(delegate { if (!host.Paused) at++; });
+            var skip = UIKit.Btn(rt, "Skip", "SKIP", Color.white, UIKit.Ink, 46); UIKit.Place(skip.GetComponent<RectTransform>(), 680, 1735, 360, 120);
+            skip.onClick.AddListener(delegate { if (!host.Paused) quit = true; });
+            var spot = new Vector2(330f, 900f); var hand = new Vector2(230f, 1270f);
+            float t = 0f, last = 0f; meter.SetActive(false); TestNext = false;
+            while (at < Teach.Length && !quit)
+            {
+                if (shown != at)
+                {
+                    shown = at; t = last = 0f;
+                    title.text = TeachTitle[at]; count.text = at == 0 || at == Teach.Length - 1 ? "" : "Step " + at + " of 4"; info.text = Teach[at];
+                    Texture tex; Rect uv;
+                    if (host.PersonPicture("austin", TeachPose[at], out tex, out uv)) { float h = 1060f, w = h * tex.width * uv.width / Mathf.Max(1f, tex.height * uv.height); ai.texture = tex; ai.uvRect = uv; UIKit.Place(an, 830f - w * 0.5f, 880f, w, h); }
+                    bool moves = at >= 1 && at <= 4;
+                    ph.gameObject.SetActive(moves); doBox.gameObject.SetActive(moves); doTx.text = TeachDo[at];
+                    bool press = at == 1 || at == 3 || at == 4;
+                    btn.gameObject.SetActive(press); tap.gameObject.SetActive(press); btn.color = at == 1 ? UIKit.Sun : UIKit.Leaf; btnTx.text = at == 1 ? "CAST" : "PULL!"; btnTx.color = at == 1 ? UIKit.Ink : Color.white;
+                    UIKit.LabelOf(next).text = at == Teach.Length - 1 ? "LET'S FISH!" : "NEXT"; skip.gameObject.SetActive(at < Teach.Length - 1);
+                    host.SayAustin(Teach[at]); Motion.Begin();
+                }
+                if (host.Paused) { yield return null; continue; }
+                t += Time.unscaledDeltaTime;
+                float c = Mathf.Repeat(t, 3.4f), was = Mathf.Repeat(last, 3.4f); bool start = c < was || last == 0f; last = t;
+                Vector2 hp = hand; float size = 1f, tilt = 0f; var fl = rest; float lean = 0f, sh = 0f; var fish = spot;
+                if (at == 1)
+                {   // the arm goes out (the phone moves away from you), the rod throws
+                    float o = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(c / 1.5f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((c - 2.8f) / 0.5f)));
+                    hp += new Vector2(0f, -190f * o); size = 1f - 0.3f * o; lean = c < 1.5f ? -35f * o : Mathf.Lerp(20f, 0f, (c - 1.5f) / 1.5f);
+                    float fly = Mathf.Clamp01((c - 1.5f) / 0.8f); fl = Vector2.Lerp(rest, spot, fly); fl.y -= Mathf.Sin(fly * Mathf.PI) * 300f;
+                }
+                else if (at == 2)
+                {   // the float bobs, small nibbles: a short tick you can feel
+                    fl = spot + new Vector2(0f, Mathf.Sin(t * 2.2f) * 8f + (c < 0.25f ? 14f : 0f)); lean = 10f; sh = 0.4f;
+                    fish = spot + new Vector2(Mathf.Cos(t) * 150f, 40f + Mathf.Sin(t) * 45f);
+                    if (start) { Motion.Buzz(60); host.StartCoroutine(Ripple(spot, 120f)); }
+                }
+                else if (at == 3 || at == 4)
+                {   // the big shake, then the arm comes back (the phone moves towards you)
+                    bool shakes = c < 1.1f; float o = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((c - 1.2f) / 0.5f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((c - 2.7f) / 0.5f)));
+                    if (shakes) { hp += new Vector2(Mathf.Sin(t * 60f) * 12f, Mathf.Cos(t * 47f) * 6f); tilt = Mathf.Sin(t * 55f) * 5f; }
+                    hp += new Vector2(0f, 60f * o); size = 1f + 0.3f * o; lean = (shakes ? 12f + Mathf.Sin(t * 25f) * 5f : 10f) - 45f * o; sh = 0.55f;
+                    float near = at == 3 ? 0f : Mathf.Clamp01((Mathf.Floor(Mathf.Repeat(t, 10.2f) / 3.4f) + o) / 3f);
+                    fl = Vector2.Lerp(spot, rest + new Vector2(-40f, 200f), near * 0.85f) + new Vector2(shakes ? Mathf.Sin(t * 30f) * 8f : 0f, shakes ? 26f : 0f); fish = fl + new Vector2(0f, 40f);
+                    if (start) { Motion.Buzz(at == 3 ? 700 : 350); host.Tone(180f, 140f, 0.3f, 0.05f); host.StartCoroutine(Ripple(fl, 300f)); }
+                }
+                Rod(lean); Float(fl); Shadow(fish, sh, 0f);
+                pr.anchoredPosition = new Vector2(hp.x, -hp.y); pr.localScale = Vector3.one * size; pr.localEulerAngles = new Vector3(0f, 0f, tilt);
+                float k = Mathf.Repeat(t, 1.2f) / 1.2f; tap.rectTransform.localScale = Vector3.one * (0.6f + 0.8f * k); tap.color = new Color(UIKit.Plum.r, UIKit.Plum.g, UIKit.Plum.b, 0.8f * (1f - k));
+                nr.localScale = Vector3.one * (host.Talking ? 1f : 1f + 0.035f * Mathf.Sin(t * 5f));   // he is done talking: your turn
+                if (TestNext) { TestNext = false; at++; }
+                yield return null;
+            }
+            host.HushAustin(); Object.Destroy(lesson); lesson = null; Shadow(spot, 0f, 0f); Rod(0f); Float(rest);
+            action.gameObject.SetActive(true); pressed = showAgain = false;
         }
 
         /// <summary>A simple painted-looking fish made of shapes (until fish art is added).</summary>
@@ -229,7 +331,7 @@ namespace StoryInStock
 
         // sounds: the pond all through the game, and a fish swimming/splashing on the bite and the catch
         // (Resources/Audio/Fishing/pond and fish_swim; volumes here)
-        public static float PondVolume = 0.55f, SwimVolume = 0.9f;
+        public static float PondVolume = 0.13f, SwimVolume = 0.55f;   // the water stays under Austin's music
         AudioSource pond; AudioClip swim;
 
         void Water(bool on)
@@ -250,7 +352,7 @@ namespace StoryInStock
             bool medium = mode == "medium" || mode == "hard";
             int need = medium ? 2 : 1, caught = 0, early = 0, missed = 0;
             float stretch = medium ? StretchMedium : StretchEasy;
-            float pullTime = medium ? 2.2f : 4f;
+            float pullTime = medium ? 3.5f : 6f;
             Motion.Begin();
             reactions.Clear();
             // the sensors may need a moment to send their first values after they are switched on
@@ -258,9 +360,12 @@ namespace StoryInStock
             root.SetActive(true); catchCard.gameObject.SetActive(false);
             Water(true);
             var rest = RodBase - new Vector2(0f, RodLength);   // the bait hangs at the rod's tip
-            Rod(0f);
+            Rod(0f); action.gameObject.SetActive(true);
+            if (lesson != null) { Object.Destroy(lesson); lesson = null; }
+            if (!Taught) { Taught = true; yield return Lesson(rest); }
             while (caught < need)
             {
+                title.text = "1. THROW";
                 count.text = "Fish caught: " + caught + " of " + need;
                 Float(rest);
                 bool motion = Motion.Available;
@@ -269,11 +374,11 @@ namespace StoryInStock
 
                 // 1. CAST: stretch the arm out long and slowly (or throw quickly)
                 info.text = motion
-                    ? "Hold the phone and stretch your arm out, long and slow, like throwing a line.\nA quick throw works too."
-                    : "Tap CAST to throw your line.";
+                    ? "Stretch your arm out, long and slow.\nOr tap the <b>yellow button</b>."
+                    : "Tap the <b>yellow button</b> to throw your line.";
                 SetAction("CAST", true, UIKit.Sun);
                 meter.SetActive(motion); meterFill.fillAmount = 0f; meterTx.text = "STRETCH OUT";
-                arm.Reset(); pressed = false;
+                arm.Reset(); pressed = showAgain = false; again.SetActive(true); float idle = 0f, remind = 9f;
                 float power = 0.6f, still = 0f, swing = 0f;
                 Vector3 castDown = Motion.Down;   // how the phone pointed before the cast: the swing of the rod is measured from here
                 Vector3 castDir = Vector3.zero, peakVel = Vector3.zero;
@@ -283,6 +388,9 @@ namespace StoryInStock
                     if (!host.Paused)
                     {
                         float dt = Time.unscaledDeltaTime;
+                        idle += dt; action.transform.localScale = Vector3.one * (1f + (idle > 5f ? 0.07f : 0.03f) * Mathf.Sin(idle * 5f));
+                        if (idle > remind && !host.Talking) { remind = idle + 18f; host.SayAustin(SayIdle); }   // nobody is left standing there
+                        if (showAgain) break;
                         arm.Tick(dt);
                         if (arm.Speed > peakVel.magnitude) peakVel = arm.Velocity;
                         // how far the hand went out (straight-line distance, in any direction), not how much it wobbled
@@ -303,6 +411,8 @@ namespace StoryInStock
                     }
                     yield return null;
                 }
+                again.SetActive(false); action.transform.localScale = Vector3.one; host.HushAustin();
+                if (showAgain) { meter.SetActive(false); yield return Lesson(rest); continue; }
                 meterFill.fillAmount = 1f; meterTx.text = "THROW!";
                 host.Tone(520f, 300f, 0.25f, 0.05f);
                 Motion.Buzz(false);
@@ -321,7 +431,7 @@ namespace StoryInStock
                 bool hooked = false;
                 while (!hooked)
                 {
-                    info.text = "Hold still and watch the float.\nA fish is coming... small ticks are only nibbles. Pull on the BIG rumble.";
+                    title.text = "2. WAIT"; info.text = "Hold still. Little shakes are only nibbles.\nWait for the <b>BIG shake</b>!";
                     SetAction("WAIT...", false, UIKit.Sun);
                     float wait = Random.Range(3f, 6.5f);
                     int nibbles = Random.Range(1, 3);
@@ -349,8 +459,8 @@ namespace StoryInStock
                     }
                     if (!scared) { hooked = true; break; }
                     early++;
-                    host.Tone(420f, 0f, 0.12f, 0.04f); host.Nudge("early");
-                    yield return Message("Too soon! That was only a nibble.\nWait for the BIG rumble. Hold still...", 2.2f);
+                    host.Tone(420f, 0f, 0.12f, 0.04f); if (host.SayAustin(SayEarly) <= 0f) host.Nudge("early");
+                    yield return Message("Too soon! That was only a nibble.\nHold still and wait for the <b>BIG shake</b>.", 3.6f);
                     yield return Settle("Hold still...");
                 }
 
@@ -361,8 +471,8 @@ namespace StoryInStock
                 host.StartCoroutine(host.Shake(sea));
                 host.StartCoroutine(Ripple(spot, 300f));
                 Shadow(spot + new Vector2(0f, 30f), 0.55f, 0f);
-                host.Guide("pull");
-                info.text = "<i>Austin: Yes mate! It's hooked, pull back and the fish will come at ya!</i>\n" + (motion ? "Pull your arm back towards you, or tap PULL!" : "Tap PULL!");
+                host.HushAustin(); host.Guide("pull"); title.text = "3. PULL!";
+                info.text = motion ? "<b>NOW! Pull your arm back to you!</b>\nOr tap the <b>green button</b>." : "<b>NOW! Tap the green button!</b>";
                 SetAction("PULL!", true, UIKit.Leaf);
                 pressed = false;
                 bool pulled = false; float reaction = 0f;
@@ -385,7 +495,7 @@ namespace StoryInStock
                     missed++; Shadow(spot, 0f, 0f);
                     SetAction("...", false, UIKit.Sun);
                     host.Tone(300f, 200f, 0.3f, 0.05f);
-                    yield return Message("It got away! Don't worry, try again.", 2f);
+                    host.SayAustin(SayLost); yield return Message("It got away! No worries, try again.", 3.4f);
                     continue;
                 }
                 reactions.Add(reaction);
@@ -394,8 +504,8 @@ namespace StoryInStock
                 //    Nothing can be lost here: being slow only lets the fish swim back a little.
                 int tugs = medium ? ReelTugsMedium : ReelTugsEasy;
                 float stepUp = 1f / (tugs + 1), got = stepUp, since = 0f, cool = 0.7f, fight = 0f, tt = 0f;
-                meter.SetActive(true); meterTx.text = "REEL IT IN"; meterFill.fillAmount = got;
-                info.text = "<i>Austin: Good on ya! Now bring it in, nice and steady.</i>\n" + (motion ? "Each time it tugs, pull your arm back again." : "Tap PULL each time it tugs.");
+                meter.SetActive(true); meterTx.text = "BRING IT IN"; meterFill.fillAmount = got; title.text = "4. BRING IT IN";
+                info.text = motion ? "It's hooked! Each time it shakes, pull back again.\nOr tap the <b>green button</b>." : "It's hooked! Tap the <b>green button</b>\neach time it shakes.";
                 SetAction("PULL!", true, UIKit.Leaf);
                 host.Nudge("reel");
                 Vector3 refDown = Motion.Down; arm.Reset(); pressed = false;

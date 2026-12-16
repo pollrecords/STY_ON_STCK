@@ -104,7 +104,8 @@ namespace StoryInStock
         public void Show(RenderTexture rt)
         {
             cam.targetTexture = rt; cam.enabled = true;
-            if (picked != null) { picked.Leave(); picked = null; nextArrival = Mathf.Max(nextArrival, 1.5f); }
+            // the exhibition: whoever was just served stays at their spot, so the next visitor can play it again at once
+            if (picked != null) { if (!storiesOnly) { picked.Leave(); nextArrival = Mathf.Max(nextArrival, 1.5f); } picked = null; }
         }
 
         public void Hide() { cam.enabled = false; }
@@ -115,7 +116,10 @@ namespace StoryInStock
         public void StoriesOnly()
         {
             storiesOnly = true;
-            arriveEvery = Mathf.Min(arriveEvery, 1.5f);
+            int withStory = 0;
+            foreach (var c in characters) if (!string.IsNullOrEmpty(c.storyLabel)) withStory++;
+            maxCustomers = Mathf.Max(maxCustomers, withStory);   // everyone with a story is there: nobody waits for someone else to finish
+            arriveEvery = Mathf.Min(arriveEvery, 0.5f);
             nextArrival = Mathf.Min(nextArrival, 0.5f);
             foreach (var c in characters)
             {
@@ -194,7 +198,9 @@ namespace StoryInStock
                 if (sp == null) continue;
                 bool taken = false;
                 foreach (var c in characters) if (c.UsedSpot == sp) { taken = true; break; }
-                if (!taken) free.Add(sp);
+                if (taken) continue;
+                if (storiesOnly) return sp;   // the exhibition fills the middle of the counter first
+                free.Add(sp);
             }
             return free.Count > 0 ? free[Random.Range(0, free.Count)] : null;
         }
