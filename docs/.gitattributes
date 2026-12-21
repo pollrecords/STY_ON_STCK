@@ -1,0 +1,4 @@
+# Small files for the README: kept as normal files (not LFS), so GitHub can play and show them
+*.mp4 -filter -diff -merge -text
+*.gif -filter -diff -merge -text
+*.jpg -filter -diff -merge -text
