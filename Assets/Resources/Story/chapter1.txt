@@ -11,7 +11,7 @@
 //             @label name   @goto name   @task done N|add text   @end N text
 //             @dial easy|hard NUMBER 3,4  ...  @enddial
 //             @walk easy|hard (take Snow home: walk on the spot, turn at the corners)
-//             @map easy|medium|hard | Stop | Stop=note on arrival ...   the search on a REAL map (GPS + steps); @map next = on to the next stop
+//             @map easy|medium|hard | Stop | Stop=note on arrival ...   walks on a REAL map (GPS + steps), each stop at its real place (StoryPlaces.cs); @map next = on to the next stop
 //             @find Title | item, item   find the things on a list on the shelves      @gesture circle = move the phone round in a circle
 //             @fish easy|medium (fishing)   @chop 60 (cutting the fish, seconds)
 //             @phonenote text (the note next to the phone, empty = hide)   @ivr Voice prompt | 1 Sales | 2 Transport* (* = right)   @ivr Prompt | #2048 (type it)
@@ -354,10 +354,11 @@ P: Very helpful.
 @scene blue Chapter 1|TAKING SNOW HOME
 (The player follows the longer, easier route while checking the map along the way.)
 P: Okay... straight ahead.
-@map easy | Miss Cathy's house
+P: Then we turn here... And one more turn...
+// the long road goes around the park, to the same house as the shortcut
+@map easy | Miss Cathy's house=This is the address on Snow's collar.
 @scene blue Chapter 1|TAKING SNOW HOME
 @shot store | snow:right:0.22 | dusk | wide 0
-P: Then we turn here... And one more turn...
 (Snow follows beside him. The player looks up.)
 P: This should be it.
 (Suddenly--)
@@ -395,7 +396,7 @@ T: Sometimes the one who needs saving... is the one *doing* the saving.
 @label cat_hard
 @scene blue Chapter 1|TAKING SNOW HOME
 (The player takes the faster route.)
-@map hard | Park=Snow stops to play in the park for a while. | Miss Cathy's house
+@map hard | Park=Snow stops to play in the park for a while. | Miss Cathy's house=This is the address on Snow's collar.
 @map next
 @scene blue Chapter 1|TAKING SNOW HOME
 @shot store | snow:center:0.22 | dusk | wide 0
@@ -831,7 +832,6 @@ P: Lovely boat.
 @pose austin explain
 @cam chest austin
 A: Well, glad to have you onboard! Today the water makes fishing quite easy. Just throw the line slowly, like this.
-@cine austin_cast | Austin throws his line: one slow, wide stretch of the arm. | 3
 P: Haven't done this in a while...
 @pose austin tell
 @cam face austin
@@ -854,7 +854,8 @@ P: Pops?
 A: Sorry mate, I mean my Dad. I forget that words aren't universal.
 P: Ah, noted. Hope he is doing well.
 @pose austin lonely
-@cam eyes austin
+@cam eyes austin 2
+@wait 1
 A: Yes... I guess so.
 @tbc austin_medium | "Yes... I guess so." What happened to Austin's *dad*?
 
@@ -873,7 +874,6 @@ T: One fish caught. But Austin's mind was somewhere *else*.
 @pose austin explain
 @cam chest austin
 A: Water's getting a bit rougher now, mate. One more for dinner? Give it a good swing, like this.
-@cine austin_cast | Austin throws his line: one big, wide stretch of the arm. | 3
 P: Alright. One more.
 @pose austin tell
 @cam face austin
@@ -893,39 +893,47 @@ P: I'll start cutting up the fish so we can have a nice meal.
 A: Oh, it's fine mate, I can do it later.
 P: It's no problem, really.
 @chop 20
+@label austin_talk
 @scene blue Chapter 1|THE QUEENSTOWN
-@pose austin point
-@cam chest austin
+@shot boat | austin:center:point:up-460 | day | chest austin
+@cam handheld
 A: Woah! That was some serious ability, I'm impressed.
 P: Used to do this a lot.
 @pose austin lonely
-@cam torso austin
+@cam torso austin 1.5
+@wait 0.6
 A: I never really learned... My dad used to do it when we went together.
 P: How come your dad didn't come with you?
-@pose austin explain
-@cam face austin
+// he looks away first; the music gets out of the way
+@cam face austin 3
+@ambience Fishing/pond 0.2
+@music stop
+@wait 1
 A: Well, it's complicated... he is not able to.
 P: How so? Big injury?
 @pose austin lonely
+@light sad 4
+@wait 0.7
 A: You could say so... but more than that--
-P: ....
-@light sad 2
-@music epic 0.18
-@trans dip
-@cam eyes austin
-@sting twist
+@cam eyes austin 4
+@wait 1.4
 A: He passed away a year or so ago.
+@wait 1.2
 P: I'm really sorry.
-@cam face austin
+@music epic 0.12
+@cam face austin 3
+@wait 0.6
 A: He really wanted to come. We were just getting his license when his big heart gave out... I couldn't do much about it...
+@cam torso austin 4
+@wait 1.2
 @pose austin tell
-@cam chest austin
+@light warm 5
 A: But I can keep our dream together. I have to.
 P: I'm sure he is proud of you.
-@light warm 3
-@music austin 0.7
+@music austin 0.6
 @pose austin smile
-@cam face austin
+@cam face austin 2
+@wait 0.5
 A: Likely. He will be even more so when he helps me catch the big one. Anyways, we should head back soon, but first, let's eat!
 P: Tell me more about this big one...
 @light dusk 2
@@ -933,8 +941,12 @@ P: Tell me more about this big one...
 @trans dip
 @cam wide 0
 A: Okay so...
-(Eating sounds, and some laughing.)
-@fadeout 1
+// dinner on the boat: you hear the two of them eat and laugh (Audio/Fishing/dinner)
+@sfx Fishing/dinner
+@cam to 0 0.2 1.25 8
+@wait 6.5
+@fadeout 1.5
+@wait 1
 @shot store | austin:center:wave:up0 | day | torso austin
 @cam handheld off
 @fx off
@@ -1120,31 +1132,34 @@ C: ...
 @pose chen isee
 C: I see... Then I won't force you.
 @trans dip
-@shot store | taxi:150:0.78:default:up-135 chen:-400:default | day | wide 0
+@shot store | taxi:40:0.78:default:up-135 chen:-400:default:0.95:infront | day | wide 0
 @cam medium 2
-// he walks round it: from here on he is behind the taxi, looking at us over its roof
-@cast chen:-120:0.72:behind:up210 taxi:150
+// he walks past the front to the back door
 (He puts the money away and turns toward the taxi.)
-@cast chen:60:0.72:up210 taxi:150
+@cast chen:250:0.95:infront taxi:40
+@wait 0.6
 @cam face chen 1.2
 C: Take care of yourself, young man.
 @cam eyes chen 1.5
 P: You too, Uncle Chen.
 @cam wide 1
-// he sinks behind the roof (he sits down inside), the door closes, a beat... and only then the taxi leaves
-@cast chen:110:0.55:up60 taxi:150
 (Uncle Chen nods and gets into the car.)
-@exit chen
-@wait 0.6
+// a cut, like in a film: the door, and he sits in the back seat, at the window. Only then the taxi leaves
+@sfx Car/door
+@trans dip
+@shot store | taxi:40:0.78:him:up-135 | day | wide 0
+@cam to 0.35 0.25 1.5 1.6
+@wait 0.7
 @sfx Car/door
 @cam shake 0.15
-@wait 1.1
+@wait 1.3
+@cam wide 1.2
 @sfx Car/drive
-@wait 0.5
-@pose taxi go
-@cast taxi:90
+@wait 0.9
+@pose taxi himgo
+@cast taxi:-20
 @wait 0.3
-@cast taxi:-80
+@cast taxi:-160
 @wait 0.3
 @cast taxi:-500
 @wait 0.3
@@ -1155,7 +1170,7 @@ P: You too, Uncle Chen.
 @sting moral
 T: He offered *money*. You gave him back something better.
 T: Some kindness can't be *paid back*. And it shouldn't be.
-@keepsake A ride home | Some kindness can't be *paid back*. | Help someone today, and ask for nothing.
+@keepsake A ride home | Some kindness can't be *paid back*. | Help someone today, and ask for nothing. | chen2
 @next chen3
 @end 1 You called him a taxi, and gave the money back. His music was enough.
 
@@ -1294,19 +1309,19 @@ P: You too.
 // he walks past the driver to the open door and steps inside
 @cast car:-60 chen:340:0.86
 (The driver opens the door for him. Uncle Chen gets inside.)
-@exit chen
-@wait 0.9
+// a cut: he sits in the back, at the window, and the driver gets in
 @sfx Car/door
-@cast car:-60:inside:up-150
-@cam shake 0.2
+@trans dip
+@shot store | car:-60:0.95:insidehim:up-150 | day | wide 0
+@wait 0.7
 [CAR DOOR CLOSES]
 @sfx Car/door
-@cast car:-60:default:up-150
+@cast car:-60:him:up-150
 @cam shake 0.15
 @wait 0.9
 @sfx Car/drive
 @wait 0.5
-@pose car go
+@pose car himgo
 @cast car:-120
 @wait 0.3
 @cast car:-300
@@ -1344,7 +1359,7 @@ C: Interesting young man...
 @sting twist
 T: A *private driver*. A company called *Chen Group*.
 T: Who was this old man, *really*?
-@keepsake A ride home | Some kindness can't be *paid back*. | Help someone today, and ask for nothing.
+@keepsake A ride home | Some kindness can't be *paid back*. | Help someone today, and ask for nothing. | chen2
 @next chen3
 @end 2 You got through to his private driver, and gave the money back. Uncle Chen is more than he seems.
 
@@ -1353,62 +1368,119 @@ T: Who was this old man, *really*?
 @episode 5
 @scene plum Chapter 3|THE ERHU
 @headline They broke the old man's erhu. They had *no idea* who he was.
-@shot store | none | warm | wide 0
+@shot doorshadow | none | tense | to -0.9 -0.35 1.5 0
 @music erhu
 @bars on
 @sting hook
+@cam to -0.9 -0.35 1.9 6
 T: Someone was about to break the old man's *erhu*.
+@cam to -0.35 -0.3 2.1 0
 T: They thought he was poor. They had *no idea* who he was.
+@trans dip
+@shot inside | chen:150:0.5:erhu:up560 | warm | wide 0
+@tint off
+@cam to 0.25 0.2 1.35 9
 (The player is inside the shop. Outside, Uncle Chen is playing his erhu. The melody is soft and familiar.)
+@shot shelves | none | warm | to 0.4 0.5 1.5 0
+@tint off
+@hands up
+@cam to -0.4 0.4 1.5 7
 (The player stops what he is doing and listens.)
-@tint 0.3
+@hands down
+@trans white
+@shot memory | woman:center:faded | memory | wide 0
+@cam face woman 8
 (As the tune continues, memories of his late wife slowly return. Her smile. Her voice. The way she used to look at him.)
+@pose woman clear
+@cam eyes woman 6
 (Each time Uncle Chen plays this song, those memories seem a little clearer.)
 @trans blink
-(The player closes his eyes for a moment.)
+@shot inside | chen:150:0.5:erhu:up560 | dark | to 0.25 0.2 1.35 0
 @tint off
+@cam to 0.25 0.2 1.6 6
+(The player closes his eyes for a moment.)
 @music stop
+@shot doorshadow | none | tense | to -0.9 -0.2 1.35 0
+@tint off
 @cam shake
 (Then the music suddenly stops. A loud argument can be heard outside.)
+@cam to -0.35 -0.3 2.2 0
 U: Hey! Let go!
 @music epic 0.22
+@cam to -0.95 -0.3 2.1 0
 C: That's enough.
+@trans blink
+@shot inside | chen:190:0.5:sad:up560 thug:-150:0.8:shadow:up190:infront | tense | wide 0
+@tint off
+@cam to 0.1 0.25 1.3 5
 (The player opens his eyes.)
 @button GO OUTSIDE AND CHECK
-@shot store | chen:right:erhu | tense | wide 0
-@cam wide 0
+@shot bully | none | day | wide 0
+@tint off
+@cam to 0.2 0.3 1.12 5
 (A guy is standing in front of Uncle Chen. Uncle Chen is holding his erhu tightly.)
-@cam torso chen
+@cam to -0.6 0.75 1.7 0
 U: Still carrying that old thing around?
 (The bully laughs.)
 U: Seriously, old man, who even plays this anymore?
+@cam to 0.65 0.75 2.1 0
 C: Whether people still play it or not is none of your concern.
+@light tense 0.6
+@cam to -0.4 0.7 1.6 0
+@cam to -0.4 0.75 1.9 2
 U: What did you say?
+@cam to 0.95 -0.1 2.2 1.2
 (The bully reaches for the erhu.)
-@cam hands chen
+@cam to 0.65 0.75 2.3 0
 C: Don't touch it.
+@cam to 0 0.5 1.4 0
 U: Come on. Let me see it.
+@cam to 0.95 -0.1 2.4 0
+@cam shake 0.3
 (He grabs the erhu.)
-@cam face chen
+@cam to 0.62 0.72 2.6 0
 C: Let go.
+@cam to 0.9 0 1.9 0
+@cam shake 0.5
+@cam handheld on
 (They struggle over the instrument.)
-@cam eyes chen
+@cam to 0.55 0.6 3 0
 C: Just because you think you're stronger than someone doesn't give you the right to bully them.
+@cam to -0.4 0.6 1.6 0
 U: Hah? You've got a big mouth for a poor old man.
+@cam handheld off
 @music epic 0.32
-@cam torso chen
+@trans dip
+@shot smash | none | tense | wide 0
+@tint off
+@cam shake 0.6
 (He violently pulls the erhu from Uncle Chen's hands. Uncle Chen loses his balance and falls.)
+@shot store | chen:60:1:sad:up-420 | tense | to 0.1 0.1 1.3 0
+@cam shake 0.5
 C: Hey--!
+@shot smash | none | tense | to 0.5 0.35 1.9 0
+@tint off
 U: You care about this piece of junk that much?
-@cam face chen
+@cam wide 0
+@cam to 0.2 0.55 1.35 3
 (He raises the erhu.)
+@cam to -0.7 0.5 1.8 0
 U: Fine. This time, let's make sure you can't play it ever again.
+@cam to 0 0 1.05 0
 @cam shake
 @light flash 0.3
 (The bully slams the erhu against the ground.)
+@shot broken | none | day | wide 0
+@tint off
+@cam shake 0.4
+@cam to 0 -0.8 1.15 0
 [CRACK!]
-@pose chen default
-@choice ? Uncle Chen is hurt. Who do you call? | *Call his daughter, Jieying=chen3_daughter | Call his driver=chen3_driver | Call the police=chen3_police
+@cam to 0 -0.8 1.02 3
+@wait 1.6
+@trans dip
+@shot inside | chen:190:0.5:sad:up560 thug:-150:0.8:shadow:up190:infront | day | to 0.15 0.25 1.3 0
+@tint off
+@choice ? Uncle Chen is hurt. Who do you call? | *Call his daughter, Jieying=chen3_daughter | Call his driver=chen3_driver | Call the police=chen3_police | ! chen3_daughter needs best_path : Talk to her on the phone in Chapter 1 to unlock this
 
 // ---- route 1: the police
 @label chen3_police
@@ -1418,14 +1490,31 @@ U: Fine. This time, let's make sure you can't play it ever again.
 @round answered 3
 @enddial
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide 0
+@shot store | chen:right:look | day | wide 0
 @sfx siren
+@light #2f5bff 0.35 0.25
+@wait 0.4
+@light #ff3030 0.35 0.25
+@wait 0.4
+@light #2f5bff 0.35 0.25
+@wait 0.4
+@light day 0.8
+@cast police:-230 chen:285:look
 (Police sirens. The bully freezes. A police car stops nearby, and two officers step out.)
+@cam face police
 O: Police! Put that down!
+@shot broken | none | day | wide 0
+@tint off
+@cam to 0 -0.7 1.3 5
 (The bully slowly lowers the broken erhu.)
+@shot store | police:190:0.9 thug:-400:1.35:default:up-560:infront | day | wide 0
+@cam to 0.1 0.35 1.15 5
 U: Police? You think I'm scared of you?
+@cam to 0.15 0.45 1.5 4
 (He reaches into his pocket, pulls out some cash, and holds it toward the officers.)
 U: Here. Take this and stop wasting my time.
+@exit thug
+@cam face police 3
 (The officers stare at him.)
 U: Well? Take it and get lost.
 @tbc chen3_police_b | He held out his money to the *police*. Will it work?
@@ -1434,64 +1523,110 @@ U: Well? Take it and get lost.
 @episode 6
 @headline He tried to *buy off* the police.
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide 0
+@shot store | police:-230 chen:285:look | day | wide 0
 @bars on
 @music epic 0.25
 T: The bully held out his cash. The officers just *stared*.
+@trans dip
+@shot store | arrest:-15:0.6 | tense | wide 0
+@cam shake 0.4
 (One officer immediately grabs his arm, and they handcuff him.)
 U: Hey-- what the hell?!
+@cam to 0.5 -0.3 1.35 2
 O: Attempted bribery, on top of assault and property damage.
+@cam to -0.6 -0.2 1.5 0
+@cam shake 0.2
 U: Get off me! Do you know who I am?!
+@cam wide 1
 O: You can explain that at the station.
 @button HELP UNCLE CHEN STAND
 @music erhu 0.35
 @trans dip
-@cam torso chen
+@shot store | chen:center:talk | day | torso chen 0
 P: Uncle Chen! Are you alright?
 C: I'm alright.
+@pose chen sad
 @cam face chen
 (He looks toward the shattered erhu. For a brief moment, sadness crosses his face.)
+@shot broken | none | day | wide 0
+@tint off
+@cam to 0 -0.7 1.3 5
 C: ...
+@shot store | chen:center:sigh | day | face chen 0
 (Then he takes a quiet breath.)
+@pose chen talk
 C: Good things happen. Bad things happen. That's life.
+@pose chen sad
 P: But your erhu...
+@pose chen talk
 @cam torso chen
 C: I've been fortunate in many ways throughout my life. We can't expect trouble to never find us.
+@pose chen look
 (The player looks toward the bully.)
+@shot store | arrest:-15:0.6 | sad | to -0.5 -0.1 1.6 0
 P: Wait... was he the one who stole your erhu last time?
+@shot store | chen:-190:1:sad | day | to -0.3 0.3 1.3 0
 (Uncle Chen stays quiet.)
+@cam to -0.35 0.5 1.7 4
 P: He was, wasn't he? Why didn't you tell me? I could've helped you!
+@cast chen:center:talk
+@cam face chen
 C: And what would you have done?
 P: I don't know, but--
 C: Exactly.
+@pose chen warm
 (He gives the player a small smile.)
 @cam face chen
 C: Sometimes helping doesn't mean fighting someone yourself. You called the police. That was the right choice.
 @cam torso chen
+@pose chen give
 (Uncle Chen takes a folded piece of paper out of his pocket.)
 C: Young man. Would you mind giving this to the officer for me? Just something that will make the rest of this... easier to handle.
+@hands hold
+@enter paper 0 0.17 up640
 P: Uh... alright.
+@exit paper
 @gesture give | Push the phone *forward* to give the paper to the officer! | GIVE THE PAPER
+@shot store | police:center | day | face police 0
 @hands give
 P: Excuse me. Uncle Chen asked me to give you this.
 @hands down
+@cam torso police
 O: Let me see.
+@pose police note
+@cam chest police
 (The officer unfolds the paper. His expression changes as he looks at Uncle Chen, then at the bully, then back at the paper.)
+@pose police default
+@cam face police
 O: Sir... is this--
+@shot store | chen:center:warm | day | face chen 0
 (Uncle Chen gives him a small nod.)
+@shot store | police:center | day | torso police 0
 O: You really picked the wrong person to mess with today.
+@shot store | arrest:-15:0.6 | day | wide 0
+@cam to -0.6 -0.2 1.5 0
 U: What are you talking about? Wait! What does that mean?!
+@cam wide 1
 O: Get him in the car.
+@cast arrest:110:0.6
 U: Hey! Tell me what that paper says! HEY!
+@cast arrest:500:0.6
+@wait 0.3
+@cast arrest:1300:0.6
+@wait 0.4
+@sfx Car/door
 @trans dip
-@cam torso chen
+@shot store | chen:center:hold | day | torso chen 0
 (The door slams shut. Uncle Chen carefully picks up the remains of his erhu.)
 P: Uncle Chen...
 C: Don't worry. I need to deal with this matter for a while.
+@pose chen holdsmile
+@cam chest chen
 C: I'll see you again, young man.
 P: Take care.
 C: You too.
-@cam wide 0
+@shot store | police:-270 chen:270:hold | warm | wide 0
+@cast police:-270 chen:120
 (Uncle Chen walks toward the police officers, carrying the broken erhu in his arms.)
 @sting moral
 T: Helping doesn't always mean *fighting*.
@@ -1502,6 +1637,7 @@ T: Sometimes it means making the *right call*.
 // ---- route 2: the driver's number, from memory
 @label chen3_driver
 @scene plum Chapter 3|THE ERHU
+@shot store | chen:right:sad | day | wide 0
 @music erhu 0.35
 (The player remembers Uncle Chen's driver from before.)
 P: His driver...
@@ -1536,7 +1672,7 @@ P: Come on... Think.
 
 @label chen3_driver_ok
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide 0
+@shot store | chen:right:sad | day | wide 0
 P: That should be it!
 (Ring... Ring...)
 D: Hello?
@@ -1553,52 +1689,86 @@ D: Stay with him. I'm coming.
 @episode 6
 @headline You remembered the number. Now *hold on*.
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide 0
+@shot store | chen:right:look | day | wide 0
 @bars on
 T: You remembered the number. And the driver was *on his way*.
 @trans wipe
 @music epic 0.32
 @cam wide 0
 [A MOMENT LATER]
+@shot store | car:260:0.22:front:up150 chen:-330:look | day | wide 0
+@wait 0.4
+@cast chen:-330:infront car:250:0.55:front:up110
+@cam shake 0.3
 (A black car suddenly stops outside. The door opens, and a large, muscular man steps out: the driver.)
+@trans dip
+@shot store | car:-60:0.95:open chen:-420:look:0.9:infront | day | wide 0
 (He immediately walks toward the bully. The bully raises the erhu again, and the driver catches his wrist before he can bring it down.)
+@shot store | car:120:1.05:open:up-300 thug:-400:1.3:default:up-520:infront | tense | to 0 0.2 1.1 0
+@cam shake 0.4
 U: Huh?! Who the hell are--
+@shot store | car:110:1.25:open:up-515 | tense | to 0 0.2 1.1 0
 D: That's enough.
+@shot store | thug:-60:1.2:default:up-480 | tense | to 0 0.3 1.2 0
+@cam handheld on
 U: Let go of me! Do you have any idea who I am?!
+@cam handheld off
+@shot store | car:110:1.25:open:up-515 | tense | to 0 0.3 1.25 0
 D: No. And I don't particularly care.
+@shot store | car:120:1.05:open:up-300 thug:-420:1.3:shadow:up-520:infront | day | wide 0
+@cam shake 0.4
 (The driver twists his arm away from Uncle Chen.)
 D: Sir. Please wait in the car. I'll have a little... conversation with this gentleman.
 (The driver drags him toward a nearby alley.)
+@shot doorshadow | none | tense | to -0.9 -0.2 1.3 0
+@tint off
+@cam shake 0.5
 U: Get your hands off me! DON'T YOU DARE TOUCH ME!
+@shot store | none | day | wide 0
 (They disappear around the corner.)
 @button HELP UNCLE CHEN TO THE CAR
 @music erhu 0.35
 @trans dip
-@cam torso chen
+@shot store | chen:center:talk | day | torso chen 0
 P: Uncle Chen, are you okay?
 C: I'm fine.
+@pose chen look
+@cam knees chen
 P: That guy... He's the one who stole your erhu before, isn't he?
 P: Why didn't you tell me? I could've helped you!
+@cam face chen 1
+@pose chen warm
 C: You just did.
 (Uncle Chen smiles.)
 @cam face chen
 C: Look at you. You only called my driver once before... and somehow you still remembered his number.
 P: But your erhu...
-@cam eyes chen
+@shot broken | none | day | wide 0
+@tint off
+@cam to 0 -0.7 1.3 5
 (He looks back at his damaged erhu.)
+@shot store | chen:center:sigh | day | face chen 0
 C: Good things happen, so do bad things.
 C: That's life.
+@pose chen hold
+@cam torso chen
 (He gently runs his fingers over the damaged instrument.)
+@cam chest chen
 C: I've been lucky enough to experience many good things in my lifetime.
 C: So when trouble comes... there's no point pretending life has treated me unfairly.
 @cam torso chen
 P: You're really calm about this.
+@cam face chen
 C: At my age? Getting angry takes too much energy.
+@pose chen holdsmile
 (He smiles.)
 P: I see.
 C: Thank you again, young man.
 P: Anytime.
+@trans dip
+@shot store | car:-60:0.95:insidehim:up-150 | warm | wide 0
 (He laughs softly and gets inside.)
+@sfx Car/door
 @sting moral
 T: You called his driver only *once*... and you still remembered.
 T: Good things happen. So do bad things. *Friends* make the difference.
@@ -1607,15 +1777,25 @@ T: Good things happen. So do bad things. *Friends* make the difference.
 
 // ---- route 3: Jieying
 @label chen3_daughter
-@dial hard 4155550187 3,3,4
+@dial memory 4155550187 3,3,4
 @pre
+(Remember her number! It hides in a few seconds. Then type it from memory.)
 P: Jieying... maybe she can help.
-@round answered 3
+@round answered 6
 @enddial
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide 0
+@shot store | car:260:0.22:front:up150 chen:-330:look | day | wide 0
 @music epic 0.32
+@cast chen:-330:infront car:250:0.55:front:up110
+@cam shake 0.3
+@wait 1
+@trans wipe
+@shot convoy | none | day | to 0 -0.25 1.9 0
+@tint off
+@cam to 0 0.1 1.02 5
+@sfx Car/drive
 (One black car suddenly turns onto the street. Then another, and another. Six black cars surround the area.)
+@cam to 0 0.1 1.2 4
 P: ...What?
 @tbc chen3_daughter_b | Six black cars. Who *is* this old man?
 
@@ -1623,87 +1803,171 @@ P: ...What?
 @episode 6
 @headline One call to his daughter. *Six black cars*.
 @scene plum Chapter 3|THE ERHU
-@shot store | chen:right | dusk | wide 0
+@shot convoy | none | day | to -0.8 0.1 1.6 0
+@tint off
+@cam to 0.8 0.1 1.6 6
 @bars on
 @music epic 0.32
 T: One call to his daughter... and six black cars *arrived*.
+@sfx Car/door
+@shot convoy | suits:0:0.85:default:up-400 | day | wide 0
+@tint off
+@cam to 0 0.1 1.25 5
 (The doors open. Several men in black suits step out.)
+@shot store | thug:-40:1.2:default:up-480 | tense | to 0 0.3 1.1 0
+@cam to 0 0.35 1.35 3
 U: What the hell is this?!
+@sfx Car/door
+@shot convoy | none | day | to 0 -0.25 1.5 0
+@tint off
+@cam to 0 -0.25 2.1 4
 (The center car door opens.)
 J: Dad!
-@cam face chen
+@shot store | chen:center:talk | day | face chen 0
 C: Jieying?
+@shot store | suits:0:0.95:default:up-380 thug:-20:1:default:up-520:infront | day | wide 0
+@cam shake 0.4
 (Two men immediately grab the bully.)
-@cam wide 0
+@cam to 0 0.1 1.25 0
+@cam handheld on
 U: Hey! Get off me! Do you idiots know who I am?! I've got more money than all of you combined!
+@cam handheld off
+@music stop
+@light flash 0.25
+@shot convoy | boss:0:1.1:default:up-430 | day | to 0 0.2 1.35 0
+@tint off
+@cam shake 0.3
 S: ENOUGH!
+@music epic 0.25
+@cam wide 2
 (A sharply dressed man steps forward. The bully's face instantly turns pale.)
+@shot store | thug:0:0.95:default:up-520 | sad | wide 0
+@cam to 0 -0.1 1.12 4
 U: B-Boss...?
+@shot convoy | boss:170:1:default:up-380 thug:-430:1.2:shadow:up-640:infront | day | wide 0
+@tint off
 S: So this is what you've been doing.
 U: Boss, it's not what it looks like!
+@cam to 0.5 0.3 1.5 3
 S: Do you even know who this man is?
+@shot store | chen:center:look | day | knees chen 0
 U: Him? He's just some poor old man--
+@shot convoy | boss:0:1.1:default:up-430 | tense | to 0 0.3 1.7 0
+@tint off
+@cam shake 0.4
 S: Watch your mouth!
+@music stop
+@shot store | chen:center:look | day | knees chen 0
 (The street goes silent.)
-@cam torso chen
+@cam face chen 7
+@music epic 0.3
 @sting twist
 S: That's Chairman Chen. The founder and CEO of our company.
+@shot store | thug:0:0.8:shadow:up-520 | spot | wide 0
 U: T-This old man... is Chairman Chen?!
 @trans white
-@cam knees chen
+@shot convoy | suits:0:0.95:default:up-330 chen:0:1:talk:infront | day | knees chen 0
+@tint off
+@cam torso chen 6
 (The driver helps him put a suit jacket on. Uncle Chen straightens his posture. Suddenly, the harmless old man the player knew seems completely different.)
 U: Chairman Chen! I-I didn't know! If I'd known who you were, I never would've done this!
 @cam face chen
 C: That's exactly the problem.
 C: You thought I was poor. You thought I couldn't fight back. So you believed you could treat me however you wanted.
+@cam wide 0.5
 U: I can explain--
+@cam face chen
 C: No need.
+@pose chen warm
 (Uncle Chen glances toward the player.)
 @cam eyes chen
 C: A friend once told me something.
 C: “Having money doesn't make someone a good person. It's what you choose to do for others that matters.”
 (The player recognizes his own words.)
+@pose chen look
+@shot store | thug:0:0.8:shadow:up-520 | sad | wide 0
 U: Chairman Chen, please! Give me another chance!
+@shot convoy | suits:0:0.95:default:up-330 chen:0:1:look:infront | day | face chen 0
+@tint off
 C: You already had one.
+@shot broken | none | day | wide 0
+@tint off
+@cam to 0 -0.7 1.3 5
 (He looks at the damaged erhu.)
-@cam face chen
+@shot store | chen:center:talk | day | face chen 0
 C: You're fired. And you'll be hearing from my lawyer.
+@shot convoy | suits:0:0.95:default:up-400 thug:0:1:shadow:up-560:infront | tense | wide 0
+@tint off
+@cam shake 0.4
 U: Chairman Chen, wait! PLEASE! IT WAS A MISTAKE!
 @trans dip
 @music erhu 0.4
-@cam wide 0
+@shot store | car:250:0.55:front:up110 chen:-330:sigh:infront | day | wide 0
+@sfx Car/door
 (The men drag him away. A car door slams shut, and the silence returns.)
-@cam torso chen
+@shot store | chen:center:talk | day | torso chen 0
 P: So... you're actually a CEO.
 C: Apparently, my secret didn't last very long.
+@shot convoy | none | day | to 0 -0.25 1.6 0
+@tint off
 J: Dad.
+@shot store | chen:center:look | day | chest chen 0
 C: Alright.
+@pose chen warm
 (He smiles.)
 C: Yes, young man. I'm a CEO.
+@cam knees chen
 P: You could've mentioned that earlier.
+@cam face chen
 C: Would you have treated me differently?
 P: Probably would've been more nervous.
+@pose chen warm
 (Uncle Chen laughs.)
 C: Then I'm glad I didn't tell you. When we first met, you knew nothing about me.
+@cam chest chen 5
 C: You helped me call my daughter. You helped me get home. You refused my money.
 @cam face chen
+@pose chen talk
 C: And today, you helped me again, not because of my name or my money. You simply wanted to help.
+@pose chen warm
 C: All I want to say is thank you.
 @cam knees chen
 (He bows politely.)
 P: Uncle Chen, you really don't need to--
+@shot convoy | suits:0:0.95:default:up-280 chen:0:0.95:warm:infront | day | wide 0
+@tint off
+@wait 0.5
+@cast suits:0:0.95:default:up-420 chen:0:0.95:warm:infront
 (Every man behind him bows as well.)
+@pose chen warm
 C: From now on, I hope you'll still treat me the same way, as Uncle Chen.
 (He smiles and turns toward the car.)
 C: Until we meet again, young man.
 P: See you, Uncle Chen.
 @trans dip
-@cam wide 0
+@shot store | car:-60:0.95:himgo | day | wide 0
+@sfx Car/drive
+@wait 0.4
+@cast car:-700
+@wait 0.3
+@cast car:-2600
+@wait 0.3
+@trans dip
+@shot convoy | none | warm | to 0 0.1 1.7 0
+@tint off
+@cam wide 5
 (The cars drive away.)
 @light warm 3
 @tint 0.3
+@shot broken | none | warm | wide 0
+@tint off
+@cam to 0 -0.7 1.3 5
 @hands hold
 (The player notices a small broken piece of the erhu on the ground and picks it up.)
+@hands down
+@trans white
+@shot memory | woman:center:clear | memory | torso woman 0
+@cam face woman 6
 (For just a moment, the memory of his wife's smile becomes clear again.)
 @hands down
 @tint off
@@ -1772,7 +2036,7 @@ P: Let's go find Snow.
 @label cat2_easy
 @scene blue Chapter 2|AROUND THE AREA
 P: Let's start close to the shop. She can't have gone far.
-@map easy | Uncle Chen=Somewhere nearby, an erhu begins to play... | Keep searching=The sun is going down. One more look around.
+@map easy | Uncle Chen=Somewhere nearby, an erhu begins to play... | East side of town=Uncle Chen saw her here this morning. But now the sun is going down.
 @scene blue Chapter 2|AROUND THE AREA
 @shot street | cathy:left:alone | dusk | wide 0
 (After searching for a while, there is still no sign of her.)
@@ -1911,7 +2175,8 @@ T: Who is Uncle Chen, *really*?
 // ----- MEDIUM: the park (tall grass, the pond, the playground)
 @label cat2_medium
 @scene blue Chapter 2|THE PARK
-@shot street | cathy:left:alone | day | wide 0
+@shot park | cathy:left:alone | day | wide 0
+@tint off
 (The player stops outside a familiar community park.)
 P: I think she might be here.
 @cam torso cathy
@@ -1923,9 +2188,15 @@ K: ...
 P: Let's look first. You can complain about my idea later.
 K: Fine.
 @map medium | Tall grass=Nothing in the tall grass. | Pond=No sign of her by the pond. | Playground
+@scene blue Chapter 2|THE PARK
+@shot grass | none | day | wide 0
+@tint off
+@cam pushin 4
+(They push through the tall grass. Only the wind moves.)
 @map next
 @scene blue Chapter 2|THE PARK
-@shot street | cathy:left:alone | day | wide 0
+@shot park | cathy:left:alone | day | wide 0
+@tint off
 (They check around the bushes, trees, benches, and walking paths.)
 @cam torso cathy
 K: Snow! Mommy's here!
@@ -1952,13 +2223,15 @@ P: Miss Cathy...
 @episode 4
 @headline Alone in the park. And something *white* in the playground.
 @scene blue Chapter 2|THE PARK
-@shot street | none | day | wide 0
+@shot park | none | day | wide 0
+@tint off
 @bars on
 @music erhu 0.3
 T: She walked away. He kept *looking*.
 @map next
 @scene blue Chapter 2|THE PARK
-@shot street | snow:center:0.22:lie | day | wide 0
+@shot park | snow:center:0.22:lie | day | wide 0
+@tint off
 (The player checks around the playground equipment.)
 @cam level snow 2
 (Inside a small tunnel, something white catches his eye.)
@@ -2006,7 +2279,7 @@ T: Sometimes the best help is simply *not giving up*.
 @label cat2_hard
 @scene blue Chapter 2|THE RIVERSIDE
 P: She takes Snow for walks, doesn't she? Let's try the places they go together.
-@map hard | Park=I don't think she's here. Let's move on. | Riverside=Miss Cathy used to walk Snow along the river every evening. | Keep searching
+@map hard | Park=I don't think she's here. Let's move on. | Riverside=Miss Cathy walks Snow along the river every evening. | Further along the river=It's getting dark. Still no Snow.
 @map next
 @scene blue Chapter 2|THE RIVERSIDE
 @shot street | cathy:left:alone | dusk | wide 0
@@ -2147,7 +2420,7 @@ T: We're responsible for the *effort* we put in, not the outcome we receive.
 @question Who used to look after you in small ways? What did they do?
 @music erhu 0.3
 @ambience ambience 0.3
-@shot shelves | lin:40:1.28:up-640 | day | wide 0
+@shot shelves | lin:40:1.28:label:up-640 | day | wide 0
 @fx dust
 @bars on
 @sting hook
@@ -2161,19 +2434,20 @@ P: Sir... do you need some help?
 G: Hm?
 G: I thought I could manage. Apparently my eyes disagree.
 (He looks at the can.)
-@cam torso lin
+@cam knees lin
+@pose lin note
 (He pulls a folded shopping list from his pocket.)
 G: I'm preparing for a trip. Would you mind helping me find these?
 P: Sure.
 G: Thank you.
-@choice ? How do you help Mr. Lin? | *Read his old list, word by word (HARD)=lin_hard | Find the supplies he asked for (EASY)=lin_easy
+@choice ? How do you help Mr. Lin? | *Read his old list, word by word (HARD)=lin_hard | Find the snacks he asked for (EASY)=lin_easy
 
 @label lin_easy
 @scene salmon Chapter 1|THE OLD SOLDIER
-@find Mr. Lin's list | Water, Food, Medicine, Crackers
+@find Mr. Lin's list | Butter cookies, Dried mango, Nougat, Pineapple cake
 @scene salmon Chapter 1|THE OLD SOLDIER
 @shot counter | lin:center | day | torso lin 0
-(Food, bottled water, medicine, and a few other supplies sit on the counter.)
+(Butter cookies, dried mango, nougat and pineapple cake sit on the counter.)
 P: That should be everything.
 G: Good.
 (Mr. Lin opens his bag with one hand, but struggles to hold it open while packing.)
@@ -2194,7 +2468,7 @@ G: Meizhen.
 G: Knowing her, the first thing she'll do is complain that I took too long.
 @hold off
 @hands down
-(Mr. Lin reaches for the last packet of crackers. The sound of the bag zipper suddenly feels familiar.)
+(Mr. Lin reaches for the last box, the butter cookies. The sound of the bag zipper suddenly feels familiar.)
 @cam pushin lin 4
 P: ...
 @trans blink
@@ -2228,14 +2502,14 @@ E: You said that last time.
 G: Young man?
 @hands down
 P: Sorry.
-(The player notices the crackers still on the counter.)
+(The player notices the butter cookies still on the counter.)
 P: You should take these too.
 G: I think I have enough.
 P: Just in case.
 @cam face lin
 (Mr. Lin looks at him for a second.)
 G: Alright.
-@gesture give | Push the phone *forward* to put the crackers in his bag. | PUT THEM IN
+@gesture give | Push the phone *forward* to put the butter cookies in his bag. | PUT THEM IN
 (The player places them inside.)
 @light warm 2
 T: He couldn't remember the whole day anymore.
@@ -2249,21 +2523,22 @@ G: I will.
 @sfx bell
 @sting moral
 T: Sometimes love stays with us through the *smallest things* people used to do for us.
-@keepsake The extra crackers | Love stays in the *smallest things* people do for us. | Pack a little snack for someone you love.
-@end 1 You helped Mr. Lin pack, and slipped in the crackers. Someone used to do that for you, too.
+@keepsake The extra cookies | Love stays in the *smallest things* people do for us. | Pack a little snack for someone you love.
+@end 1 You helped Mr. Lin pack, and slipped in the butter cookies. Someone used to do that for you, too.
 
 @label lin_hard
 @scene salmon Chapter 1|THE OLD SOLDIER
-@find Mr. Lin's old list | Water, Food, Medicine, Crackers, Tea
+@find Mr. Lin's old list | Butter cookies, Dried mango, Nougat, Pineapple cake, Sun cakes
 @scene salmon Chapter 1|THE OLD SOLDIER
 @shot counter | lin:center | day | torso lin 0
 (The player checks every item against the old list.)
-P: Water... food... medicine...
+P: Butter cookies... dried mango... nougat...
 (He stops.)
-P: And tea?
-G: Tea?
+P: And sun cakes?
+G: Sun cakes?
 P: It's written here.
 @cam face lin
+@pose lin note
 (Mr. Lin brings the paper closer to his eyes. His expression softens.)
 G: Ah.
 P: What?
@@ -2273,7 +2548,7 @@ G: Yes.
 (He runs his thumb across the faded writing.)
 G: I didn't realize I still had this list. My wife wrote it before I left.
 @cam torso lin
-(The player places a box of tea beside the other supplies.)
+(The player places a box of sun cakes beside the other sweets.)
 G: She always packed too much. Food, medicine, extra socks... then she'd complain that my bag was too heavy.
 P: Sounds like she worried about you.
 G: Constantly.
@@ -2286,7 +2561,7 @@ G: Constantly.
 @shot counter | lin:center | day | torso lin 0
 @bars on
 @music erhu 0.3
-T: Tea, written in someone else's hand. *She* had packed for him.
+T: Sun cakes, written in someone else's hand. *She* had packed for him.
 @gesture circle | Move the phone round in a *circle* to pack Mr. Lin's bag neatly. | PACK THE BAG
 G: Medicine in the side pocket, please.
 P: Here?
@@ -2364,7 +2639,7 @@ P: Take care.
 @sting moral
 T: Sometimes love stays with us through the *smallest things* people used to do for us.
 @keepsake The old list | Love stays in the *smallest things* people do for us. | Write a little note for someone you love.
-@end 2 You found the tea on his wife's old list. One thing at a time, he's going home.
+@end 2 You found the sun cakes on his wife's old list. One thing at a time, he's going home.
 
 // ================================================================ EXHIBITION (StoryGame.exhibition = on: the game starts here)
 // One phone, one visitor at a time: title screen -> reach up for the notice -> pick a customer -> their story ->

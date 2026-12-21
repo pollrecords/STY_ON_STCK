@@ -8,7 +8,7 @@ namespace StoryInStock
     /// <summary>
     /// Helping someone who cannot read the labels: their shopping list on the left, the shelves full of products.
     /// Tap each thing on the list; it is ticked off and goes to the counter. A wrong product says what it is instead.
-    ///  @find Mr. Lin's list | Water, Food, Medicine, Crackers
+    ///  @find Mr. Lin's list | Butter cookies, Dried mango, Nougat, Pineapple cake
     /// A product shows its picture from Resources/ShelfItems (by name, e.g. "crackers.png") or a drawn label.
     /// </summary>
     public class FindGame
@@ -21,8 +21,15 @@ namespace StoryInStock
         readonly List<GameObject> made = new List<GameObject>();
         string tapped; bool ok;
 
-        // extra products on the shelves, so there is something to look for
-        static readonly string[] Others = { "Butter cookies", "Dried mango", "Pineapple cake", "Nougat", "Sun cake", "Soap", "Candles", "Rice", "Soy sauce", "Noodles", "Batteries", "Towels" };
+        // extra products on the shelves, so there is something to look for (all of them have a picture)
+        static readonly string[] Others = { "Butter cookies", "Dried mango", "Pineapple cake", "Nougat", "Sun cakes",
+            "Bow lollipop", "Fish lollipop", "Lime lollipop", "Blue star lollipop", "Gold star lollipop", "Swirl lollipop", "Mint drops", "Strawberry drops" };
+        // products whose picture has another file name
+        static readonly Dictionary<string, string> Art = new Dictionary<string, string> {
+            { "sun cakes", "ShelfItems/sun_cake" }, { "bow lollipop", "ShelfItems/lolly_bow" }, { "fish lollipop", "ShelfItems/lolly_fish" }, { "lime lollipop", "ShelfItems/lolly_green" },
+            { "blue star lollipop", "ShelfItems/lolly_star_blue" }, { "gold star lollipop", "ShelfItems/lolly_star_gold" }, { "swirl lollipop", "ShelfItems/lolly_swirl" },
+            { "mint drops", "Candy/Mint Drops" }, { "strawberry drops", "Candy/Strawberry Drops" } };
+        static Texture2D ArtOf(string name) { string p; return Resources.Load<Texture2D>(Art.TryGetValue(Key(name), out p) ? p : "ShelfItems/" + Key(name).Replace(' ', '_')); }
         static readonly Color[] Tints = { UIKit.Hex("E7C9A0"), UIKit.Hex("BFD8E8"), UIKit.Hex("D9E7C3"), UIKit.Hex("EFC3C3"), UIKit.Hex("E3D3EE"), UIKit.Hex("F3E2A9") };
 
         public FindGame(StoryGame host, Transform parent)
@@ -96,7 +103,7 @@ namespace StoryInStock
                 UIKit.Place(plank.rectTransform, 0, y + 236f, 1020, 22); made.Add(plank.gameObject);
                 var b = UIKit.Btn(shelf, name, "", Tints[i % Tints.Length], UIKit.Ink, 10);
                 var br = b.GetComponent<RectTransform>(); UIKit.Place(br, x, y, 310, 230);
-                var pic = Resources.Load<Texture2D>("ShelfItems/" + Key(name).Replace(' ', '_'));
+                var pic = ArtOf(name);
                 if (pic != null)
                 {
                     var pn = UIKit.Node("Pic", br); UIKit.Stretch(pn); pn.offsetMin = new Vector2(16, 64); pn.offsetMax = new Vector2(-16, -8);
@@ -134,7 +141,7 @@ namespace StoryInStock
                 {
                     found.Add(k);
                     host.Tone(660f, 990f, 0.12f, 0.05f); Motion.Buzz(60);
-                    hintTx.text = "Yes, that's the " + tapped.ToLowerInvariant() + "!";
+                    hintTx.text = "Yes, " + tapped.ToLowerInvariant() + "!";
                     RectTransform tile;
                     if (tiles.TryGetValue(k, out tile)) host.StartCoroutine(Take(tile));
                 }
@@ -142,7 +149,7 @@ namespace StoryInStock
                 else
                 {
                     host.Tone(220f, 0f, 0.15f, 0.05f); Motion.Buzz(80);
-                    hintTx.text = "That's " + tapped.ToLowerInvariant() + ". Not on the list.";
+                    hintTx.text = "That's " + (tapped.EndsWith("lollipop") ? "a " : "") + tapped.ToLowerInvariant() + ". Not on the list.";
                     RectTransform tile; if (tiles.TryGetValue(k, out tile)) host.StartCoroutine(host.Shake(tile));
                 }
             }

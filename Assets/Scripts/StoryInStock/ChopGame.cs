@@ -216,6 +216,76 @@ namespace StoryInStock
 
         float beatPulse;
 
+        // ======================================================== Austin shows how to cut
+        /// <summary>False = Austin shows it before the first cut (every new visitor).</summary>
+        public bool Taught;
+        public bool TestNext;
+        static readonly string[] TeachSay = {
+            "Now for the fish! I'm no good at this, mate, but I watched my dad do it a hundred times. It's three easy steps.",
+            "One: chop down. Hold your phone like a knife, and swing it down. Not hard, just down.",
+            "Two: lift it up again. When you hear the little note, you're ready for the next cut.",
+            "Three: keep going. Down, and up. Nice and steady, at your own pace, until the fish is ready.",
+            "That's all there is to it! Your turn, mate. And if you'd rather tap, press the button at the top." };
+        static readonly string[] TeachTitle = { "CUTTING THE FISH", "1. CHOP DOWN", "2. LIFT UP", "3. KEEP GOING", "YOUR TURN!" };
+        static readonly string[] TeachPose = { "@tell", "@explain", "@idea", "@point", "@smile" };
+
+        IEnumerator Lesson()
+        {
+            foreach (var g in new[] { timeTx.transform.parent.gameObject, scoreTx.transform.parent.gameObject, hintTx.gameObject, cueBg.gameObject }) g.SetActive(false);
+            var rt = UIKit.Node("Lesson", root.transform); UIKit.Stretch(rt);
+            var head = UIKit.Box("Head", rt, new Color(1f, 0.98f, 0.93f, 0.96f)); UIKit.Place(head.rectTransform, 40, 210, 1000, 430); head.raycastTarget = false;
+            var ti = UIKit.Label(head.transform, "Title", "", 76, UIKit.Ink); UIKit.Place(ti.rectTransform, 20, 16, 960, 92);
+            var co = UIKit.Label(head.transform, "Count", "", 40, UIKit.Hex("2F5F73")); UIKit.Place(co.rectTransform, 20, 108, 960, 50);
+            var tx = UIKit.Label(head.transform, "Info", "", 46, UIKit.Ink, FontStyle.Normal, TextAnchor.MiddleCenter, true); UIKit.Place(tx.rectTransform, 40, 160, 920, 250);
+            tx.resizeTextForBestFit = true; tx.resizeTextMinSize = 32; tx.resizeTextMaxSize = 46;
+            var an = UIKit.Node("Austin", rt); var ai = an.gameObject.AddComponent<RawImage>(); ai.raycastTarget = false;
+            // the phone in the hand: the knife makes the same move
+            var ph = UIKit.Box("Phone", rt, UIKit.Hex("F4EEFF")); ph.raycastTarget = false; var pr = ph.rectTransform;
+            pr.anchorMin = pr.anchorMax = new Vector2(0f, 1f); pr.pivot = new Vector2(0.5f, 0.1f); pr.sizeDelta = new Vector2(115f, 200f);
+            var ol = ph.gameObject.AddComponent<Outline>(); ol.effectColor = UIKit.Hex("3A2A33"); ol.effectDistance = new Vector2(6f, -6f);
+            var sc = UIKit.Box("Screen", ph.transform, UIKit.Plum); UIKit.Stretch(sc.rectTransform); sc.rectTransform.offsetMin = new Vector2(12, 24); sc.rectTransform.offsetMax = new Vector2(-12, -24); sc.raycastTarget = false;
+            var doBox = UIKit.Box("Do", rt, DownCol); UIKit.Place(doBox.rectTransform, 40, 1362, 460, 92); doBox.raycastTarget = false;
+            var doTx = UIKit.Label(doBox.transform, "T", "", 54, Color.white); UIKit.Stretch(doTx.rectTransform);
+            int at = 0, shown = -1; bool quit = false;
+            var next = UIKit.Btn(rt, "Next", "NEXT", UIKit.Leaf, Color.white, 62); var nr = next.GetComponent<RectTransform>(); UIKit.Place(nr, 40, 1730, 600, 160);
+            nr.pivot = new Vector2(0.5f, 0.5f); nr.anchoredPosition += new Vector2(300f, -80f);
+            next.onClick.AddListener(delegate { if (!host.Paused) at++; });
+            var skip = UIKit.Btn(rt, "Skip", "SKIP", Color.white, UIKit.Ink, 46); UIKit.Place(skip.GetComponent<RectTransform>(), 680, 1755, 360, 120);
+            skip.onClick.AddListener(delegate { if (!host.Paused) quit = true; });
+            float t = 0f; bool wasDown = false; TestNext = false;
+            while (at < TeachSay.Length && !quit)
+            {
+                if (shown != at)
+                {
+                    shown = at; t = 0f; wasDown = false; NewFish(0);
+                    ti.text = TeachTitle[at]; co.text = at == 0 || at == TeachSay.Length - 1 ? "" : "Step " + at + " of 3"; tx.text = TeachSay[at];
+                    Texture tex; Rect uv;
+                    if (host.PersonPicture("austin", TeachPose[at], out tex, out uv)) { float h = 1060f, w = h * tex.width * uv.width / Mathf.Max(1f, tex.height * uv.height); ai.texture = tex; ai.uvRect = uv; UIKit.Place(an, 800f - w * 0.5f, 1170f, w, h); }
+                    bool moves = at >= 1 && at <= 3; ph.gameObject.SetActive(moves); doBox.gameObject.SetActive(moves);
+                    UIKit.LabelOf(next).text = at == TeachSay.Length - 1 ? "LET'S CUT!" : "NEXT"; skip.gameObject.SetActive(at < TeachSay.Length - 1);
+                    host.SayAustin(TeachSay[at]);
+                }
+                if (host.Paused) { yield return null; continue; }
+                float dt = Time.unscaledDeltaTime; t += dt;
+                // down, up, down, up: slowly in steps 1 and 2 (the one move that counts is the quick, coloured one), steady in step 3
+                float len = at == 3 ? 1.5f : 2.8f, c = Mathf.Repeat(t, len) / len;
+                float drop = at == 0 || at == 4 ? 0f : c < 0.3f ? 0f : c < 0.42f ? Mathf.SmoothStep(0f, 1f, (c - 0.3f) / 0.12f) : c < 0.66f ? 1f : c < 0.82f ? 1f - Mathf.SmoothStep(0f, 1f, (c - 0.66f) / 0.16f) : 0f;
+                bool down = drop > 0.9f || (wasDown && drop > 0.1f);
+                if (down && !wasDown) { host.Tone(150f, 95f, 0.12f, 0.08f); Motion.Buzz(70); if (cuts >= CutsPerFish) NewFish(cuts / CutsPerFish); DrawCut(true); }
+                if (!down && wasDown) { host.Tone(520f, 780f, 0.07f, at == 2 ? 0.06f : 0.03f); Motion.Buzz(25); }
+                wasDown = down;
+                bool showUp = at == 2 || (at == 3 && down); doTx.text = showUp ? "LIFT UP" : "CHOP DOWN"; doBox.color = showUp ? UpCol : DownCol;
+                float x = lines[Mathf.Min(down ? Mathf.Max(0, cuts - 1) : cuts, lines.Count - 1)];
+                knife.anchoredPosition = new Vector2(Mathf.Lerp(knife.anchoredPosition.x, x, 1f - Mathf.Exp(-dt * 9f)), 80f - drop * 170f);
+                pr.anchoredPosition = new Vector2(190f, -(1655f - 25f * (1f - drop))); pr.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(8f, -72f, drop));   // the wrist swings like a knife
+                nr.localScale = Vector3.one * (host.Talking ? 1f : 1f + 0.035f * Mathf.Sin(t * 5f));
+                if (TestNext) { TestNext = false; at++; }
+                yield return null;
+            }
+            host.HushAustin(); Object.Destroy(rt.gameObject); knifeDrop = 0f;
+            foreach (var g in new[] { timeTx.transform.parent.gameObject, scoreTx.transform.parent.gameObject, hintTx.gameObject, cueBg.gameObject }) g.SetActive(true);
+        }
+
         public IEnumerator Run(float seconds)
         {
             Motion.Begin();
@@ -229,7 +299,9 @@ namespace StoryInStock
                 results.SetActive(false);
                 timeTx.text = Mathf.CeilToInt(seconds) + " s"; scoreTx.text = "0 fish";
                 NewFish(0);
-                if (learn) yield return Teach(); else { CueDown(); yield return host.Wait(0.6f); }
+                bool showed = false;
+                if (learn && !Taught) { Taught = showed = true; yield return Lesson(); tapMode |= !Motion.Available; }
+                if (learn && !showed) yield return Teach(); else { CueDown(); yield return host.Wait(0.6f); }
                 learn = false;
                 NewFish(0);
                 slice.Reset(true); tapped = false; lastCut = Time.unscaledTime; lastGap = 0f; CueDown();

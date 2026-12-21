@@ -208,7 +208,7 @@ namespace StoryInStock
         {
             if (!exhibition) return;
             SetPauseWord("SKIP", InStore ? "MY\nPHOTOS" : currentCustomer.Length == 0 ? "SKIP\nINTRO" : "SKIP\nCHAPTER");
-            SetPauseWord("EXIT", InStore ? "START\nFRESH" : "EXIT");
+            SetPauseWord("EXIT", InStore ? "START\nFRESH" : "BACK TO\nSTORE");
         }
 
         void SetPauseWord(string button, string word)
@@ -284,10 +284,10 @@ namespace StoryInStock
             voice.Stop(); guide.Stop(); tunes.StopMusic(); tunes.StopAmbience(); tunes.Hush = 1f;
             chapterStep.Clear(); recallTries.Clear(); resumeAt.Clear(); currentCustomer = ""; pickedWho = ""; episodeNum = 0;
             if (hub != null) foreach (var c in hub.characters) c.done = false;
-            lastChoiceAt = -1; hubReturn = -1; endPick = 0;
+            lastChoiceAt = -1; hubReturn = -1; endPick = 0; storeOpened = false;
             headline = ""; question = ""; nextChapter = ""; visitorWho = "chen"; storyFocus = "chen";
             keepsake = new[] { "", "", "" };
-            fishGame.Taught = false; earned.Clear(); seenWays.Clear(); nowWays.Clear(); keepOpen = ""; newKeepsake = ""; RefreshKeepsakes();
+            fishGame.Taught = false; chopGame.Taught = false; earned.Clear(); seenWays.Clear(); nowWays.Clear(); keepOpen = ""; newKeepsake = ""; RefreshKeepsakes();
             keepPng = null; Gallery.Forget();
             Paused = false; pauseRoot.SetActive(false); cornerGo.SetActive(true); SetCorner(Corner.Pause);
             PlaySpeed = 1f; speedTxt.text = "1x"; voice.pitch = 1f; SpeedArt();
@@ -327,7 +327,7 @@ namespace StoryInStock
             {
                 lastInput = now;
                 // already in a fresh store: nothing to clean up, only turn back to the counter
-                if (InStore && hub != null && !Paused && chapterStep.Count == 0 && earned.Count == 0 && resumeAt.Count == 0 && PlaySpeed < 1.5f && textLvl == 0 && voiceOver) { hub.GoTo(0); return; }
+                if (InStore && hub != null && !Paused && chapterStep.Count == 0 && earned.Count == 0 && resumeAt.Count == 0 && PlaySpeed < 1.2f && textLvl == 0 && voiceOver) { hub.GoTo(0); return; }
                 Debug.Log("[StoryInStock] No one for " + IdleSeconds + " s: ready for the next visitor.");
                 JumpTo("exhibit");
                 return;
@@ -350,7 +350,7 @@ namespace StoryInStock
                 if (!holdShaky && !Paused) holdProg += dt * PlaySpeed;
                 SetBar(holdFill, Mathf.Min(0.97f, holdProg / Mathf.Max(1f, holdTotal)));
                 holdFill.color = holdShaky ? UIKit.Orange : UIKit.Alarm;
-                holdText.text = holdShaky ? "TOO SHAKY! Hold the phone still..." : "<color=#FF6B57>●</color> RECORDING   hold the phone steady";
+                holdText.text = holdShaky ? "TOO SHAKY! Hold the phone still..." : holdRecords ? "<color=#FF6B57>●</color> RECORDING   hold the phone steady" : "HOLD STEADY   keep the phone still";
                 if (holdShaky && voice.isPlaying) { voice.Pause(); holdPausedVoice = true; }
                 else if (!holdShaky && holdPausedVoice && !Paused) { voice.UnPause(); holdPausedVoice = false; }
             }
@@ -571,6 +571,7 @@ namespace StoryInStock
         }
 
         // ---------- holding steady ----------
+        bool holdRecords;
         void DoHold(Beat b)
         {
             if (b.key == "off")
@@ -579,13 +580,14 @@ namespace StoryInStock
                 if (holdPausedVoice && !Paused) voice.UnPause();
                 holdPausedVoice = false;
                 SetBar(holdFill, 1f); holdFill.color = UIKit.Leaf;
-                holdText.text = "Message recorded!";
+                holdText.text = holdRecords ? "Message recorded!" : "Well done!";
                 StartCoroutine(HideHoldSoon());
                 return;
             }
             Motion.Begin();
             holdOn = true; holdShaky = false; shakyFor = 0f; holdProg = 0f; holdPausedVoice = false;
             holdTotal = HoldLength(beatIndex + 1);
+            holdRecords = b.text.Contains("speaks");   // a voice message is being recorded; otherwise you just hold something (a bag, the cat)
             SetBar(holdFill, 0f);
             LayoutTop();
             holdRoot.SetActive(true);
@@ -740,7 +742,7 @@ namespace StoryInStock
             {
                 var art = keepSlots[i]; if (art == null) continue;
                 bool has = earned.ContainsKey(KeepsakeWho[i]);
-                art.art = Resources.Load<Texture2D>(has ? "Keepsakes/" + KeepsakeWho[i] : "Keepsakes/undeveloped");
+                art.art = Resources.Load<Texture2D>(has ? "Keepsakes/" + PhotoOf(KeepsakeWho[i]) : "Keepsakes/undeveloped");
                 art.color = Color.white;
                 art.Apply();
                 if (art.gameObject.activeSelf != has) art.gameObject.SetActive(has);   // the shelf stays empty until the story is finished
@@ -803,7 +805,7 @@ namespace StoryInStock
             UIKit.Stretch(bt.rectTransform);
             var frame = UIKit.Node("Frame", card.transform); UIKit.Place(frame, 200, 140, 500, 520);
             // the keepsake object: Resources/Keepsakes/<who> when the art exists, a placeholder box until then
-            var art = Resources.Load<Texture2D>("Keepsakes/" + visitorWho);
+            var art = Resources.Load<Texture2D>("Keepsakes/" + PhotoOf(visitorWho));
             if (art != null)
             {
                 var pn = UIKit.Node("Picture", frame); UIKit.Stretch(pn);

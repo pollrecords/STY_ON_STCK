@@ -88,13 +88,20 @@ namespace StoryInStock
         }
 
         /// <summary>A polaroid of this person (or one that still has to develop), with its soft shadow.</summary>
-        static RawImage Polaroid(Transform parent, string who, bool developed, float x, float y, float w, float tilt)
+        RawImage Polaroid(Transform parent, string who, bool developed, float x, float y, float w, float tilt)
         {
             float h = w * 840f / 720f;
-            var ri = Picture(parent, developed ? "Keepsakes/" + who : "Keepsakes/undeveloped", x, y, w, h);
+            var ri = Picture(parent, developed ? "Keepsakes/" + PhotoOf(who) : "Keepsakes/undeveloped", x, y, w, h);
             ri.rectTransform.localEulerAngles = new Vector3(0f, 0f, tilt);
             var s = ri.gameObject.AddComponent<Shadow>(); s.effectColor = new Color(0.16f, 0.08f, 0.1f, 0.35f); s.effectDistance = new Vector2(10f, -14f);
             return ri;
+        }
+
+        /// <summary>The photo of this person: the one of the chapter last finished (the 4th part of @keepsake), else their portrait.</summary>
+        string PhotoOf(string who)
+        {
+            string[] k; if (earned.TryGetValue(who, out k) && k.Length > 3 && k[3].Length > 0 && Resources.Load<Texture2D>("Keepsakes/" + k[3]) != null) return k[3];
+            return who;
         }
 
         /// <summary>The store's painted paper wall behind a card screen.</summary>
@@ -547,6 +554,7 @@ namespace StoryInStock
                 loadingOn = true; wakeAt = -1f; loadAt = Time.unscaledTime;
                 loadGroup.alpha = 1f; loadingRoot.SetActive(true); loadingRoot.transform.SetAsLastSibling();
                 if (loadPic != null) loadPic.texture = catSleep;
+                loadText.text = "Opening the store."; loadCat.localScale = Vector3.one; loadCat.anchoredPosition = new Vector2(0f, -168f);
             }
             else if (!loadingOn || now) { loadingOn = false; loadingRoot.SetActive(false); }
             else if (wakeAt < 0f) wakeAt = Mathf.Max(Time.unscaledTime, loadAt + 1.4f);   // everyone gets to see him sleep for a moment
