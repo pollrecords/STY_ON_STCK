@@ -191,6 +191,9 @@ namespace StoryInStock
                 case "G": return "lin";
                 case "E": return "woman";
                 case "D": return "car";      // the driver: the camera turns to his car (when it is on stage)
+                case "O": return "police";
+                case "S": return "boss";
+                case "U": return "arrest";   // the bully, once the police have him (before that he is part of the painting)
                 default: return null;
             }
         }
@@ -218,6 +221,7 @@ namespace StoryInStock
         public void Speak(string code, float seconds)
         {
             lastSpeaker = ActorFor(code);
+            if (lastSpeaker == "arrest" && Find("arrest") == null) lastSpeaker = "thug";
             bgTalker = lastSpeaker ?? ""; bgMouthT = 0f; bgMouthOpen = true;
             Actor sp = lastSpeaker != null ? Find(lastSpeaker) : null;
             foreach (var a in actors)
@@ -590,6 +594,7 @@ namespace StoryInStock
         /// <summary>Grounds a person in the picture: their own shape, dark and soft, on the wall behind them, and a pool of shade at the feet.</summary>
         void AddShadow(Actor a, float w, float h)
         {
+            if (a.key == "paper") return;   // held up in the hand: nothing to stand on
             if (footShade == null)
             {
                 const int n = 64; var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };

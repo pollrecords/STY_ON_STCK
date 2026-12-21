@@ -28,6 +28,9 @@ namespace StoryInStock
         bool hard, locked, callRequested, masked;
         bool read;                 // Uncle Chen reads the number out loud, a group at a time (only that group is shown)
         int shownFrom, shownTo;    // the digits he has just read
+        bool memory; float clock;  // Chapter 3: one short look at the number, then from memory, against the clock
+        const float MemoryClock = 45f, MemoryPeek = 3.5f;
+        float PeekTime { get { return memory ? MemoryPeek : PeekSeconds; } }
         string number = "", typed = "";
         int[] groups = { 3, 4 };
         float fuseLeft, fuseMax = 1f;
@@ -45,20 +48,20 @@ namespace StoryInStock
             var pp = paper.gameObject.AddComponent<RawImage>(); pp.texture = Resources.Load<Texture2D>("Phone/phone_bg"); pp.raycastTarget = false;
             pp.enabled = pp.texture != null;
 
-            var title = UIKit.Label(rt, "Title", "MAKE THE CALL", 84, UIKit.Ink);
-            UIKit.Place(title.rectTransform, 0, 190, 1080, 110);
+            var title = UIKit.Label(rt, "Title", "MAKE THE CALL", 74, UIKit.Ink);
+            UIKit.Place(title.rectTransform, 0, 186, 1080, 90);
 
             var badge = UIKit.Box("Badge", rt, UIKit.Blue); badgeImg = badge;
-            UIKit.Place(badge.rectTransform, 300, 315, 230, 66);
+            UIKit.Place(badge.rectTransform, 300, 284, 230, 62);
             badgeText = UIKit.Label(badge.transform, "T", "EASY", 36, Color.white); UIKit.Stretch(badgeText.rectTransform);
             var tryTag = UIKit.Box("Try", rt, UIKit.Coal);
-            UIKit.Place(tryTag.rectTransform, 550, 315, 230, 66);
+            UIKit.Place(tryTag.rectTransform, 550, 284, 230, 62);
             tryText = UIKit.Label(tryTag.transform, "T", "TRY 1", 36, Color.white); UIKit.Stretch(tryText.rectTransform);
 
             var cap = UIKit.Box("Caption", rt, new Color(1f, 1f, 1f, 0.85f));
-            UIKit.Place(cap.rectTransform, 50, 400, 980, 140);
+            UIKit.Place(cap.rectTransform, 310, 364, 730, 136);   // beside the antenna
             capText = UIKit.Label(cap.transform, "T", "Type the number on the screen, then press CALL.", 38, UIKit.Ink, FontStyle.Bold, TextAnchor.MiddleLeft, true);
-            UIKit.Place(capText.rectTransform, 30, 8, 920, 124);
+            UIKit.Place(capText.rectTransform, 24, 6, 682, 124); capText.resizeTextForBestFit = true; capText.resizeTextMinSize = 28; capText.resizeTextMaxSize = 38;
 
             // the painted phone (Resources/Phone/phone): its own screen and keys, with invisible buttons on the keys
             // the new phone: the body without keys (Resources/Phone/phone_body) and every key its own picture (key_1 ...)
@@ -66,7 +69,7 @@ namespace StoryInStock
             drawnKeys = bodyTex != null;
             var phoneTex = drawnKeys ? bodyTex : Resources.Load<Texture2D>("Phone/phone");
             float aspect = phoneTex != null ? phoneTex.height / (float)phoneTex.width : 1600f / 758f;
-            phone = UIKit.Node("Phone", rt); UIKit.Place(phone, 540 - PhoneW / 2, 552, PhoneW, PhoneW * aspect);
+            phone = UIKit.Node("Phone", rt); UIKit.Place(phone, 540 - PhoneW * Bigger / 2, 1908 - PhoneW * aspect * Bigger, PhoneW, PhoneW * aspect); phone.localScale = Vector3.one * Bigger;
             var pi = phone.gameObject.AddComponent<RawImage>(); pi.texture = phoneTex; pi.raycastTarget = false;
 
             // on the green screen: the number to dial under DIAL THIS NUMBER, the typed one under YOUR NUMBER
@@ -90,11 +93,11 @@ namespace StoryInStock
                 }
             if (drawnKeys) OnPhone(msgText.rectTransform, 0.2f, 0.466f, 0.6f, 0.034f);
 
-            // only after a few quiet seconds: a big yellow button under the phone, away from the keys
-            var peek = UIKit.Btn(rt, "Peek", "SHOW ME THE NUMBER", UIKit.Hex("FFD84A"), UIKit.Ink, 56);
-            UIKit.Place(peek.GetComponent<RectTransform>(), 70, 1768, 940, 132);
+            // only after a few quiet seconds: a big yellow button over the phone, away from the keys
+            var peek = UIKit.Btn(rt, "Peek", "SHOW ME THE NUMBER", UIKit.Hex("FFD84A"), UIKit.Ink, 52);
+            UIKit.Place(peek.GetComponent<RectTransform>(), 310, 362, 730, 140);
             var edge = peek.gameObject.AddComponent<Outline>(); edge.effectColor = UIKit.Hex("3A2A33"); edge.effectDistance = new Vector2(6, -6);
-            peek.onClick.AddListener(delegate { if (!locked && !host.Paused) { quiet = 0f; if (++slips >= HelpAfter) Help(); else StartFuse(PeekSeconds); } });
+            peek.onClick.AddListener(delegate { if (!locked && !host.Paused) { quiet = 0f; if (++slips >= HelpAfter) Help(); else StartFuse(PeekTime); } });
             peekBtn = peek.gameObject; peekBtn.SetActive(false);
 
             // the keys, where they are painted (fractions of the phone picture): a soft glow shows the next one
@@ -130,6 +133,8 @@ namespace StoryInStock
             calling.SetActive(false);
         }
 
+        /// <summary>How much larger the phone is drawn (easier to see, bigger keys).</summary>
+        const float Bigger = 1.28f;
         const float PhoneW = 620f;
         /// <summary>Seconds without a key before the SHOW ME THE NUMBER button comes up, and how long the number then stays.</summary>
         public static float PeekAfter = 6f, PeekSeconds = 6f;
@@ -143,6 +148,7 @@ namespace StoryInStock
             int right = 0; while (right < typed.Length && typed[right] == number[right]) right++;
             typed = typed.Substring(0, right);
             hard = false; masked = false; read = false; quiet = 0f; peekBtn.SetActive(false);
+            if (memory) { memory = false; tryText.text = "NO RUSH"; tryText.color = Color.white; }
             badgeText.text = "HELP"; badgeImg.color = UIKit.Leaf; badgeText.color = Color.white;
             capToken++; capText.text = "<b>Follow the glowing key.</b> Press it, then look for the next one.";
             host.Tone(660f, 880f, 0.2f, 0.05f); Motion.Buzz(60);
@@ -283,6 +289,7 @@ namespace StoryInStock
         {
             if (locked || host.Paused) return;
             quiet = 0f;
+            if (memory && !masked) { SetMsg("Look first. Type when it hides.", true); return; }   // from memory: no copying
             if (k == "DEL") { if (typed.Length > 0) typed = typed.Substring(0, typed.Length - 1); SetMsg("", false); return; }
             if (k == "CALL") { Call(); return; }
 
@@ -298,8 +305,9 @@ namespace StoryInStock
             if (hard && typed[typed.Length - 1] != number[typed.Length - 1])
             {   // told at once, not only after the whole call
                 typed = typed.Substring(0, typed.Length - 1);
+                if (memory) typed = typed.Substring(0, GroupStart(GroupAt(typed.Length)));   // that part of the number again
                 if (++slips >= HelpAfter) { Help(); return; }
-                if (read) { SetMsg("Not that one. Listen again.", true); } else { StartFuse(PeekSeconds); SetMsg("Not that one. Look again.", true); }
+                if (read) { SetMsg("Not that one. Listen again.", true); } else { StartFuse(PeekTime); SetMsg("Not that one. Look again.", true); }
                 host.StartCoroutine(host.Shake(drawnKeys ? (RectTransform)keyImgs[k].rectTransform.parent : keyImgs[k].rectTransform)); Motion.Buzz(90);
                 return;
             }
@@ -346,6 +354,13 @@ namespace StoryInStock
             // stuck? (the number is hidden and no key was pressed for a while)
             if (!host.Paused) quiet = hard && masked && typed.Length < number.Length ? quiet + Time.unscaledDeltaTime : 0f;
             bool help = quiet > PeekAfter;
+            if (memory && !locked && masked && !host.Paused && typed.Length < number.Length)
+            {   // the clock only runs while the number is hidden; when it is over, nobody fails: the keys glow
+                clock -= Time.unscaledDeltaTime;
+                tryText.text = Mathf.Max(0, Mathf.CeilToInt(clock)) + " s";
+                tryText.color = clock < 12f ? Color.Lerp(UIKit.Hex("FF8A7A"), Color.white, p) : Color.white;
+                if (clock <= 0f) { Help(); return; }
+            }
             if (peekBtn.activeSelf != help) { peekBtn.SetActive(help); if (help) { host.Tone(660f, 880f, 0.18f, 0.04f); Motion.Buzz(40); } }
             if (help) peekBtn.transform.localScale = Vector3.one * (1f + 0.02f * Mathf.Sin(Time.unscaledTime * 4f));
             fuseFill.fillAmount = fuseMax > 0 ? Mathf.Clamp01(fuseLeft / fuseMax) : 0f;
@@ -425,8 +440,8 @@ namespace StoryInStock
 
         public IEnumerator Run(DialSpec spec)
         {
-            slips = 0; hard = spec.hard; number = spec.number; groups = spec.groups; read = spec.read;
-            badgeText.text = read ? "LISTEN" : hard ? "HARD" : "EASY";
+            slips = 0; hard = spec.hard; number = spec.number; groups = spec.groups; read = spec.read; memory = spec.memory; clock = MemoryClock; tryText.color = Color.white;
+            badgeText.text = memory ? "MEMORY" : read ? "LISTEN" : hard ? "HARD" : "EASY";
             badgeImg.color = hard ? UIKit.Orange : UIKit.Blue;
             badgeText.color = hard ? UIKit.Ink : Color.white;
             calling.SetActive(false); quiet = 0f; peekBtn.SetActive(false);
@@ -437,7 +452,7 @@ namespace StoryInStock
             {
                 var round = spec.rounds[r];
                 typed = ""; locked = false; callRequested = false; masked = false;
-                tryText.text = "TRY " + (r + 1);
+                tryText.text = memory ? Mathf.CeilToInt(clock) + " s" : "TRY " + (r + 1);
                 msg = ""; msgBad = false;
                 shownFrom = shownTo = 0;
                 if (read) { masked = true; fuseLeft = 0f; fuseMax = 1f; }

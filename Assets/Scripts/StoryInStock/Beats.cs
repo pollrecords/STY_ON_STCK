@@ -45,6 +45,7 @@ namespace StoryInStock
     {
         public bool hard;
         public bool read;                  // "@dial read": the number is hidden and Uncle Chen reads it out loud, group by group
+        public bool memory;                // "@dial memory": a short look, then the whole number from memory, against the clock
         public string number = "5550142";
         public int[] groups = { 3, 4 };
         public List<Beat> pre = new List<Beat>();
@@ -221,6 +222,8 @@ namespace StoryInStock
                 case "B": return "friend"; case "D": return "driver";
                 case "G": return "lin"; case "E": return "wife";
                 case "X": return "woman";   // the young woman in the player's memory
+                case "U": return "bully"; case "S": return "boss"; case "O": return "police";
+                case "W": return "wrong"; case "R": return "restaurant"; case "M": return "wrong2";
                 default: return null;
             }
         }
@@ -327,15 +330,16 @@ namespace StoryInStock
                         var p = rest.Split('|');
                         var opts = new List<string>();
                         var labs = new List<string>();
-                        string ask = "";
+                        string ask = "", need = "";
                         foreach (var part in p)
                         {
                             if (part.TrimStart().StartsWith("?")) { ask = part.Trim().Substring(1).Trim(); continue; }   // "? the question"
+                            if (part.TrimStart().StartsWith("!")) { need = part.Trim().Substring(1).Trim(); continue; }  // "! answer needs earlier_answer : how to unlock it"
                             int e = part.LastIndexOf('=');
                             opts.Add(part.Substring(0, e).Trim());
                             labs.Add(part.Substring(e + 1).Trim());
                         }
-                        s.beats.Add(new Beat { kind = BK.Choice, text = ask, options = opts.ToArray(), labels = labs.ToArray() });
+                        s.beats.Add(new Beat { kind = BK.Choice, text = ask, key = need, options = opts.ToArray(), labels = labs.ToArray() });
                         break;
                     }
                     case "shot":
@@ -454,7 +458,7 @@ namespace StoryInStock
                     {
                         // @dial hard 4155550187 3,3,4
                         var p = rest.Split(' ');
-                        dial = new DialSpec { hard = p[0] == "hard" || p[0] == "read", read = p[0] == "read", number = p[1] };
+                        dial = new DialSpec { hard = p[0] == "hard" || p[0] == "read" || p[0] == "memory", read = p[0] == "read", memory = p[0] == "memory", number = p[1] };
                         var g = p[2].Split(',');
                         dial.groups = new int[g.Length];
                         for (int i = 0; i < g.Length; i++) dial.groups[i] = int.Parse(g[i]);
@@ -492,11 +496,11 @@ namespace StoryInStock
                         break;
                     }
                     case "headline": s.beats.Add(new Beat { kind = BK.Headline, text = rest }); break;     // @headline The *title* at the top | off
-                    // @keepsake Title | Moral | What to do today      the card the visitor keeps at the end
+                    // @keepsake Title | Moral | What to do today | picture (optional, Resources/Keepsakes)      the card the visitor keeps at the end
                     case "keepsake":
                     {
                         var p = rest.Split('|');
-                        s.beats.Add(new Beat { kind = BK.Keepsake, options = new[] { p[0].Trim(), p.Length > 1 ? p[1].Trim() : "", p.Length > 2 ? p[2].Trim() : "" } });
+                        s.beats.Add(new Beat { kind = BK.Keepsake, options = new[] { p[0].Trim(), p.Length > 1 ? p[1].Trim() : "", p.Length > 2 ? p[2].Trim() : "", p.Length > 3 ? p[3].Trim() : "" } });
                         break;
                     }
                     case "question": s.beats.Add(new Beat { kind = BK.Question, text = rest }); break;     // the visitor's own question at the end

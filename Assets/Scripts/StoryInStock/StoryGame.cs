@@ -712,7 +712,7 @@ namespace StoryInStock
                 // a path already found / one still to find
                 var sn = UIKit.Box("Seen", b.transform, UIKit.Leaf); sn.raycastTarget = false;
                 var snT = UIKit.Label(sn.transform, "T", "", 28, Color.white, FontStyle.Bold); UIKit.Stretch(snT.rectTransform); selSeen[k] = sn;
-                b.onClick.AddListener(delegate { picked = idx; });
+                b.onClick.AddListener(delegate { PickCard(idx); });
                 selCard[k] = b.GetComponent<RectTransform>();
                 b.gameObject.AddComponent<CanvasGroup>();
             }
@@ -1066,11 +1066,14 @@ namespace StoryInStock
         }
 
         /// <summary>"@hub": show the store and wait until the player taps a customer's bubble; then play that story.</summary>
+        bool storeOpened;
         IEnumerator DoHub(string key)
         {
             hubReturn = beatIndex;
             string sceneName = StoreHub.ScenePrefix + key;
             if (fade.color.a < 0.99f) yield return Fade(1f, 0.4f);
+            bool opening = !storeOpened; storeOpened = true;   // between the opening and the store: Snow sleeps, and wakes when it is open
+            if (opening) { ShowLoading(true); yield return null; }
             if (hub == null || hub.gameObject.scene.name != sceneName)
             {
                 if (!Application.CanStreamedLevelBeLoaded(sceneName))
@@ -1081,10 +1084,10 @@ namespace StoryInStock
                 }
                 if (hubLoad == null || hubLoadName != sceneName) { hubLoad = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive); hubLoadName = sceneName; }
                 Application.backgroundLoadingPriority = ThreadPriority.High;   // someone is waiting now
-                if (!hubLoad.isDone) ShowLoading(true);
+                if (!hubLoad.isDone && !opening) ShowLoading(true);
                 while (!hubLoad.isDone) yield return null;
                 hubLoad = null;
-                ShowLoading(false);
+                if (!opening) ShowLoading(false);
                 hub = StoreHub.Find(SceneManager.GetSceneByName(sceneName));
                 if (hub == null) { Debug.LogError("[StoryInStock] " + sceneName + " has no StoreHub."); yield return Fade(0f, 0.4f); yield break; }
                 if (hubRT == null) hubRT = new RenderTexture(hub.width, hub.height, 24);
@@ -1103,7 +1106,13 @@ namespace StoryInStock
             Show(Scr.Hub);
             hubPick = null; talker = -1; talkT = 0f; albumPressed = helpPressed = false; snowNaps = 0; SnowPose(false);
             UpdateHub();
-            yield return Fade(0f, 0.4f);
+            if (opening)
+            {
+                yield return new WaitForSecondsRealtime(1.2f); ShowLoading(false);
+                var black = fade.color; black.a = 0f; fade.color = black;   // the cat screen itself opens onto the store
+                while (loadingOn) { UpdateHub(); yield return null; }
+            }
+            else yield return Fade(0f, 0.4f);
             if (exhibition && !lessonSeen && introPlayed && !testing) { yield return DoLesson(); hubImg.texture = hubRT; Show(Scr.Hub); }
             if (newKeepsake.Length > 0) StartCoroutine(ShowNewKeepsake());
             while (hubPick == null)
@@ -1230,14 +1239,35 @@ namespace StoryInStock
             pauseShot = sn.gameObject.AddComponent<RawImage>(); pauseShot.raycastTarget = false;
             var veil = UIKit.Box("Veil", root.transform, new Color(0.79f, 0.73f, 0.64f, 0.35f), false); UIKit.Stretch(veil.rectTransform); veil.raycastTarget = false;
             var t = UIKit.Label(root.transform, "Title", "PAUSE", 130, UIKit.Hex("EDE6DC"));
-            UIKit.Place(t.rectTransform, 0, 350, 1080, 160);
+            UIKit.Place(t.rectTransform, 0, 310, 1080, 160);
             var sh = t.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0.3f, 0.2f, 0.15f, 0.35f); sh.effectDistance = new Vector2(4, -4);
-            var panel = UIKit.Box("Panel", root.transform, Brown, false); UIKit.Place(panel.rectTransform, 124, 555, 832, 806); panel.raycastTarget = false;
-            PauseButton(root.transform, "PLAY", "icon_play", Color.white, 604, Resume);
-            PauseButton(root.transform, "CANDY", "icon_candy", UIKit.Hex("B8744C"), 855, delegate { Resume(); GiveCandy(); });
-            PauseButton(root.transform, "EXIT", "icon_exit", UIKit.Hex("E23A4C"), 1106, ExitGame);
-            PauseButton(root.transform, "SKIP", "icon_play", UIKit.Hex("E9B64A"), 855, PauseMiddle);   // the exhibition: SKIP CHAPTER (in a story) / MY PHOTOS (in the store)
+            var panel = UIKit.Box("Panel", root.transform, Brown, false); UIKit.Place(panel.rectTransform, 124, 505, 832, 1057); panel.raycastTarget = false;
+            PauseButton(root.transform, "PLAY", "icon_play", Color.white, 554, Resume);
+            PauseButton(root.transform, "CANDY", "icon_candy", UIKit.Hex("B8744C"), 805, delegate { Resume(); GiveCandy(); });
+            PauseButton(root.transform, "EXIT", "icon_exit", UIKit.Hex("DCA07A"), 1056, ExitGame);
+            PauseButton(root.transform, "SKIP", "icon_play", UIKit.Hex("E9B64A"), 805, PauseMiddle);   // the exhibition: SKIP CHAPTER (in a story) / MY PHOTOS (in the store)
             root.transform.Find("SKIP").gameObject.SetActive(false);
+            PauseButton(root.transform, "QUIT", "icon_exit", UIKit.Hex("E23A4C"), 1307, QuitGame);
+            QuitWord(false);
+        }
+
+        float quitAsked = -99f;
+        void QuitWord(bool sure)
+        {
+            var q = pauseRoot.transform.Find("QUIT/Label"); if (q != null) q.GetComponent<Text>().text = sure ? "TAP AGAIN\nTO CLOSE" : "EXIT\nGAME";
+            if (!sure) quitAsked = -99f;
+        }
+
+        /// <summary>EXIT GAME: closes the game. Asks once ("tap again"), so a slip of the finger doesn't end somebody's story.</summary>
+        void QuitGame()
+        {
+            if (Time.unscaledTime - quitAsked > 5f) { quitAsked = Time.unscaledTime; QuitWord(true); Motion.Buzz(40); return; }
+            voice.Stop(); tunes.StopMusic(); tunes.StopAmbience();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         void PauseButton(Transform parent, string word, string icon, Color col, float y, UnityEngine.Events.UnityAction act)
@@ -1280,7 +1310,7 @@ namespace StoryInStock
             var c = new Vector3[4]; stage.GetWorldCorners(c);
             pauseShot.texture = pauseBlur;
             pauseShot.uvRect = new Rect(c[0].x / Screen.width, c[0].y / Screen.height, (c[2].x - c[0].x) / Screen.width, (c[2].y - c[0].y) / Screen.height);
-            pauseRoot.SetActive(true); pauseRoot.transform.SetAsLastSibling();
+            QuitWord(false); pauseRoot.SetActive(true); pauseRoot.transform.SetAsLastSibling();
             toastBg.transform.SetAsLastSibling();
         }
 
@@ -1402,11 +1432,11 @@ namespace StoryInStock
             for (int i = 0; i < plus; i++) put(tp, pw, h * 0.62f);
         }
 
-        /// <summary>1x <-> 2x (the speed button, or a tap on the right edge of the screen).</summary>
+        /// <summary>1x, 1.5x, 2x, and back (the speed button, or a tap on the right edge of the screen).</summary>
         void ToggleSpeed(bool fromEdge)
         {
-            PlaySpeed = PlaySpeed < 1.5f ? 2f : 1f;
-            speedTxt.text = PlaySpeed == 2f ? "2x" : "1x";
+            PlaySpeed = PlaySpeed < 1.2f ? 1.5f : PlaySpeed < 1.8f ? 2f : 1f;
+            speedTxt.text = PlaySpeed.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "x";
             SpeedArt();
             RespeedVoice();
             if (vp != null) vp.playbackSpeed = PlaySpeed;
@@ -1422,7 +1452,7 @@ namespace StoryInStock
             var box = UIKit.Box("EdgeSpeed", stage, new Color(0f, 0f, 0f, 0.45f)); box.raycastTarget = false;
             UIKit.Place(box.rectTransform, 820, 860, 230, 200);
             edgeFlash = box.gameObject;
-            var t = UIKit.Label(box.transform, "T", PlaySpeed >= 2f ? "2x \u00BB" : "1x", 64, Color.white, FontStyle.Bold);
+            var t = UIKit.Label(box.transform, "T", speedTxt.text + (PlaySpeed > 1f ? " \u00BB" : ""), 64, Color.white, FontStyle.Bold);
             UIKit.Stretch(t.rectTransform); t.resizeTextForBestFit = true; t.resizeTextMinSize = 30; t.resizeTextMaxSize = 64;
             var cg = box.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false;
             for (float a = 0f; a < 1.1f && box != null; a += Time.unscaledDeltaTime) { cg.alpha = a < 0.7f ? 1f : 1f - (a - 0.7f) / 0.4f; yield return null; }
@@ -1432,7 +1462,7 @@ namespace StoryInStock
         void SpeedArt()
         {
             if (speedArt == null) return;
-            var t = Resources.Load<Texture2D>(PlaySpeed >= 1.5f ? "UI/hud_2x" : "UI/hud_1x");
+            var t = Resources.Load<Texture2D>(PlaySpeed > 1.8f ? "UI/hud_2x" : PlaySpeed > 1.2f ? "UI/hud_15x" : "UI/hud_1x");
             if (t == null) return;
             speedArt.texture = t;
             var fit = speedArt.GetComponent<AspectRatioFitter>(); if (fit != null) fit.aspectRatio = t.width / (float)t.height;
@@ -1649,6 +1679,8 @@ namespace StoryInStock
         /// <summary>Jump the story to a @label (for editor tools and testing, e.g. "store").</summary>
         public void Jump(string label) { JumpTo(label); }
         /// <summary>For testing in the editor: the same as a tap (next line), and presses an action button if one is waiting.</summary>
+        public void TestPause() { if (Paused) Resume(); else Pause(); }
+        public void TestSpeed() { ToggleSpeed(true); }
         public void TestSkip() { skip = true; testPress = true; }
         public RestockGame TestRestock(bool cabinet) { return cabinet ? restockCabinet : restock; }
         /// <summary>For testing in the editor: the screen on show, the walk game, and the end screen's buttons (1 = try again, 2 = back to the store).</summary>
@@ -1662,7 +1694,7 @@ namespace StoryInStock
         /// <summary>For testing in the editor: where the story is, what that beat is, and pick a choice card.</summary>
         public int TestBeat { get { return beatIndex; } }
         public string TestBeatInfo(int i) { if (script == null || i < 0 || i >= script.beats.Count) return ""; var b = script.beats[i]; return b.kind + " " + b.key + " " + b.text; }
-        public void TestPick(int i) { if (picked < 0) picked = i; }
+        public void TestPick(int i) { if (picked < 0) PickCard(i); }
         public void TestJump(string label) { JumpTo(label); }
         public void TestLoading(bool on) { ShowLoading(on); }
         bool testPress, buttonWaiting, actorTapped, testing;
@@ -1671,6 +1703,7 @@ namespace StoryInStock
         public void TestHub(string what) { if (what == "snow") earned["cathy"] = new[] { "Snow", "", "" }; else if (what == "album") albumPressed = true; else if (what == "lesson") helpPressed = true; }
         public string TestWays(string who) { var sb = new System.Text.StringBuilder(); foreach (var w in Ways(who)) sb.Append(w.chapter + " > " + w.text + (seenWays.Contains(w.label) ? " [found]" : "") + "\n"); return sb.ToString(); }
         /// <summary>For testing in the editor: shows the fishing game and starts it.</summary>
+        public ChopGame TestChopGame { get { return chopGame; } }
         public FishGame TestFishGame { get { return fishGame; } }
         public void TestRecall(string number, int tries) { StopAllCoroutines(); Show(Scr.Phone); StartCoroutine(phoneGame.Recall(number, tries)); }
         public void TestFish(string mode) { StopAllCoroutines(); Show(Scr.Fish); StartCoroutine(fishGame.Run(mode)); }
@@ -1992,7 +2025,7 @@ namespace StoryInStock
                     yield return DoChoice("SELECT EFFORT", "GAME", b.options != null && b.options.Length >= 2 ? b.options : new[] { "Attempt", "Try\nYour Best" }, true, b.labels);
                     break;
                 case BK.Choice:
-                    yield return DoChoice(b.text, "CHOICE", b.options, false, b.labels);
+                    yield return DoChoice(b.text, "CHOICE", b.options, false, b.labels, b.key);
                     break;
                 case BK.Goto: Goto(b.key); break;
                 case BK.Fish:
@@ -2021,6 +2054,12 @@ namespace StoryInStock
                 case BK.Map:
                     Show(Scr.Map);
                     tunes.Hush = 0.6f;
+                    if (b.key == "next")
+                    {   // left and came back in the middle of a walk: which walk was it, and how far?
+                        int done = 1, at = script.beats.IndexOf(b) - 1;
+                        for (; at >= 0; at--) if (script.beats[at].kind == BK.Map) { if (script.beats[at].key != "next") break; done++; }
+                        if (at >= 0) mapGame.Resume(script.beats[at].key, script.beats[at].options, done);
+                    }
                     yield return mapGame.Run(b.key, b.options);
                     tunes.Hush = 1f;
                     break;
@@ -2113,8 +2152,25 @@ namespace StoryInStock
             }
         }
 
-        IEnumerator DoChoice(string title, string tag, string[] opts, bool effort, string[] labels)
+        int lockedCard = -1;
+        /// <summary>A card was tapped. A locked one only shakes: it says itself how to unlock it.</summary>
+        void PickCard(int i)
         {
+            if (picked >= 0) return;
+            if (i == lockedCard) { StartCoroutine(Shake(selLabel[i].rectTransform)); Motion.Buzz(90); Tone(220f, 180f, 0.2f, 0.05f); return; }
+            picked = i;
+        }
+
+        /// <summary>need: "answer needs earlier_answer : how to unlock it" (an answer that opens only after another one was played).</summary>
+        IEnumerator DoChoice(string title, string tag, string[] opts, bool effort, string[] labels, string need = "")
+        {
+            lockedCard = -1; int opened = -1; string how = "";
+            if (!string.IsNullOrEmpty(need))
+            {
+                int c = need.IndexOf(':'); var rule = need.Substring(0, c < 0 ? need.Length : c).Trim().Split(' '); how = c < 0 ? "" : need.Substring(c + 1).Trim();
+                int at = System.Array.IndexOf(labels, rule[0]);
+                if (seenWays.Contains(rule[rule.Length - 1])) opened = at; else lockedCard = at;
+            }
             selTag.text = tag;
             string helping = storyFocus == "chen" ? " to help Uncle Chen call his daughter" : storyFocus == "cathy" || storyFocus == "snow" ? " to help Snow" : storyFocus == "lin" ? " to help Mr. Lin" : "";
             selTitle.text = effort ? "Select your <b>EFFORT</b>" + helping : "<b>" + (string.IsNullOrEmpty(title) ? "What do you do?" : title) + "</b>";
@@ -2128,6 +2184,8 @@ namespace StoryInStock
                 foreach (var lvl in new[] { "EASY", "MEDIUM", "HARD" })
                     if (o.EndsWith("(" + lvl + ")")) { tags[k] = lvl; o = o.Substring(0, o.Length - lvl.Length - 2).Trim(); }
                 words[k] = o;
+                if (k == lockedCard) { if (more == k) more = -1; tags[k] = "LOCKED"; words[k] = o + "\n<size=34><b>" + how + "</b></size>"; }
+                else if (k == opened && !seenWays.Contains(labels[k])) tags[k] = "UNLOCKED";
             }
             lastChoiceAt = beatIndex;
             ShowChoiceFace();
@@ -2137,7 +2195,7 @@ namespace StoryInStock
             float gap = n > 2 ? 78f : 112f, slotPad = 18f;
             float big = n > 2 ? 224f : 270f, small = n > 2 ? 160f : 196f;
             float all = (n - 1) * gap;
-            for (int k = 0; k < n; k++) all += k == more ? big : small;
+            for (int k = 0; k < n; k++) all += k == more || k == lockedCard ? big : small;
             float y = 1000f + (820f - all) * 0.5f;
             int found = 0; for (int k = 0; k < n; k++) if (seenWays.Contains(labels[k])) found++;
             selFound.text = found == 0 ? "Choose your path" : found < n ? found + " of " + n + " paths found" : "All " + n + " paths found!";
@@ -2147,7 +2205,7 @@ namespace StoryInStock
                 bool has = k < n;
                 selSlot[k].gameObject.SetActive(has); selCard[k].gameObject.SetActive(has);
                 if (!has) continue;
-                float ch = k == more ? big : small;
+                float ch = k == more || k == lockedCard ? big : small;
                 selSlot[k].rectTransform.anchoredPosition = new Vector2(540f, -(y + ch + slotPad + 22f));   // the board the card stands on
                 float w = 920f, x = 80f;
                 UIKit.Place(selCard[k], x, y, w, ch);
@@ -2156,13 +2214,13 @@ namespace StoryInStock
                 selCard[k].localScale = Vector3.one; selCard[k].GetComponent<CanvasGroup>().alpha = 1f;
                 y += ch + gap;
                 bool gold = k == more;
-                selInner[k].color = gold ? MoreCard : ChoiceCard; selLabel[k].color = UIKit.Ink; selNum[k].color = UIKit.Hex("3B342C"); selNum[k].GetComponentInChildren<Text>().color = ChoiceCard;
+                selInner[k].color = gold ? MoreCard : k == lockedCard ? UIKit.Hex("CFC6BA") : ChoiceCard; selLabel[k].color = k == lockedCard ? UIKit.Hex("5E554D") : UIKit.Ink; selNum[k].color = UIKit.Hex("3B342C"); selNum[k].GetComponentInChildren<Text>().color = ChoiceCard;
                 selLabel[k].text = words[k];
                 selLabel[k].resizeTextMaxSize = gold ? 58 : 48; selLabel[k].fontStyle = gold ? FontStyle.Bold : FontStyle.Normal;
                 bool tagged = tags[k].Length > 0;
                 selBadgeImg[k].gameObject.SetActive(tagged);
                 selBadge[k].text = tags[k];
-                UIKit.Place(selBadgeImg[k].rectTransform, w - 178f, 16f, 158f, 50f);
+                { float tw = tags[k] == "UNLOCKED" ? 210f : 158f; UIKit.Place(selBadgeImg[k].rectTransform, w - 20f - tw, 16f, tw, 50f); }
                 selMore[k].gameObject.SetActive(gold);
                 bool seen = seenWays.Contains(labels[k]), fresh = !seen && found > 0;
                 selSeen[k].gameObject.SetActive(seen || fresh); selSeen[k].color = seen ? UIKit.Leaf : UIKit.Hex("C8321F");
