@@ -100,7 +100,7 @@ Miss Cathy's walks use the phone's location to draw the streets around you. Map 
 We believe AI is a tool, not a replacement, and we use it to learn and grow as developers and technologists.
 
 - **Made by people:** the story, the characters, the watercolour art and the animation.
-- **Made with help from AI:** much of the code, because of our short schedule and our experience, and the character voices, which are computer-generated.
+- **Made with help from AI:** About 70% of the code, because of our short schedule, our limited experience, high ambitions and the character voices, which are computer-generated. Had fun using unity for the first time and understanding the code, pipeline and camara play.
 
 ## Credits
 
