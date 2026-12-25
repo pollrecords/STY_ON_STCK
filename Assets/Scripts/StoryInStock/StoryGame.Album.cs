@@ -311,6 +311,8 @@ namespace StoryInStock
         }
 
         // ======================================================== Austin explains the game
+        [Tooltip("On = Austin explains the game the first time the store opens. Off = only the HOW TO PLAY buttons open it.")]
+        public bool lessonOpensByItself = false;
         bool lessonSeen;
         static readonly string[] Lesson =
         {

@@ -18,6 +18,10 @@ namespace StoryInStock
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         static AndroidJavaObject lastUri;
+#elif UNITY_IOS && !UNITY_EDITOR
+        // Assets/Plugins/iOS/StoryPhotos.mm
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void StorySaveToPhotos(string path);
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void StorySharePicture(string path, string text);
 #endif
 
         /// <summary>True once a picture has been saved, so it can be shared.</summary>
@@ -75,6 +79,22 @@ namespace StoryInStock
                 message = "Could not save the picture.";
                 return false;
             }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                string path = System.IO.Path.Combine(Application.temporaryCachePath, fileName);
+                System.IO.File.WriteAllBytes(path, png);
+                StorySaveToPhotos(path);   // the iPhone asks for permission the first time
+                LastSaved = path;
+                message = "Saving to your Photos.";
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[StoryInStock] Save to Photos: " + e);
+                message = "Could not save the picture.";
+                return false;
+            }
 #else
             try
             {
@@ -121,6 +141,11 @@ namespace StoryInStock
                 message = "Could not open LINE.";
                 return false;
             }
+#elif UNITY_IOS && !UNITY_EDITOR
+            if (LastSaved.Length == 0) { message = "Save the picture first."; return false; }
+            StorySharePicture(LastSaved, text ?? "");
+            message = "";
+            return true;
 #else
             message = "Sharing to LINE works on the phone. (Editor: saved in the Keepsakes folder.)";
             return LastSaved.Length > 0;
