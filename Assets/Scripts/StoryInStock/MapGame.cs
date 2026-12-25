@@ -317,7 +317,9 @@ namespace StoryInStock
 #if UNITY_EDITOR
             for (float w = 0f; w < 2f && !Input.location.isEnabledByUser; w += Time.unscaledDeltaTime) yield return null;   // Unity Remote needs a moment
 #endif
-            if (!Input.location.isEnabledByUser) yield break;
+#if !UNITY_IOS || UNITY_EDITOR
+            if (!Input.location.isEnabledByUser) yield break;   // (an iPhone only asks for permission once the location is started)
+#endif
             if (Input.location.status != LocationServiceStatus.Running) Input.location.Start(1f, 0.5f);   // as exact and as often as the phone can
             for (float w = 0f; w < 25f && Input.location.status != LocationServiceStatus.Running && Input.location.status != LocationServiceStatus.Failed; w += Time.unscaledDeltaTime) yield return null;
             if (Input.location.status != LocationServiceStatus.Running) yield break;

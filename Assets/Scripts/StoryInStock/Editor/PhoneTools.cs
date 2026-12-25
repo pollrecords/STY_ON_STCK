@@ -133,5 +133,68 @@ namespace StoryInStock.EditorTools
             else Debug.LogError("[StoryInStock] Android build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors). See the Console. Is the phone plugged in with USB debugging on?");
             return ok;
         }
+
+        /// <summary>For the command line: Unity -batchmode -buildTarget Android -executeMethod StoryInStock.EditorTools.PhoneTools.BuildAndroidCommandLine</summary>
+        public static void BuildAndroidCommandLine() { EditorApplication.Exit(BuildAndroidNow(false) ? 0 : 1); }
+
+        public const string IosFolder = "Builds/iOS/StoriesInStock-Xcode";
+
+        /// <summary>
+        /// Makes the Xcode project for iPhone. Windows can make this folder, but only a Mac with Xcode can turn it into the
+        /// app: open Unity-iPhone.xcodeproj there, choose your Apple ID under Signing, plug the iPhone in and press Run.
+        /// </summary>
+        [MenuItem("Story in Stock/Phone/Build for iPhone (Xcode project, needs a Mac)")]
+        public static void BuildIos()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.iOS, BuildTarget.iOS))
+            {
+                EditorUtility.DisplayDialog("iPhone build", "The iOS module is not installed. Add it in Unity Hub > Installs > your Unity version > Add modules.", "OK");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildIosNow();
+        }
+
+        public static bool BuildIosNow()
+        {
+            var ios = UnityEditor.Build.NamedBuildTarget.iOS;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.iOS.locationUsageDescription = "Stories in Stock uses your location to draw the streets around you when you walk with Snow the cat.";
+            if (PlayerSettings.GetApplicationIdentifier(ios).ToLowerInvariant().Contains("template"))
+                PlayerSettings.SetApplicationIdentifier(ios, "com.storiesinstock.game");
+            var scenes = new System.Collections.Generic.List<string>();
+            foreach (var s in EditorBuildSettings.scenes) if (s.enabled) scenes.Add(s.path);
+            Directory.CreateDirectory(IosFolder);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes.ToArray(),
+                locationPathName = IosFolder,
+                target = BuildTarget.iOS,
+                options = BuildOptions.None,
+            });
+            bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+            if (ok) Debug.Log("[StoryInStock] Xcode project ready: " + Path.GetFullPath(IosFolder));
+            else Debug.LogError("[StoryInStock] iPhone build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors). See the Console.");
+            return ok;
+        }
+
+        /// <summary>For the command line: Unity -batchmode -buildTarget iOS -executeMethod StoryInStock.EditorTools.PhoneTools.BuildIosCommandLine</summary>
+        public static void BuildIosCommandLine() { EditorApplication.Exit(BuildIosNow() ? 0 : 1); }
+
+#if UNITY_IOS
+        /// <summary>The name under the icon, and why the game saves a picture (without this text the iPhone closes the game).</summary>
+        [UnityEditor.Callbacks.PostProcessBuild(100)]
+        public static void FinishIos(BuildTarget target, string folder)
+        {
+            if (target != BuildTarget.iOS) return;
+            string file = Path.Combine(folder, "Info.plist");
+            var plist = new UnityEditor.iOS.Xcode.PlistDocument();
+            plist.ReadFromFile(file);
+            plist.root.SetString("CFBundleDisplayName", "Stories in Stock");
+            plist.root.SetString("NSPhotoLibraryAddUsageDescription", "Stories in Stock saves your story card to your Photos.");
+            plist.root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
+            plist.WriteToFile(file);
+        }
+#endif
     }
 }

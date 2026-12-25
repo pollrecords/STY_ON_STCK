@@ -1113,7 +1113,7 @@ namespace StoryInStock
                 while (loadingOn) { UpdateHub(); yield return null; }
             }
             else yield return Fade(0f, 0.4f);
-            if (exhibition && !lessonSeen && introPlayed && !testing) { yield return DoLesson(); hubImg.texture = hubRT; Show(Scr.Hub); }
+            if (lessonOpensByItself && exhibition && !lessonSeen && introPlayed && !testing) { yield return DoLesson(); hubImg.texture = hubRT; Show(Scr.Hub); }
             if (newKeepsake.Length > 0) StartCoroutine(ShowNewKeepsake());
             while (hubPick == null)
             {
@@ -2152,6 +2152,8 @@ namespace StoryInStock
             }
         }
 
+        [Tooltip("On = every answer can be picked from the start (exhibition visitors play once). Off = some answers, like calling Jieying in Chapter 3, must be unlocked first.")]
+        public bool allAnswersOpen = true;
         int lockedCard = -1;
         /// <summary>A card was tapped. A locked one only shakes: it says itself how to unlock it.</summary>
         void PickCard(int i)
@@ -2165,7 +2167,7 @@ namespace StoryInStock
         IEnumerator DoChoice(string title, string tag, string[] opts, bool effort, string[] labels, string need = "")
         {
             lockedCard = -1; int opened = -1; string how = "";
-            if (!string.IsNullOrEmpty(need))
+            if (!string.IsNullOrEmpty(need) && !(exhibition && allAnswersOpen))
             {
                 int c = need.IndexOf(':'); var rule = need.Substring(0, c < 0 ? need.Length : c).Trim().Split(' '); how = c < 0 ? "" : need.Substring(c + 1).Trim();
                 int at = System.Array.IndexOf(labels, rule[0]);
