@@ -6,6 +6,8 @@
 
 A story game for older adults, made by four students at NTUT.
 
+Last update, Dec 25 2026
+
 [Trailer](#trailer) · [Gameplay](#gameplay) · [Customers](#the-customers) · [How to play](#how-to-play) · [Run it](#run-it-yourself) · [Credits](#credits)
 
 </div>
